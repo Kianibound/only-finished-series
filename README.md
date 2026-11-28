@@ -12,6 +12,7 @@ model, and the shared tooling needed to build the features on top of them.
 - NestJS backend with `GET /health`
 - Email + password auth with httpOnly cookies
 - `GET /users/me` and `PATCH /users/me`
+- TMDB importer CLI for ended series
 - Next.js frontend with a placeholder home page and auth pages
 - Prisma schema for series, seasons, genres, networks, users, refresh tokens,
   watchlists, and comments
@@ -19,8 +20,7 @@ model, and the shared tooling needed to build the features on top of them.
 - Husky pre-commit hook (Prettier check + typecheck)
 - Local PostgreSQL only
 
-Series endpoints, the importer, seed data, and deployment are **not** part of
-this stage.
+Series endpoints, seed data, and deployment are **not** part of this stage.
 
 ## Prerequisites
 
@@ -62,6 +62,8 @@ by Git. Only the variable names are listed here — never commit values.
 | `ACCESS_TOKEN_TTL`    | Access token lifetime in seconds              |
 | `REFRESH_TOKEN_TTL`   | Refresh token lifetime in seconds             |
 | `CORS_ORIGINS`        | Comma-separated allowed frontend origins      |
+| `TMDB_API_KEY`        | TMDB API key used by the importer             |
+| `TMDB_IMPORT_LIMIT`   | Maximum series to import (default 200)        |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -86,6 +88,23 @@ npx prisma generate
 ```
 
 No seed data is included in this ticket.
+
+## Import series
+
+The TMDB importer is a CLI script, not an HTTP endpoint. It imports ended
+series in English (`en-US`) and stores TMDB image paths only — no images are
+downloaded.
+
+```bash
+cd backend
+npm run import
+```
+
+The default limit is 200 series; `TMDB_IMPORT_LIMIT` can lower it. Re-running
+the import updates existing series by TMDB id instead of duplicating them.
+
+Use the importer against the local development database only until the
+cross-check ticket is complete. Do not run a production import yet.
 
 ## Run the backend
 

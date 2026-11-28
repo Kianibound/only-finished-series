@@ -1,0 +1,169 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type {
+  TmdbDiscoverItem,
+  TmdbDiscoverResponse,
+  TmdbTvDetails,
+} from './tmdb.types';
+
+const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+const PAGE_SIZE = 20;
+const MAX_ATTEMPTS = 3;
+const REQUEST_TIMEOUT_MS = 20_000;
+const RETRY_DELAY_MS = 1_000;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+@Injectable()
+export class TmdbClient {
+  private readonly logger = new Logger(TmdbClient.name);
+  private readonly apiKey: string;
+  private readonly useBearerToken: boolean;
+
+  constructor(configService: ConfigService) {
+    const apiKey = configService.get<string>('TMDB_API_KEY')?.trim();
+
+    if (!apiKey) {
+      throw new Error('TMDB_API_KEY is not set');
+    }
+
+    this.apiKey = apiKey;
+    this.useBearerToken = apiKey.length > 40 && apiKey.includes('.');
+  }
+
+  async fetchEndedSeries(limit: number): Promise<TmdbDiscoverItem[]> {
+    const results: TmdbDiscoverItem[] = [];
+    const seen = new Set<number>();
+    let page = 1;
+    let totalPages = 1;
+
+    while (results.length < limit && page <= totalPages) {
+      const response = await this.request<TmdbDiscoverResponse>(
+        '/discover/tv',
+        {
+          with_status: 3,
+          sort_by: 'popularity.desc',
+          language: 'en-US',
+          page,
+        },
+      );
+
+      totalPages = response.total_pages;
+
+      for (const item of response.results) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          results.push(item);
+        }
+      }
+
+      if (response.results.length === 0) {
+        break;
+      }
+
+      page += 1;
+    }
+
+    this.logger.log(
+      `Fetched ${Math.min(results.length, limit)} TMDB ended series ` +
+        `(${Math.ceil(limit / PAGE_SIZE)} page target)`,
+    );
+
+    return results.slice(0, limit);
+  }
+
+  async fetchSeriesDetails(tmdbId: number): Promise<TmdbTvDetails> {
+    return this.request<TmdbTvDetails>(`/tv/${tmdbId}`, {
+      language: 'en-US',
+    });
+  }
+
+  private async request<T>(
+    path: string,
+    params: Record<string, string | number>,
+  ): Promise<T> {
+    const url = this.buildUrl(path, params);
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      let response: Response;
+
+      try {
+        response = await fetch(url, {
+          headers: this.requestHeaders(),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch (error) {
+        if (attempt >= MAX_ATTEMPTS) {
+          throw new Error(
+            `TMDB request failed for ${path}: ${
+              error instanceof Error ? error.message : 'network error'
+            }`,
+            { cause: error },
+          );
+        }
+
+        this.logger.warn(
+          `TMDB request error on ${path}; retrying (attempt ${attempt})`,
+        );
+        await delay(RETRY_DELAY_MS * attempt);
+        continue;
+      }
+
+      if (response.ok) {
+        const data: unknown = await response.json();
+        return data as T;
+      }
+
+      const retryable = response.status === 429 || response.status >= 500;
+
+      if (retryable && attempt < MAX_ATTEMPTS) {
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const waitMs =
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? retryAfter * 1000
+            : RETRY_DELAY_MS * attempt;
+
+        this.logger.warn(
+          `TMDB ${response.status} on ${path}; retrying in ${waitMs}ms`,
+        );
+        await delay(waitMs);
+        continue;
+      }
+
+      throw new Error(
+        `TMDB request failed for ${path}: ${response.status} ${response.statusText}`,
+      );
+    }
+
+    throw new Error(`TMDB request failed for ${path}`);
+  }
+
+  private buildUrl(path: string, params: Record<string, string | number>): URL {
+    const url = new URL(`${TMDB_BASE_URL}${path}`);
+
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, String(value));
+    }
+
+    if (!this.useBearerToken) {
+      url.searchParams.set('api_key', this.apiKey);
+    }
+
+    return url;
+  }
+
+  private requestHeaders(): Record<string, string> {
+    if (this.useBearerToken) {
+      return {
+        Authorization: `Bearer ${this.apiKey}`,
+        Accept: 'application/json',
+      };
+    }
+
+    return { Accept: 'application/json' };
+  }
+}

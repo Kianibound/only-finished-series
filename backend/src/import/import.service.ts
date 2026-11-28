@@ -1,0 +1,307 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../database/prisma.service';
+import { mapTmdbSeries } from './import.mapper';
+import type {
+  ImportGenre,
+  ImportNetwork,
+  ImportSummary,
+  SeriesImportData,
+} from './import.types';
+import { TmdbClient } from './tmdb.client';
+import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
+
+const DEFAULT_IMPORT_LIMIT = 200;
+const MAX_IMPORT_LIMIT = 200;
+const DETAIL_BATCH_SIZE = 5;
+const BATCH_DELAY_MS = 150;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+@Injectable()
+export class ImportService {
+  private readonly logger = new Logger(ImportService.name);
+
+  constructor(
+    private readonly tmdbClient: TmdbClient,
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  async run(): Promise<ImportSummary> {
+    const limit = this.getImportLimit();
+    this.logger.log(`Starting TMDB import (limit: ${limit})`);
+
+    const discovered = await this.tmdbClient.fetchEndedSeries(limit);
+    const summary: ImportSummary = {
+      discovered: discovered.length,
+      mapped: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+    };
+
+    const details = await this.fetchDetails(discovered, summary);
+    const mapped: SeriesImportData[] = [];
+
+    for (const detail of details) {
+      const result = mapTmdbSeries(detail);
+
+      if (!result.ok) {
+        summary.skipped += 1;
+        this.logger.warn(
+          `Skipping TMDB series ${result.tmdbId}: ${result.reason}`,
+        );
+        continue;
+      }
+
+      mapped.push(result.data);
+    }
+
+    summary.mapped = mapped.length;
+
+    const genreIds = await this.ensureGenres(
+      mapped.flatMap((series) => series.genres),
+    );
+    const networkIds = await this.ensureNetworks(
+      mapped.flatMap((series) => series.networks),
+    );
+
+    for (const series of mapped) {
+      try {
+        await this.upsertSeries(series, genreIds, networkIds);
+        summary.imported += 1;
+      } catch (error) {
+        summary.failed += 1;
+        this.logger.error(
+          `Failed to import TMDB series ${series.tmdbId}: ${getErrorMessage(
+            error,
+          )}`,
+        );
+      }
+    }
+
+    this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
+    return summary;
+  }
+
+  private async fetchDetails(
+    items: TmdbDiscoverItem[],
+    summary: ImportSummary,
+  ): Promise<TmdbTvDetails[]> {
+    const details: TmdbTvDetails[] = [];
+
+    for (let offset = 0; offset < items.length; offset += DETAIL_BATCH_SIZE) {
+      const batch = items.slice(offset, offset + DETAIL_BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map((item) => this.tmdbClient.fetchSeriesDetails(item.id)),
+      );
+
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          details.push(result.value);
+          return;
+        }
+
+        summary.failed += 1;
+        this.logger.warn(
+          `Failed to fetch TMDB series ${batch[index].id}: ${getErrorMessage(
+            result.reason,
+          )}`,
+        );
+      });
+
+      if (offset + DETAIL_BATCH_SIZE < items.length) {
+        await delay(BATCH_DELAY_MS);
+      }
+    }
+
+    return details;
+  }
+
+  private async ensureGenres(
+    genres: ImportGenre[],
+  ): Promise<Map<string, number>> {
+    const unique = new Map<string, ImportGenre>();
+
+    for (const genre of genres) {
+      unique.set(genre.name, genre);
+    }
+
+    const ids = new Map<string, number>();
+
+    for (const genre of unique.values()) {
+      const row = await this.prisma.genre.upsert({
+        where: { name: genre.name },
+        update: { slug: genre.slug },
+        create: { name: genre.name, slug: genre.slug },
+      });
+      ids.set(genre.name, row.id);
+    }
+
+    return ids;
+  }
+
+  private async ensureNetworks(
+    networks: ImportNetwork[],
+  ): Promise<Map<number, number>> {
+    const unique = new Map<number, ImportNetwork>();
+
+    for (const network of networks) {
+      unique.set(network.tmdbId, network);
+    }
+
+    const ids = new Map<number, number>();
+
+    for (const network of unique.values()) {
+      const id = await this.ensureNetwork(network);
+      ids.set(network.tmdbId, id);
+    }
+
+    return ids;
+  }
+
+  private async ensureNetwork(network: ImportNetwork): Promise<number> {
+    const byName = await this.prisma.network.findUnique({
+      where: { name: network.name },
+    });
+
+    if (byName) {
+      if (
+        byName.slug !== network.slug ||
+        byName.logoPath !== network.logoPath
+      ) {
+        await this.prisma.network.update({
+          where: { id: byName.id },
+          data: {
+            slug: network.slug,
+            logoPath: network.logoPath,
+          },
+        });
+      }
+
+      return byName.id;
+    }
+
+    const byTmdbId = await this.prisma.network.findUnique({
+      where: { tmdbId: network.tmdbId },
+    });
+
+    if (byTmdbId) {
+      const updated = await this.prisma.network.update({
+        where: { id: byTmdbId.id },
+        data: {
+          name: network.name,
+          slug: network.slug,
+          logoPath: network.logoPath,
+        },
+      });
+
+      return updated.id;
+    }
+
+    const created = await this.prisma.network.create({
+      data: {
+        tmdbId: network.tmdbId,
+        name: network.name,
+        slug: network.slug,
+        logoPath: network.logoPath,
+      },
+    });
+
+    return created.id;
+  }
+
+  private async upsertSeries(
+    series: SeriesImportData,
+    genreIds: Map<string, number>,
+    networkIds: Map<number, number>,
+  ): Promise<void> {
+    const genres = series.genres.map((genre) => {
+      const id = genreIds.get(genre.name);
+
+      if (!id) {
+        throw new Error(`Genre was not persisted: ${genre.name}`);
+      }
+
+      return { id };
+    });
+
+    const networks = series.networks.map((network) => {
+      const id = networkIds.get(network.tmdbId);
+
+      if (!id) {
+        throw new Error(`Network was not persisted: ${network.name}`);
+      }
+
+      return { id };
+    });
+
+    const seasons = series.seasons.map((season) => ({
+      seasonNumber: season.seasonNumber,
+      episodeCount: season.episodeCount,
+      airDate: season.airDate,
+      posterPath: season.posterPath,
+    }));
+    const seasonsCreate = seasons.length > 0 ? { create: seasons } : {};
+
+    const data = {
+      title: series.title,
+      originalTitle: series.originalTitle,
+      persianTitle: series.persianTitle,
+      overview: series.overview,
+      overviewFa: series.overviewFa,
+      type: series.type,
+      status: series.status,
+      firstAirYear: series.firstAirYear,
+      lastAirYear: series.lastAirYear,
+      seasonCount: series.seasonCount,
+      episodeCount: series.episodeCount,
+      voteAverage: series.voteAverage,
+      voteCount: series.voteCount,
+      posterPath: series.posterPath,
+      backdropPath: series.backdropPath,
+    };
+
+    await this.prisma.series.upsert({
+      where: { tmdbId: series.tmdbId },
+      create: {
+        tmdbId: series.tmdbId,
+        ...data,
+        genres: { connect: genres },
+        networks: { connect: networks },
+        seasons: seasonsCreate,
+      },
+      update: {
+        ...data,
+        genres: { set: genres },
+        networks: { set: networks },
+        seasons: {
+          deleteMany: {},
+          ...seasonsCreate,
+        },
+      },
+    });
+  }
+
+  private getImportLimit(): number {
+    const configured = Number(
+      this.configService.get<string>('TMDB_IMPORT_LIMIT') ??
+        DEFAULT_IMPORT_LIMIT,
+    );
+
+    if (!Number.isFinite(configured) || configured <= 0) {
+      return DEFAULT_IMPORT_LIMIT;
+    }
+
+    return Math.min(Math.floor(configured), MAX_IMPORT_LIMIT);
+  }
+}
