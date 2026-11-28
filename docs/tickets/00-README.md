@@ -6,8 +6,10 @@ its blocking edges. One file per ticket; work the **frontier** (any ticket whose
 blockers are all done), one ticket at a time: implement → check → review together
 → commit → next ticket.
 
-These files are staged here until the repo exists. Ticket 01 creates the repo;
-after that, the tickets live in the repo at `docs/tickets/`.
+These files were staged here until the repo existed. The user has created the
+empty GitHub repo; ticket 01 no longer creates it — it builds the skeleton in
+the existing repo. In the repo, the tickets live at `docs/tickets/` and the
+design doc at `docs/project2-design.md`.
 
 ## How to work a ticket
 

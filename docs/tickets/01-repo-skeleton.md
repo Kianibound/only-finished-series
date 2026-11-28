@@ -1,10 +1,11 @@
 # 01: Repo + project skeleton
 
-**What to build:** A public GitHub repo with a working NestJS backend and a
-Next.js frontend that both boot, a Prisma schema matching the design, ESLint +
-Prettier enforced by a pre-commit hook, and a README. End to end: clone the
-repo, install, run — the backend answers `GET /health` with 200 and the
-frontend renders a placeholder home page.
+**What to build:** A working NestJS backend and a Next.js frontend that both
+boot, a Prisma schema matching the design, ESLint + Prettier enforced by a
+pre-commit hook, and a README. End to end: clone the repo, install, run — the
+backend answers `GET /health` with 200 and the frontend renders a placeholder
+home page. (The GitHub repo already exists — created empty by the user. Do NOT
+create a new repo; work in the existing one, default branch `main`.)
 
 **Blocked by:** None (can start immediately).
 
@@ -22,15 +23,15 @@ frontend renders a placeholder home page.
 
 **Source:** design §2, §4, §10, §12 (`setup-pre-commit` skill).
 
-- [ ] Repo exists on GitHub (public), default branch `main`, with `backend/`
-  and `frontend/` checked in
+- [ ] Repo on GitHub (public, already created by the user), default branch
+  `main`, with `backend/` and `frontend/` checked in
 - [ ] `cd backend && npm install && npm run start:dev` boots NestJS and
   `GET /health` returns 200 JSON
 - [ ] `cd frontend && npm install && npm run dev` renders the home page
   (placeholder is fine at this stage)
 - [ ] Prisma schema has all models from design §4: Series, Season, Genre,
   Network, User, WatchlistItem, Comment — plus `User.role` (see note below)
-- [ ] `npx prisma migrate dev` creates the tables against Neon and
+- [ ] `npx prisma migrate dev` creates the tables against the local PostgreSQL database and
   `npx prisma generate` works
 - [ ] ESLint + Prettier configured in both apps; `npm run lint` and
   `npm run format:check` pass
