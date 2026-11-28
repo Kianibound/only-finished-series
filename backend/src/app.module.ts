@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { SeriesModule } from './series/series.module';
@@ -39,6 +40,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     UsersModule,
     AuthModule,
     WatchlistModule,
+    CommentsModule,
   ],
   providers: [
     {
