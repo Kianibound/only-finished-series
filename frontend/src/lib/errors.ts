@@ -6,23 +6,23 @@ export function authErrorMessage(
 ): string {
   if (error instanceof ApiError) {
     if (error.status === 409) {
-      return 'این ایمیل قبلاً ثبت شده است.';
+      return 'This email is already registered.';
     }
 
     if (error.status === 401) {
       return mode === 'login'
-        ? 'ایمیل یا رمز عبور اشتباه است.'
-        : 'اطلاعات واردشده معتبر نیست.';
+        ? 'Incorrect email or password.'
+        : 'The details you entered are invalid.';
     }
 
     if (error.status === 429) {
-      return 'تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.';
+      return 'Too many attempts. Please try again shortly.';
     }
 
     if (error.status === 400) {
-      return 'اطلاعات واردشده معتبر نیست.';
+      return 'The details you entered are invalid.';
     }
   }
 
-  return 'خطا در ارتباط با سرور. دوباره تلاش کنید.';
+  return 'Could not reach the server. Please try again.';
 }

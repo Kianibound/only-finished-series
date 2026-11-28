@@ -27,7 +27,7 @@ function readErrorMessage(data: unknown): string {
     if (Array.isArray(message)) {
       return message
         .filter((item): item is string => typeof item === 'string')
-        .join('، ');
+        .join(', ');
     }
   }
 

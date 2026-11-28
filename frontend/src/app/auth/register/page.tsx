@@ -38,15 +38,15 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-12">
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold">ثبت‌نام</h1>
+        <h1 className="text-2xl font-bold">Create account</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          یک حساب بسازید تا نظرها و واچ‌لیست شما ذخیره شود.
+          Create an account to save your comments and watchlist.
         </p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="mb-1 block text-sm text-zinc-300" htmlFor="name">
-              نام
+              Name
             </label>
             <input
               id="name"
@@ -63,7 +63,7 @@ export default function RegisterPage() {
 
           <div>
             <label className="mb-1 block text-sm text-zinc-300" htmlFor="email">
-              ایمیل
+              Email
             </label>
             <input
               id="email"
@@ -81,7 +81,7 @@ export default function RegisterPage() {
               className="mb-1 block text-sm text-zinc-300"
               htmlFor="password"
             >
-              رمز عبور
+              Password
             </label>
             <input
               id="password"
@@ -94,7 +94,7 @@ export default function RegisterPage() {
               onChange={(event) => setPassword(event.target.value)}
               className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
             />
-            <p className="mt-1 text-xs text-zinc-500">حداقل ۸ کاراکتر.</p>
+            <p className="mt-1 text-xs text-zinc-500">At least 8 characters.</p>
           </div>
 
           {error ? (
@@ -111,17 +111,17 @@ export default function RegisterPage() {
             disabled={loading}
             className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'در حال ساخت حساب…' : 'ساخت حساب'}
+            {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-zinc-400">
-          قبلاً ثبت‌نام کرده‌اید؟{' '}
+          Already registered?{' '}
           <Link
             className="text-emerald-400 hover:text-emerald-300"
             href="/auth/login"
           >
-            وارد شوید
+            Log in
           </Link>
         </p>
       </section>

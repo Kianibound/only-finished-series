@@ -37,15 +37,15 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-12">
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold">ورود</h1>
+        <h1 className="text-2xl font-bold">Log in</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          برای ثبت نظر و ساخت واچ‌لیست وارد شوید.
+          Log in to comment and build your watchlist.
         </p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="mb-1 block text-sm text-zinc-300" htmlFor="email">
-              ایمیل
+              Email
             </label>
             <input
               id="email"
@@ -63,7 +63,7 @@ export default function LoginPage() {
               className="mb-1 block text-sm text-zinc-300"
               htmlFor="password"
             >
-              رمز عبور
+              Password
             </label>
             <input
               id="password"
@@ -90,17 +90,17 @@ export default function LoginPage() {
             disabled={loading}
             className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'در حال ورود…' : 'ورود'}
+            {loading ? 'Logging in…' : 'Log in'}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-zinc-400">
-          حساب ندارید؟{' '}
+          Don&apos;t have an account?{' '}
           <Link
             className="text-emerald-400 hover:text-emerald-300"
             href="/auth/register"
           >
-            ثبت‌نام کنید
+            Register
           </Link>
         </p>
       </section>

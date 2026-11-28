@@ -38,7 +38,7 @@ export default function ProfilePage() {
           return;
         }
 
-        setError('دریافت پروفایل انجام نشد. دوباره تلاش کنید.');
+        setError('Could not load your profile. Please try again.');
       })
       .finally(() => {
         if (!cancelled) {
@@ -64,9 +64,9 @@ export default function ProfilePage() {
       });
       setUser(updated);
       setName(updated.name ?? '');
-      setMessage('نام با موفقیت به‌روزرسانی شد.');
+      setMessage('Name updated successfully.');
     } catch {
-      setError('ذخیره نام انجام نشد. دوباره تلاش کنید.');
+      setError('Could not save your name. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -84,7 +84,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
-        <p className="text-zinc-400">در حال بارگذاری…</p>
+        <p className="text-zinc-400">Loading…</p>
       </main>
     );
   }
@@ -94,13 +94,13 @@ export default function ProfilePage() {
       <main className="flex min-h-screen items-center justify-center px-6">
         <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
           <p className="text-red-300" role="alert">
-            {error ?? 'برای دیدن پروفایل باید وارد شوید.'}
+            {error ?? 'You need to log in to view your profile.'}
           </p>
           <Link
             className="mt-4 inline-block text-emerald-400 hover:text-emerald-300"
             href="/auth/login"
           >
-            رفتن به صفحه ورود
+            Go to login
           </Link>
         </section>
       </main>
@@ -112,36 +112,36 @@ export default function ProfilePage() {
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">پروفایل</h1>
-            <p className="mt-1 text-sm text-zinc-400">اطلاعات حساب شما</p>
+            <h1 className="text-2xl font-bold">Profile</h1>
+            <p className="mt-1 text-sm text-zinc-400">Your account details</p>
           </div>
           <button
             type="button"
             onClick={handleLogout}
             className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300"
           >
-            خروج
+            Log out
           </button>
         </div>
 
         <dl className="mt-6 space-y-3 text-sm">
           <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
-            <dt className="text-zinc-400">شناسه</dt>
+            <dt className="text-zinc-400">ID</dt>
             <dd className="font-mono text-zinc-200">{user.id}</dd>
           </div>
           <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
-            <dt className="text-zinc-400">ایمیل</dt>
+            <dt className="text-zinc-400">Email</dt>
             <dd className="text-zinc-200">{user.email}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-zinc-400">نام</dt>
-            <dd className="text-zinc-200">{user.name ?? 'بدون نام'}</dd>
+            <dt className="text-zinc-400">Name</dt>
+            <dd className="text-zinc-200">{user.name ?? 'No name'}</dd>
           </div>
         </dl>
 
         <form className="mt-6 space-y-3" onSubmit={handleUpdate}>
           <label className="block text-sm text-zinc-300" htmlFor="name">
-            تغییر نام
+            Change name
           </label>
           <input
             id="name"
@@ -158,7 +158,7 @@ export default function ProfilePage() {
             disabled={saving}
             className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {saving ? 'در حال ذخیره…' : 'ذخیره نام'}
+            {saving ? 'Saving…' : 'Save name'}
           </button>
         </form>
 
@@ -180,7 +180,7 @@ export default function ProfilePage() {
           className="mt-6 block text-center text-sm text-zinc-400 hover:text-zinc-200"
           href="/"
         >
-          بازگشت به خانه
+          Back to home
         </Link>
       </section>
     </main>

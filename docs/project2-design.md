@@ -18,15 +18,15 @@ If a series is still running, it is not on the site.
 
 ## 2. Tech stack
 
-| Layer | Choice | Why (one line) |
-|---|---|---|
-| Backend | NestJS + TypeScript | Same stack as the blog — no new learning curve; the standard backend stack for the jobs he targets. |
-| Data | Prisma + PostgreSQL (Neon) | Type-safe DB access; Neon already proven on the blog. |
-| Frontend | Next.js + Tailwind, Persian RTL | Same as the blog; RTL is the audience's language. |
-| Auth | JWT (access + refresh) | Same pattern as the blog; stateless and simple. |
-| Data source | TMDB API + importer script | Free, legal, structured series data — no manual collection. |
-| Hosting | Frontend: Vercel (free). Backend: cheap paid VPS (~€4/mo Hetzner) + Docker + Caddy | Free tiers sleep — bad for a shared link; a small VPS is cheap, always-on, and handles viral traffic. |
-| Tests | A few unit tests for core services | Enough to prove quality; not a test-suite project. |
+| Layer       | Choice                                                                             | Why (one line)                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Backend     | NestJS + TypeScript                                                                | Same stack as the blog — no new learning curve; the standard backend stack for the jobs he targets.   |
+| Data        | Prisma + PostgreSQL (Neon)                                                         | Type-safe DB access; Neon already proven on the blog.                                                 |
+| Frontend    | Next.js + Tailwind, English LTR                                                    | Same stack as the blog; the product UI is English and left-to-right.                                  |
+| Auth        | JWT (access + refresh)                                                             | Same pattern as the blog; stateless and simple.                                                       |
+| Data source | TMDB API + importer script                                                         | Free, legal, structured series data — no manual collection.                                           |
+| Hosting     | Frontend: Vercel (free). Backend: cheap paid VPS (~€4/mo Hetzner) + Docker + Caddy | Free tiers sleep — bad for a shared link; a small VPS is cheap, always-on, and handles viral traffic. |
+| Tests       | A few unit tests for core services                                                 | Enough to prove quality; not a test-suite project.                                                    |
 
 ---
 
@@ -51,9 +51,9 @@ model Series {
   tmdbId         Int      @unique
   title          String
   originalTitle  String
-  persianTitle   String?  // TMDB fa-IR where available; null = show original title
+  persianTitle   String?  // optional Persian title; not populated by the en-US importer
   overview       String   @db.Text
-  overviewFa     String?  @db.Text
+  overviewFa     String?  @db.Text // optional Persian overview; not populated by the en-US importer
   type           SeriesType // SERIES | MINISERIES
   status         String   @default("ENDED") // MVP lists ENDED only
   firstAirYear   Int?
@@ -148,47 +148,47 @@ model Comment {
 
 ### series — public
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| GET | `/series` | List + search + filter + sort + paginate | Public |
-| GET | `/series/random` | One random series (optionally filtered) | Public |
-| GET | `/series/genres` | Genre list for the filter UI | Public |
-| GET | `/series/networks` | Network list for the filter UI | Public |
-| GET | `/series/:id` | Series detail (with seasons) | Public |
+| Method | Path               | Purpose                                  | Auth   |
+| ------ | ------------------ | ---------------------------------------- | ------ |
+| GET    | `/series`          | List + search + filter + sort + paginate | Public |
+| GET    | `/series/random`   | One random series (optionally filtered)  | Public |
+| GET    | `/series/genres`   | Genre list for the filter UI             | Public |
+| GET    | `/series/networks` | Network list for the filter UI           | Public |
+| GET    | `/series/:id`      | Series detail (with seasons)             | Public |
 
 `GET /series` query params: `q` (text search), `genre` (slug, repeatable), `network` (slug, repeatable), `type` (`SERIES` | `MINISERIES`), `year` (first-air year), `minRating` (0–10), `sort` (`popular` | `rating` | `newest` | `oldest`), `page` (default 1), `limit` (default 20, max 50).
 
 ### auth — public
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| POST | `/auth/register` | Register (email + password + name) | Public |
-| POST | `/auth/login` | Login, returns access + refresh tokens | Public |
-| POST | `/auth/refresh` | New access token from refresh token | Public (refresh token) |
-| POST | `/auth/logout` | Invalidate refresh token | Auth |
+| Method | Path             | Purpose                                | Auth                   |
+| ------ | ---------------- | -------------------------------------- | ---------------------- |
+| POST   | `/auth/register` | Register (email + password + name)     | Public                 |
+| POST   | `/auth/login`    | Login, returns access + refresh tokens | Public                 |
+| POST   | `/auth/refresh`  | New access token from refresh token    | Public (refresh token) |
+| POST   | `/auth/logout`   | Invalidate refresh token               | Auth                   |
 
 ### users — auth
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| GET | `/users/me` | Own profile | Auth |
-| PATCH | `/users/me` | Update own name | Auth |
+| Method | Path        | Purpose         | Auth |
+| ------ | ----------- | --------------- | ---- |
+| GET    | `/users/me` | Own profile     | Auth |
+| PATCH  | `/users/me` | Update own name | Auth |
 
 ### watchlist — auth
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| GET | `/watchlist` | Own watchlist (paginated) | Auth |
-| POST | `/watchlist` | Add a series (`{ seriesId }`) | Auth |
-| DELETE | `/watchlist/:seriesId` | Remove a series | Auth |
+| Method | Path                   | Purpose                       | Auth |
+| ------ | ---------------------- | ----------------------------- | ---- |
+| GET    | `/watchlist`           | Own watchlist (paginated)     | Auth |
+| POST   | `/watchlist`           | Add a series (`{ seriesId }`) | Auth |
+| DELETE | `/watchlist/:seriesId` | Remove a series               | Auth |
 
 ### comments — mixed
 
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| GET | `/series/:id/comments` | Comments for a series (paginated, newest first) | Public |
-| POST | `/series/:id/comments` | Add a comment (`{ body }`) | Auth |
-| DELETE | `/comments/:id` | Delete own comment | Auth (owner only) |
+| Method | Path                   | Purpose                                         | Auth              |
+| ------ | ---------------------- | ----------------------------------------------- | ----------------- |
+| GET    | `/series/:id/comments` | Comments for a series (paginated, newest first) | Public            |
+| POST   | `/series/:id/comments` | Add a comment (`{ body }`)                      | Auth              |
+| DELETE | `/comments/:id`        | Delete own comment                              | Auth (owner only) |
 
 ### import — script, not an HTTP endpoint
 
@@ -198,7 +198,7 @@ The importer is a NestJS standalone script (`npm run import`), run from the CLI 
 
 ## 6. Data import
 
-- **Primary source: TMDB API** (free key, signup only, no card). `GET /discover/tv` with `with_status=3` (Ended) and `language=fa-IR` for Persian titles/overviews where available.
+- **Primary source: TMDB API** (free key, signup only, no card). `GET /discover/tv` with `with_status=3` (Ended) and `language=en-US` for English titles/overviews.
 - **Cross-check: TVmaze API** (free, no key). Compare the key fields: status, season count, episode count, first air year.
 - **Optional third source: OMDb API** (free key, 1,000 calls/day) — only if TMDB and TVmaze disagree and a tiebreaker is needed.
 - **Rule: auto-import only when TMDB and TVmaze agree on the key fields.** Mismatches go to a review list (a simple file/log), never auto-imported. The user resolves them.
@@ -220,16 +220,19 @@ The importer is a NestJS standalone script (`npm run import`), run from the CLI 
 ## 8. Monitoring, logging, security (solid, not enterprise)
 
 **Logging (professional, structured):**
+
 - NestJS Logger, structured JSON logs.
 - Every request logged: method, path, status, duration.
 - Errors logged with full context (no passwords, no tokens, no secrets in logs).
 
 **Monitoring:**
+
 - Health endpoints: `GET /health`, `GET /health/db` (real DB query, same as the blog).
 - Free uptime monitor (UptimeRobot or Better Stack) pinging `/health` every few minutes.
 - Sentry free tier for error tracking.
 
 **Security:**
+
 - Helmet (security headers).
 - CORS allowlist — own frontend domain only.
 - Rate limiting — general limit + stricter on auth endpoints.
@@ -246,7 +249,7 @@ The importer is a NestJS standalone script (`npm run import`), run from the CLI 
 2. **Series detail** — poster, synopsis, seasons/episodes, rating, comments, "add to watchlist", "random" button.
 3. **Watchlist** — own saved series (login required).
 
-- Persian, RTL, dark theme, poster grid (like Netflix/IMDb).
+- English, left-to-right (LTR), dark theme, poster grid (like Netflix/IMDb).
 - One job per screen, uncluttered — no crowded pages.
 
 ---
@@ -254,16 +257,19 @@ The importer is a NestJS standalone script (`npm run import`), run from the CLI 
 ## 10. Project structure
 
 **Backend (NestJS) — one module per feature:**
+
 - `series`, `auth`, `users`, `watchlist`, `comments`, `import`
 - Thin controllers (routing + validation only); logic in services.
 - DTOs + `class-validator` on every input; guards for auth.
 - `src/common/` for shared pieces (logging, health, error filter).
 
 **Frontend (Next.js):**
+
 - `app/` routes: `/` (home), `/series/[slug]` (detail — slug + TMDB id, e.g. `/series/breaking-bad-1396`), `/watchlist`, `/auth/*`.
 - `components/` (poster card, filters, pagination), `lib/` (API client).
 
 **Quality rules:**
+
 - Strict TypeScript (`strict: true`, no `any`).
 - ESLint + Prettier (enforced by pre-commit hook).
 - Small commits with clear messages; README for the repo.
@@ -304,6 +310,6 @@ The importer is a NestJS standalone script (`npm run import`), run from the CLI 
 - JSON-LD structured data on series pages (`TVSeries`: name, genre, numberOfSeasons, aggregateRating).
 - `sitemap.xml` with all series pages (regenerated on import) + `robots.txt`.
 - Canonical URL is the slug + id URL; stale slugs 301-redirect to it.
-- Persian titles and descriptions in the content and meta where TMDB has them; the URL slug stays Latin (from the original title).
+- English titles and descriptions throughout the content and meta; the URL slug stays Latin (from the original title).
 - Performance counts for SEO: posters via TMDB CDN at the right size, lazy loading, fast pages.
 - Implemented with the frontend milestone; verified at deploy.
