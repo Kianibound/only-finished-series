@@ -1,11 +1,12 @@
 import { apiFetch } from './api-client';
 import type { PaginatedWatchlistResponse } from './series-detail-data';
 
-const WATCHLIST_LIMIT = 50;
-
-export function fetchWatchlist(): Promise<PaginatedWatchlistResponse> {
+export function fetchWatchlist(
+  page = 1,
+  limit = 50,
+): Promise<PaginatedWatchlistResponse> {
   return apiFetch<PaginatedWatchlistResponse>(
-    `/watchlist?limit=${WATCHLIST_LIMIT}`,
+    `/watchlist?page=${page}&limit=${limit}`,
   );
 }
 

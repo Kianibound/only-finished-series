@@ -1,19 +1,36 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
 
-export default function LoginPage() {
+function LoginFallback() {
+  return (
+    <main className="flex min-h-screen items-center justify-center px-6 py-12">
+      <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center text-sm text-zinc-400 shadow-xl">
+        Loading…
+      </section>
+    </main>
+  );
+}
+
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const next = searchParams.get('next');
+  const safeNext =
+    next && next.startsWith('/') && !next.startsWith('//') ? next : '/profile';
+  const showWatchlistNotice =
+    safeNext === '/watchlist' || searchParams.get('reason') === 'watchlist';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,7 +42,7 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
-      router.push('/profile');
+      router.push(safeNext);
       router.refresh();
     } catch (error) {
       setError(authErrorMessage(error, 'login'));
@@ -41,6 +58,12 @@ export default function LoginPage() {
         <p className="mt-2 text-sm text-zinc-400">
           Log in to comment and build your watchlist.
         </p>
+
+        {showWatchlistNotice ? (
+          <p className="mt-4 rounded-lg border border-emerald-900/60 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-300">
+            Log in to see your watchlist.
+          </p>
+        ) : null}
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
@@ -105,5 +128,13 @@ export default function LoginPage() {
         </p>
       </section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginFallback />}>
+      <LoginContent />
+    </Suspense>
   );
 }
