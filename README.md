@@ -1,0 +1,140 @@
+# Finished Series
+
+A public reference site for TV series that have actually finished. The core
+promise is simple: **only finished series** — no waiting for a next season, no
+cancelled-on-a-cliffhanger shows.
+
+This repository contains the project skeleton: a NestJS backend, a Next.js
+frontend, the Prisma data model, and the shared tooling needed to build the
+features on top of them.
+
+## What is in this ticket
+
+- NestJS backend with `GET /health`
+- Next.js frontend with a placeholder home page
+- Prisma schema for series, seasons, genres, networks, users, watchlists, and
+  comments
+- ESLint + Prettier in both apps
+- Husky pre-commit hook (Prettier check + typecheck)
+- Local PostgreSQL only
+
+Auth, series endpoints, the importer, seed data, and deployment are **not** part
+of this skeleton.
+
+## Prerequisites
+
+- Node.js 20.19 or newer
+- npm
+- A local PostgreSQL server
+
+## Install
+
+Install the root tooling first (Husky is configured by the root `prepare`
+script):
+
+```bash
+npm install
+```
+
+Then install each app:
+
+```bash
+cd backend
+npm install
+
+cd ../frontend
+npm install
+```
+
+## Environment variables
+
+Create `backend/.env` and `frontend/.env.local` locally. These files are ignored
+by Git. Only the variable names are listed here — never commit values.
+
+### Backend (`backend/.env`)
+
+| Variable       | Purpose                                       |
+| -------------- | --------------------------------------------- |
+| `DATABASE_URL` | PostgreSQL connection string (local database) |
+| `PORT`         | HTTP port for the NestJS API                  |
+
+### Frontend (`frontend/.env.local`)
+
+| Variable              | Purpose                     |
+| --------------------- | --------------------------- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the backend API |
+
+Use `.env.example` in each app as the list of required names. It contains no
+values.
+
+## Database
+
+Use a **local PostgreSQL** database only. Create a database for the project (for
+example, `finished_series`) and point `DATABASE_URL` at it.
+
+Then create the tables and generate the Prisma client:
+
+```bash
+cd backend
+npx prisma migrate dev
+npx prisma generate
+```
+
+No seed data is included in this ticket.
+
+## Run the backend
+
+```bash
+cd backend
+npm run start:dev
+```
+
+The API listens on `http://localhost:3000` by default. Check it with:
+
+```bash
+curl http://localhost:3000/health
+```
+
+Expected response: `200` with `{"status":"ok"}`.
+
+## Run the frontend
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:3000` (or the port Next.js prints if the backend is
+already using it).
+
+## Quality checks
+
+Root:
+
+```bash
+npm run check
+```
+
+Backend and frontend, from each app directory:
+
+```bash
+npm run lint
+npm run format:check
+npm run typecheck
+npm run build
+```
+
+The pre-commit hook runs Prettier checks on staged files and TypeScript
+typechecking in both apps. A formatting or type error blocks the commit.
+
+## Project structure
+
+```text
+backend/    NestJS API and Prisma schema
+frontend/   Next.js app (App Router)
+docs/       Design document and tickets
+.husky/     Git hooks
+```
+
+Backend rules for future features: one NestJS module per feature, thin
+controllers, logic in services, and DTOs with `class-validator` on every input.

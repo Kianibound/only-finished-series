@@ -1,0 +1,23 @@
+{
+  "name": "finished-series",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A reference site for TV series that have finished.",
+  "scripts": {
+    "prepare": "husky",
+    "format:check": "npm --prefix backend run format:check && npm --prefix frontend run format:check",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "check": "npm run format:check && npm run typecheck"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1"
+  },
+  "lint-staged": {
+    "backend/**/*.{ts,js,mjs,json,md}": "prettier --check",
+    "frontend/**/*.{ts,tsx,js,jsx,mjs,json,md,css}": "prettier --check",
+    "*.{json,md,yml,yaml}": "prettier --check"
+  }
+}

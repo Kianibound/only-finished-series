@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SeriesType {
+  SERIES
+  MINISERIES
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model Series {
+  id             Int             @id @default(autoincrement())
+  tmdbId         Int             @unique
+  title          String
+  originalTitle  String
+  persianTitle   String?
+  overview       String          @db.Text
+  overviewFa     String?         @db.Text
+  type           SeriesType
+  status         String          @default("ENDED")
+  firstAirYear   Int?
+  lastAirYear    Int?
+  seasonCount    Int
+  episodeCount   Int
+  voteAverage    Float
+  voteCount      Int
+  posterPath     String?
+  backdropPath   String?
+  genres         Genre[]
+  networks       Network[]
+  seasons        Season[]
+  watchlistItems WatchlistItem[]
+  comments       Comment[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Season {
+  id           Int       @id @default(autoincrement())
+  seriesId     Int
+  series       Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seasonNumber Int
+  episodeCount Int
+  airDate      DateTime?
+  posterPath   String?
+
+  @@unique([seriesId, seasonNumber])
+}
+
+model Genre {
+  id     Int      @id @default(autoincrement())
+  name   String   @unique
+  slug   String   @unique
+  series Series[]
+}
+
+model Network {
+  id       Int      @id @default(autoincrement())
+  tmdbId   Int      @unique
+  name     String   @unique
+  slug     String   @unique
+  logoPath String?
+  series   Series[]
+}
+
+model User {
+  id           Int             @id @default(autoincrement())
+  email        String          @unique
+  passwordHash String
+  name         String?
+  role         UserRole        @default(USER)
+  createdAt    DateTime        @default(now())
+  watchlist    WatchlistItem[]
+  comments     Comment[]
+}
+
+model WatchlistItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId  Int
+  series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, seriesId])
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId  Int
+  series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+}
