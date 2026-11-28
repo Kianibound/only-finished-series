@@ -21,6 +21,30 @@ export interface SeriesListItem {
   backdropPath: string | null;
 }
 
+export interface GenreDetail {
+  name: string;
+  slug: string;
+}
+
+export interface NetworkDetail {
+  name: string;
+  slug: string;
+  logoPath: string | null;
+}
+
+export interface SeasonDetail {
+  seasonNumber: number;
+  episodeCount: number;
+  airDate: Date | null;
+  posterPath: string | null;
+}
+
+export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
+  genres: GenreDetail[];
+  networks: NetworkDetail[];
+  seasons: SeasonDetail[];
+}
+
 export interface PaginatedSeriesResponse {
   items: SeriesListItem[];
   total: number;

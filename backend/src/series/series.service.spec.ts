@@ -1,9 +1,12 @@
+import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import { SeriesService } from './series.service';
+import type { SeriesDetail } from './series.types';
 
 describe('SeriesService', () => {
   const findMany = vi.fn();
+  const findUnique = vi.fn();
   const count = vi.fn();
   const transaction = vi.fn();
   const genreFindMany = vi.fn();
@@ -13,6 +16,7 @@ describe('SeriesService', () => {
     $transaction: transaction,
     series: {
       findMany,
+      findUnique,
       count,
     },
     genre: {
@@ -94,6 +98,60 @@ describe('SeriesService', () => {
       total: 1,
       totalPages: 1,
     });
+  });
+
+  it('returns full series detail by tmdbId without the internal id', async () => {
+    const detail: SeriesDetail = {
+      tmdbId: 1396,
+      title: 'Breaking Bad',
+      originalTitle: 'Breaking Bad',
+      persianTitle: null,
+      overview: 'A chemistry teacher turns to crime.',
+      overviewFa: null,
+      type: 'SERIES',
+      status: 'ENDED',
+      firstAirYear: 2008,
+      lastAirYear: 2013,
+      seasonCount: 5,
+      episodeCount: 62,
+      voteAverage: 8.9,
+      voteCount: 14000,
+      posterPath: '/poster.jpg',
+      backdropPath: '/backdrop.jpg',
+      genres: [{ name: 'Crime', slug: 'crime' }],
+      networks: [{ name: 'AMC', slug: 'amc', logoPath: '/amc.png' }],
+      seasons: [
+        {
+          seasonNumber: 1,
+          episodeCount: 7,
+          airDate: new Date('2008-01-20T00:00:00.000Z'),
+          posterPath: '/season-1.jpg',
+        },
+      ],
+    };
+    findUnique.mockResolvedValue(detail);
+
+    const result = await service.findByTmdbId(1396);
+
+    expect(result).toEqual(detail);
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { tmdbId: 1396 },
+      select: expect.objectContaining({
+        genres: expect.any(Object),
+        networks: expect.any(Object),
+        seasons: expect.any(Object),
+      }),
+    });
+    const select = findUnique.mock.calls[0]?.[0]?.select;
+    expect(select).not.toHaveProperty('id');
+  });
+
+  it('throws 404 when the tmdbId does not exist', async () => {
+    findUnique.mockResolvedValue(null);
+
+    await expect(service.findByTmdbId(999999)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('queries only genres and networks attached to ended series', async () => {

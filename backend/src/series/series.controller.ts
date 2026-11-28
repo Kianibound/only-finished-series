@@ -1,10 +1,11 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ListSeriesQueryDto } from './dto/list-series-query.dto';
 import { SeriesService } from './series.service';
 import type {
   GenreListItem,
   NetworkListItem,
   PaginatedSeriesResponse,
+  SeriesDetail,
 } from './series.types';
 
 @Controller('series')
@@ -19,6 +20,13 @@ export class SeriesController {
   @Get('networks')
   listNetworks(): Promise<NetworkListItem[]> {
     return this.seriesService.listNetworks();
+  }
+
+  @Get(':id')
+  getByTmdbId(
+    @Param('id', ParseIntPipe) tmdbId: number,
+  ): Promise<SeriesDetail> {
+    return this.seriesService.findByTmdbId(tmdbId);
   }
 
   @Get()

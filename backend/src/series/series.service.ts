@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { ListSeriesQueryDto } from './dto/list-series-query.dto';
@@ -7,6 +7,7 @@ import type {
   GenreListItem,
   NetworkListItem,
   PaginatedSeriesResponse,
+  SeriesDetail,
 } from './series.types';
 
 const DEFAULT_PAGE = 1;
@@ -31,6 +32,55 @@ const SERIES_LIST_SELECT = {
   voteCount: true,
   posterPath: true,
   backdropPath: true,
+} satisfies Prisma.SeriesSelect;
+
+const SERIES_DETAIL_SELECT = {
+  tmdbId: true,
+  title: true,
+  originalTitle: true,
+  persianTitle: true,
+  overview: true,
+  overviewFa: true,
+  type: true,
+  status: true,
+  firstAirYear: true,
+  lastAirYear: true,
+  seasonCount: true,
+  episodeCount: true,
+  voteAverage: true,
+  voteCount: true,
+  posterPath: true,
+  backdropPath: true,
+  genres: {
+    select: {
+      name: true,
+      slug: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
+  networks: {
+    select: {
+      name: true,
+      slug: true,
+      logoPath: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
+  seasons: {
+    select: {
+      seasonNumber: true,
+      episodeCount: true,
+      airDate: true,
+      posterPath: true,
+    },
+    orderBy: {
+      seasonNumber: 'asc',
+    },
+  },
 } satisfies Prisma.SeriesSelect;
 
 @Injectable()
@@ -61,6 +111,19 @@ export class SeriesService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  async findByTmdbId(tmdbId: number): Promise<SeriesDetail> {
+    const series = await this.prisma.series.findUnique({
+      where: { tmdbId },
+      select: SERIES_DETAIL_SELECT,
+    });
+
+    if (!series) {
+      throw new NotFoundException('Series not found');
+    }
+
+    return series;
   }
 
   async listGenres(): Promise<GenreListItem[]> {
