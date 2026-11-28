@@ -32,6 +32,24 @@ export interface SeriesSummary {
   backdropPath: string | null;
 }
 
+export interface GenreDetail {
+  name: string;
+  slug: string;
+}
+
+export interface NetworkDetail {
+  name: string;
+  slug: string;
+  logoPath: string | null;
+}
+
+export interface SeasonDetail {
+  seasonNumber: number;
+  episodeCount: number;
+  airDate: string | null;
+  posterPath: string | null;
+}
+
 export interface PaginatedSeriesResponse {
   items: SeriesSummary[];
   total: number;

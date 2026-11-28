@@ -1,0 +1,82 @@
+import type {
+  GenreDetail,
+  NetworkDetail,
+  SeasonDetail,
+  SeriesSummary,
+} from './series-api';
+
+export interface SeriesDetail extends SeriesSummary {
+  genres: GenreDetail[];
+  networks: NetworkDetail[];
+  seasons: SeasonDetail[];
+}
+
+export interface CommentAuthor {
+  id: number;
+  name: string | null;
+}
+
+export interface CommentItem {
+  id: number;
+  body: string;
+  createdAt: string;
+  user: CommentAuthor;
+}
+
+export interface PaginatedCommentsResponse {
+  items: CommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedWatchlistResponse {
+  items: SeriesSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+
+export async function fetchSeriesDetail(
+  tmdbId: number,
+): Promise<SeriesDetail | null> {
+  const response = await fetch(`${API_URL}/series/${tmdbId}`, {
+    cache: 'no-store',
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error('Could not load series');
+  }
+
+  return (await response.json()) as SeriesDetail;
+}
+
+export async function fetchInitialComments(
+  tmdbId: number,
+  limit = 20,
+): Promise<PaginatedCommentsResponse> {
+  const response = await fetch(
+    `${API_URL}/series/${tmdbId}/comments?limit=${limit}`,
+    { cache: 'no-store' },
+  );
+
+  if (!response.ok) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      limit,
+      totalPages: 0,
+    };
+  }
+
+  return (await response.json()) as PaginatedCommentsResponse;
+}

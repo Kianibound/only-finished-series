@@ -1,0 +1,255 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { ApiError } from '@/lib/api-client';
+import {
+  createComment,
+  deleteComment,
+  fetchComments,
+} from '@/lib/comments-api';
+import type {
+  CommentItem,
+  PaginatedCommentsResponse,
+} from '@/lib/series-detail-data';
+import { useCurrentUser } from '@/lib/use-current-user';
+
+const PAGE_LIMIT = 20;
+
+interface CommentsSectionProps {
+  tmdbId: number;
+  initialData: PaginatedCommentsResponse;
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+function actionErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return 'Please log in to comment.';
+    }
+
+    if (error.status === 429) {
+      return 'You are commenting too fast. Please wait a minute.';
+    }
+
+    if (error.status === 403) {
+      return 'You can only delete your own comments.';
+    }
+
+    if (error.status === 404) {
+      return 'That comment no longer exists.';
+    }
+  }
+
+  return 'Something went wrong. Please try again.';
+}
+
+export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
+  const { user, loading: userLoading } = useCurrentUser();
+  const [comments, setComments] = useState<CommentItem[]>(initialData.items);
+  const [total, setTotal] = useState(initialData.total);
+  const [page, setPage] = useState(initialData.page);
+  const [totalPages, setTotalPages] = useState(initialData.totalPages);
+  const [body, setBody] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = body.trim();
+
+    if (!trimmed) {
+      return;
+    }
+
+    setPosting(true);
+    setError(null);
+
+    try {
+      const comment = await createComment(tmdbId, trimmed);
+      const nextTotal = total + 1;
+      setComments((current) => [comment, ...current]);
+      setTotal(nextTotal);
+      setTotalPages(Math.max(1, Math.ceil(nextTotal / PAGE_LIMIT)));
+      setBody('');
+    } catch (error) {
+      setError(actionErrorMessage(error));
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function handleDelete(commentId: number) {
+    setDeletingId(commentId);
+    setError(null);
+
+    try {
+      await deleteComment(commentId);
+      setComments((current) =>
+        current.filter((comment) => comment.id !== commentId),
+      );
+      setTotal((current) => Math.max(0, current - 1));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setComments((current) =>
+          current.filter((comment) => comment.id !== commentId),
+        );
+        setTotal((current) => Math.max(0, current - 1));
+      } else {
+        setError(actionErrorMessage(error));
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    setError(null);
+
+    try {
+      const result = await fetchComments(tmdbId, page + 1);
+      setComments((current) => {
+        const existing = new Set(current.map((comment) => comment.id));
+        return [
+          ...current,
+          ...result.items.filter((comment) => !existing.has(comment.id)),
+        ];
+      });
+      setPage(result.page);
+      setTotal(result.total);
+      setTotalPages(result.totalPages);
+    } catch (error) {
+      setError(actionErrorMessage(error));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  return (
+    <section className="mt-12" aria-labelledby="comments-heading">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h2 id="comments-heading" className="text-2xl font-bold">
+            Comments
+          </h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            {total} {total === 1 ? 'comment' : 'comments'}
+          </p>
+        </div>
+      </div>
+
+      {userLoading ? (
+        <p className="mt-5 text-sm text-zinc-500">Checking login…</p>
+      ) : user ? (
+        <form className="mt-5 space-y-3" onSubmit={handleSubmit}>
+          <label className="block text-sm text-zinc-300" htmlFor="comment-body">
+            Add a comment
+          </label>
+          <textarea
+            id="comment-body"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            rows={3}
+            maxLength={4000}
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
+            placeholder="Share your thoughts…"
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={posting || body.trim().length === 0}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {posting ? 'Posting…' : 'Post comment'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-400">
+          <Link
+            href="/auth/login"
+            className="text-emerald-400 hover:text-emerald-300"
+          >
+            Log in
+          </Link>{' '}
+          to join the conversation.
+        </p>
+      )}
+
+      {error ? (
+        <p
+          className="mt-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-6 space-y-4">
+        {comments.length === 0 ? (
+          <p className="text-sm text-zinc-500">
+            No comments yet. Be the first to comment.
+          </p>
+        ) : (
+          comments.map((comment) => (
+            <article
+              key={comment.id}
+              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-zinc-200">
+                    {comment.user.name ?? 'Reader'}
+                  </p>
+                  <time
+                    dateTime={comment.createdAt}
+                    className="text-xs text-zinc-500"
+                  >
+                    {formatDate(comment.createdAt)}
+                  </time>
+                </div>
+                {user?.id === comment.user.id ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(comment.id)}
+                    disabled={deletingId === comment.id}
+                    className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+                  >
+                    {deletingId === comment.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                ) : null}
+              </div>
+              <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-300">
+                {comment.body}
+              </p>
+            </article>
+          ))
+        )}
+      </div>
+
+      {page < totalPages ? (
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
+          >
+            {loadingMore ? 'Loading…' : 'Load more comments'}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
