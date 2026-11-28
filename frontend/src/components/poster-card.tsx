@@ -1,0 +1,49 @@
+import Image from 'next/image';
+import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
+
+interface PosterCardProps {
+  series: SeriesSummary;
+}
+
+export function PosterCard({ series }: PosterCardProps) {
+  const posterUrl = series.posterPath
+    ? `${TMDB_POSTER_BASE}${series.posterPath}`
+    : null;
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50">
+      <div className="relative aspect-[2/3] bg-zinc-900">
+        {posterUrl ? (
+          <Image
+            src={posterUrl}
+            alt={`${series.title} poster`}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            className="object-cover"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+            No poster available
+          </div>
+        )}
+
+        {series.voteAverage > 0 ? (
+          <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
+            {series.voteAverage.toFixed(1)}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="space-y-1 p-3">
+        <h3 className="line-clamp-2 text-sm font-semibold text-zinc-100">
+          {series.title}
+        </h3>
+        <p className="text-xs text-zinc-400">
+          {series.firstAirYear ?? 'N/A'}
+          {' · '}
+          {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
+        </p>
+      </div>
+    </article>
+  );
+}
