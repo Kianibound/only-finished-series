@@ -8,6 +8,7 @@ import type {
   ImportSummary,
   SeriesImportData,
 } from './import.types';
+import { ImportVerificationService } from './import.verification.service';
 import { TmdbClient } from './tmdb.client';
 import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
 
@@ -34,6 +35,7 @@ export class ImportService {
     private readonly tmdbClient: TmdbClient,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly verificationService: ImportVerificationService,
   ) {}
 
   async run(): Promise<ImportSummary> {
@@ -67,15 +69,36 @@ export class ImportService {
     }
 
     summary.mapped = mapped.length;
-
-    const genreIds = await this.ensureGenres(
-      mapped.flatMap((series) => series.genres),
-    );
-    const networkIds = await this.ensureNetworks(
-      mapped.flatMap((series) => series.networks),
-    );
+    const verified: SeriesImportData[] = [];
 
     for (const series of mapped) {
+      const verification = await this.verificationService.verify(series);
+
+      if (!verification.ok) {
+        summary.skipped += 1;
+        this.logger.warn(
+          `Skipping TMDB series ${series.tmdbId}: verification failed (${verification.issues
+            .map((issue) => issue.field)
+            .join(', ')})`,
+        );
+        continue;
+      }
+
+      verified.push(series);
+    }
+
+    this.logger.log(
+      `Verified ${verified.length} of ${mapped.length} mapped series`,
+    );
+
+    const genreIds = await this.ensureGenres(
+      verified.flatMap((series) => series.genres),
+    );
+    const networkIds = await this.ensureNetworks(
+      verified.flatMap((series) => series.networks),
+    );
+
+    for (const series of verified) {
       try {
         await this.upsertSeries(series, genreIds, networkIds);
         summary.imported += 1;

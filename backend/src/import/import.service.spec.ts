@@ -1,0 +1,149 @@
+import { ConfigService } from '@nestjs/config';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../database/prisma.service';
+import { ImportService } from './import.service';
+import type { ImportVerificationService } from './import.verification.service';
+import type { OmdbTiebreaker } from './omdb.types';
+import type { TmdbClient } from './tmdb.client';
+import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
+
+const omdb: OmdbTiebreaker = {
+  configured: false,
+  found: false,
+  title: null,
+  year: null,
+  totalSeasons: null,
+  error: null,
+};
+
+function makeDetails(id: number, name: string): TmdbTvDetails {
+  return {
+    id,
+    name,
+    original_name: name,
+    overview: `${name} overview`,
+    status: 'Ended',
+    type: 'Scripted',
+    first_air_date: '2008-01-20',
+    last_air_date: '2013-09-29',
+    number_of_seasons: 5,
+    number_of_episodes: 62,
+    vote_average: 8.9,
+    vote_count: 14000,
+    poster_path: '/poster.jpg',
+    backdrop_path: '/backdrop.jpg',
+    genres: [{ id: 18, name: 'Drama' }],
+    networks: [{ id: 174, name: 'AMC', logo_path: '/amc.png' }],
+    seasons: [
+      {
+        season_number: 1,
+        episode_count: 7,
+        air_date: '2008-01-20',
+        poster_path: '/season-1.jpg',
+      },
+    ],
+  };
+}
+
+function makeDiscoverItem(id: number, name: string): TmdbDiscoverItem {
+  return {
+    id,
+    name,
+    original_name: name,
+    overview: `${name} overview`,
+    first_air_date: '2008-01-20',
+    last_air_date: '2013-09-29',
+    vote_average: 8.9,
+    vote_count: 14000,
+    poster_path: '/poster.jpg',
+    backdrop_path: '/backdrop.jpg',
+    type: 'Scripted',
+  };
+}
+
+describe('ImportService verification gate', () => {
+  const fetchEndedSeries = vi.fn();
+  const fetchSeriesDetails = vi.fn();
+  const genreUpsert = vi.fn();
+  const networkFindUnique = vi.fn();
+  const networkCreate = vi.fn();
+  const seriesUpsert = vi.fn();
+  const verify = vi.fn();
+
+  const tmdbClient = {
+    fetchEndedSeries,
+    fetchSeriesDetails,
+  } as unknown as TmdbClient;
+
+  const prisma = {
+    genre: { upsert: genreUpsert },
+    network: {
+      findUnique: networkFindUnique,
+      create: networkCreate,
+    },
+    series: { upsert: seriesUpsert },
+  } as unknown as PrismaService;
+
+  const verificationService = {
+    verify,
+  } as unknown as ImportVerificationService;
+
+  const configService = new ConfigService({
+    TMDB_IMPORT_LIMIT: 2,
+  });
+
+  const service = new ImportService(
+    tmdbClient,
+    prisma,
+    configService,
+    verificationService,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchEndedSeries.mockResolvedValue([
+      makeDiscoverItem(1, 'Mismatch Show'),
+      makeDiscoverItem(2, 'Agreeing Show'),
+    ]);
+    fetchSeriesDetails.mockImplementation((id: number) =>
+      Promise.resolve(
+        makeDetails(id, id === 2 ? 'Agreeing Show' : 'Mismatch Show'),
+      ),
+    );
+    verify
+      .mockResolvedValueOnce({
+        ok: false,
+        issues: [
+          {
+            field: 'seasonCount',
+            tmdbValue: '5',
+            tvmazeValue: '4',
+          },
+        ],
+        tvmaze: null,
+        omdb,
+      })
+      .mockResolvedValueOnce({ ok: true });
+    genreUpsert.mockResolvedValue({ id: 1 });
+    networkFindUnique.mockResolvedValue(null);
+    networkCreate.mockResolvedValue({ id: 1 });
+    seriesUpsert.mockResolvedValue({});
+  });
+
+  it('stores agreeing series and skips disagreing ones', async () => {
+    const summary = await service.run();
+
+    expect(summary).toEqual({
+      discovered: 2,
+      mapped: 2,
+      imported: 1,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(verify).toHaveBeenCalledTimes(2);
+    expect(seriesUpsert).toHaveBeenCalledTimes(1);
+    expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
+      where: { tmdbId: 2 },
+    });
+  });
+});
