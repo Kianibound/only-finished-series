@@ -1,0 +1,55 @@
+import type { SeriesType } from '../generated/prisma/client';
+import type { SeriesSort } from './dto/list-series-query.dto';
+
+export interface SeriesListItem {
+  id: number;
+  tmdbId: number;
+  title: string;
+  originalTitle: string;
+  persianTitle: string | null;
+  overview: string;
+  overviewFa: string | null;
+  type: SeriesType;
+  status: string;
+  firstAirYear: number | null;
+  lastAirYear: number | null;
+  seasonCount: number;
+  episodeCount: number;
+  voteAverage: number;
+  voteCount: number;
+  posterPath: string | null;
+  backdropPath: string | null;
+}
+
+export interface PaginatedSeriesResponse {
+  items: SeriesListItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface GenreListItem {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface NetworkListItem {
+  id: number;
+  name: string;
+  slug: string;
+  logoPath: string | null;
+}
+
+export interface SeriesListQuery {
+  q?: string;
+  genre?: string[];
+  network?: string[];
+  type?: 'SERIES' | 'MINISERIES';
+  year?: number;
+  minRating?: number;
+  sort?: SeriesSort;
+  page?: number;
+  limit?: number;
+}

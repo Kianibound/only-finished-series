@@ -1,0 +1,73 @@
+import type { Prisma } from '../generated/prisma/client';
+import type { SeriesSort } from './dto/list-series-query.dto';
+import type { SeriesListQuery } from './series.types';
+
+export function buildSeriesWhere(
+  query: SeriesListQuery,
+): Prisma.SeriesWhereInput {
+  const where: Prisma.SeriesWhereInput = {
+    status: 'ENDED',
+  };
+
+  const q = query.q?.trim();
+
+  if (q) {
+    where.OR = [
+      { title: { contains: q, mode: 'insensitive' } },
+      { originalTitle: { contains: q, mode: 'insensitive' } },
+      { persianTitle: { contains: q, mode: 'insensitive' } },
+    ];
+  }
+
+  if (query.type) {
+    where.type = query.type;
+  }
+
+  if (query.year !== undefined) {
+    where.firstAirYear = query.year;
+  }
+
+  if (query.minRating !== undefined) {
+    where.voteAverage = { gte: query.minRating };
+  }
+
+  if (query.genre && query.genre.length > 0) {
+    where.genres = {
+      some: {
+        slug: { in: query.genre },
+      },
+    };
+  }
+
+  if (query.network && query.network.length > 0) {
+    where.networks = {
+      some: {
+        slug: { in: query.network },
+      },
+    };
+  }
+
+  return where;
+}
+
+export function buildSeriesOrderBy(
+  sort: SeriesSort = 'popular',
+): Prisma.SeriesOrderByWithRelationInput[] {
+  switch (sort) {
+    case 'rating':
+      return [{ voteAverage: 'desc' }, { voteCount: 'desc' }, { id: 'asc' }];
+    case 'newest':
+      return [
+        { firstAirYear: { sort: 'desc', nulls: 'last' } },
+        { tmdbId: 'desc' },
+      ];
+    case 'oldest':
+      return [
+        { firstAirYear: { sort: 'asc', nulls: 'last' } },
+        { tmdbId: 'asc' },
+      ];
+    case 'popular':
+    default:
+      return [{ voteCount: 'desc' }, { voteAverage: 'desc' }, { id: 'asc' }];
+  }
+}

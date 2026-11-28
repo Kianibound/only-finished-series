@@ -1,0 +1,39 @@
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { describe, expect, it } from 'vitest';
+import { ListSeriesQueryDto } from './dto/list-series-query.dto';
+
+async function parseQuery(input: Record<string, unknown>) {
+  const dto = plainToInstance(ListSeriesQueryDto, input);
+  const errors = await validate(dto);
+  return { dto, errors };
+}
+
+describe('ListSeriesQueryDto', () => {
+  it('clamps limit above 50', async () => {
+    const { dto, errors } = await parseQuery({ limit: '100' });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.limit).toBe(50);
+  });
+
+  it('rejects an out-of-range rating and an unknown sort', async () => {
+    const rating = await parseQuery({ minRating: '99' });
+    const sort = await parseQuery({ sort: 'unknown' });
+
+    expect(rating.errors.length).toBeGreaterThan(0);
+    expect(sort.errors.length).toBeGreaterThan(0);
+  });
+
+  it('accepts repeatable slugs', async () => {
+    const { dto, errors } = await parseQuery({
+      genre: ['drama', 'crime'],
+      network: 'amc',
+    });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.genre).toEqual(['drama', 'crime']);
+    expect(dto.network).toEqual(['amc']);
+  });
+});
