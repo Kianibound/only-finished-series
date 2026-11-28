@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
-import { Pagination } from '@/components/pagination';
 import { PosterCard } from '@/components/poster-card';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
@@ -35,13 +35,18 @@ export function HomeClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQ = textParam(searchParams.get('q'));
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const requestTokenRef = useRef(0);
+  const loadingMoreRef = useRef(false);
 
   const [genres, setGenres] = useState<Genre[]>([]);
   const [networks, setNetworks] = useState<Network[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,12 +72,18 @@ export function HomeClient() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const token = requestTokenRef.current + 1;
+    requestTokenRef.current = token;
 
-    async function loadSeries() {
-      const page = numberParam(searchParams.get('page')) ?? 1;
+    async function loadInitialPage() {
+      loadingMoreRef.current = false;
       setLoading(true);
+      setLoadingMore(false);
       setError(null);
+      setSeries([]);
+      setTotal(0);
+      setPage(1);
+      setTotalPages(0);
 
       try {
         const result = await fetchSeries({
@@ -83,40 +94,128 @@ export function HomeClient() {
           year: numberParam(searchParams.get('year')),
           minRating: numberParam(searchParams.get('minRating')),
           sort: searchParams.get('sort') ?? undefined,
-          page,
+          page: 1,
           limit: PAGE_LIMIT,
         });
 
-        if (cancelled) {
+        if (token !== requestTokenRef.current) {
           return;
         }
 
         setSeries(result.items);
         setTotal(result.total);
+        setPage(result.page);
         setTotalPages(result.totalPages);
       } catch {
-        if (!cancelled) {
-          setSeries([]);
-          setTotal(0);
-          setTotalPages(0);
+        if (token === requestTokenRef.current) {
           setError('Could not load series. Please try again.');
         }
       } finally {
-        if (!cancelled) {
+        if (token === requestTokenRef.current) {
           setLoading(false);
         }
       }
     }
 
-    void loadSeries();
-
-    return () => {
-      cancelled = true;
-    };
+    void loadInitialPage();
   }, [searchParams]);
 
+  const loadMore = useCallback(async () => {
+    if (
+      loading ||
+      loadingMoreRef.current ||
+      series.length === 0 ||
+      page >= totalPages
+    ) {
+      return;
+    }
+
+    const token = requestTokenRef.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError(null);
+
+    try {
+      const result = await fetchSeries({
+        q: searchParams.get('q') ?? undefined,
+        genre: searchParams.get('genre') ?? undefined,
+        network: searchParams.get('network') ?? undefined,
+        type: searchParams.get('type') ?? undefined,
+        year: numberParam(searchParams.get('year')),
+        minRating: numberParam(searchParams.get('minRating')),
+        sort: searchParams.get('sort') ?? undefined,
+        page: page + 1,
+        limit: PAGE_LIMIT,
+      });
+
+      if (token !== requestTokenRef.current) {
+        return;
+      }
+
+      setSeries((current) => {
+        const byId = new Map(
+          current.map((item) => [item.tmdbId, item] as const),
+        );
+
+        for (const item of result.items) {
+          byId.set(item.tmdbId, item);
+        }
+
+        return [...byId.values()];
+      });
+      setTotal(result.total);
+
+      if (result.items.length === 0) {
+        setPage(result.page);
+        setTotalPages(result.page);
+      } else {
+        setPage(result.page);
+        setTotalPages(result.totalPages);
+      }
+    } catch {
+      if (token === requestTokenRef.current) {
+        setError('Could not load more series. Please try again.');
+      }
+    } finally {
+      loadingMoreRef.current = false;
+
+      if (token === requestTokenRef.current) {
+        setLoadingMore(false);
+      }
+    }
+  }, [loading, page, searchParams, series.length, totalPages]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+
+    if (
+      !sentinel ||
+      loading ||
+      loadingMore ||
+      series.length === 0 ||
+      page >= totalPages
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMore();
+        }
+      },
+      { rootMargin: '500px 0px' },
+    );
+
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [loading, loadingMore, loadMore, page, series.length, totalPages]);
+
   const updateParams = useCallback(
-    (updates: Record<string, string | undefined>, resetPage = true) => {
+    (updates: Record<string, string | undefined>) => {
       const params = new URLSearchParams(searchParams.toString());
 
       for (const [key, value] of Object.entries(updates)) {
@@ -127,9 +226,7 @@ export function HomeClient() {
         }
       }
 
-      if (resetPage && !('page' in updates)) {
-        params.delete('page');
-      }
+      params.delete('page');
 
       const query = params.toString();
       router.replace(query ? `/?${query}` : '/', { scroll: false });
@@ -144,12 +241,6 @@ export function HomeClient() {
   function handleReset() {
     router.replace('/', { scroll: false });
   }
-
-  function handlePageChange(page: number) {
-    updateParams({ page: page > 1 ? String(page) : undefined }, false);
-  }
-
-  const currentPage = numberParam(searchParams.get('page')) ?? 1;
 
   return (
     <div className="min-h-screen">
@@ -247,11 +338,27 @@ export function HomeClient() {
             ))}
           </div>
         ) : series.length > 0 ? (
-          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {series.map((item) => (
-              <PosterCard key={item.tmdbId} series={item} />
-            ))}
-          </div>
+          <>
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {series.map((item) => (
+                <PosterCard key={item.tmdbId} series={item} />
+              ))}
+            </div>
+
+            <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+
+            {loadingMore ? (
+              <p className="mt-6 text-center text-sm text-zinc-400">
+                Loading more series…
+              </p>
+            ) : null}
+
+            {!loadingMore && page >= totalPages && totalPages > 0 ? (
+              <p className="mt-6 text-center text-sm text-zinc-500">
+                You have reached the end.
+              </p>
+            ) : null}
+          </>
         ) : !error ? (
           <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
             <h2 className="text-lg font-semibold">No series found</h2>
@@ -268,17 +375,13 @@ export function HomeClient() {
             </button>
           </div>
         ) : null}
-
-        <div className="mt-8">
-          <Pagination
-            page={currentPage}
-            totalPages={totalPages}
-            onPageChange={handlePageChange}
-          />
-        </div>
       </main>
 
-      <TmdbAttribution />
+      <div className="pb-24 sm:pb-0">
+        <TmdbAttribution />
+      </div>
+
+      <BackToTop />
     </div>
   );
 }
