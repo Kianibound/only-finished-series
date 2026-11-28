@@ -16,8 +16,8 @@
     "prettier": "^3.10.1"
   },
   "lint-staged": {
-    "backend/**/*.{ts,js,mjs,json,md}": "prettier --check",
-    "frontend/**/*.{ts,tsx,js,jsx,mjs,json,md,css}": "prettier --check",
+    "backend/**/*.{ts,mts,js,mjs,json,md}": "prettier --check",
+    "frontend/**/*.{ts,tsx,mts,js,jsx,mjs,json,md,css}": "prettier --check",
     "*.{json,md,yml,yaml}": "prettier --check"
   }
 }

@@ -4,22 +4,23 @@ A public reference site for TV series that have actually finished. The core
 promise is simple: **only finished series** — no waiting for a next season, no
 cancelled-on-a-cliffhanger shows.
 
-This repository contains the project skeleton: a NestJS backend, a Next.js
-frontend, the Prisma data model, and the shared tooling needed to build the
-features on top of them.
+This repository contains a NestJS backend, a Next.js frontend, the Prisma data
+model, and the shared tooling needed to build the features on top of them.
 
-## What is in this ticket
+## What is implemented
 
 - NestJS backend with `GET /health`
-- Next.js frontend with a placeholder home page
-- Prisma schema for series, seasons, genres, networks, users, watchlists, and
-  comments
+- Email + password auth with httpOnly cookies
+- `GET /users/me` and `PATCH /users/me`
+- Next.js frontend with a placeholder home page and auth pages
+- Prisma schema for series, seasons, genres, networks, users, refresh tokens,
+  watchlists, and comments
 - ESLint + Prettier in both apps
 - Husky pre-commit hook (Prettier check + typecheck)
 - Local PostgreSQL only
 
-Auth, series endpoints, the importer, seed data, and deployment are **not** part
-of this skeleton.
+Series endpoints, the importer, seed data, and deployment are **not** part of
+this stage.
 
 ## Prerequisites
 
@@ -53,10 +54,14 @@ by Git. Only the variable names are listed here — never commit values.
 
 ### Backend (`backend/.env`)
 
-| Variable       | Purpose                                       |
-| -------------- | --------------------------------------------- |
-| `DATABASE_URL` | PostgreSQL connection string (local database) |
-| `PORT`         | HTTP port for the NestJS API                  |
+| Variable              | Purpose                                       |
+| --------------------- | --------------------------------------------- |
+| `DATABASE_URL`        | PostgreSQL connection string (local database) |
+| `PORT`                | HTTP port for the NestJS API                  |
+| `ACCESS_TOKEN_SECRET` | Secret used to sign access tokens             |
+| `ACCESS_TOKEN_TTL`    | Access token lifetime in seconds              |
+| `REFRESH_TOKEN_TTL`   | Refresh token lifetime in seconds             |
+| `CORS_ORIGINS`        | Comma-separated allowed frontend origins      |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -104,8 +109,8 @@ cd frontend
 npm run dev
 ```
 
-Open `http://localhost:3000` (or the port Next.js prints if the backend is
-already using it).
+Open `http://localhost:3001`. The frontend calls the backend at
+`NEXT_PUBLIC_API_URL` (default `http://localhost:3000`).
 
 ## Quality checks
 
@@ -122,6 +127,13 @@ npm run lint
 npm run format:check
 npm run typecheck
 npm run build
+```
+
+Backend unit tests:
+
+```bash
+cd backend
+npm test
 ```
 
 The pre-commit hook runs Prettier checks on staged files and TypeScript

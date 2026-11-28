@@ -1,0 +1,78 @@
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import type { UserProfile } from '../users/users.types';
+import { clearAuthCookies, setAuthCookies } from './auth.cookies';
+import { REFRESH_TOKEN_COOKIE } from './auth.constants';
+import { AuthService } from './auth.service';
+import type { CookieRequest } from './auth.types';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+
+@Controller('auth')
+@Throttle({ default: { limit: 10, ttl: 60_000 } })
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile }> {
+    const session = await this.authService.register(dto);
+    setAuthCookies(response, session);
+
+    return { user: session.user };
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile }> {
+    const session = await this.authService.login(dto);
+    setAuthCookies(response, session);
+
+    return { user: session.user };
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Req() request: CookieRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile }> {
+    const refreshToken = request.cookies[REFRESH_TOKEN_COOKIE];
+
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is missing');
+    }
+
+    const session = await this.authService.refresh(refreshToken);
+    setAuthCookies(response, session);
+
+    return { user: session.user };
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @Req() request: CookieRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ success: true }> {
+    await this.authService.logout(request.cookies[REFRESH_TOKEN_COOKIE]);
+    clearAuthCookies(response);
+
+    return { success: true };
+  }
+}

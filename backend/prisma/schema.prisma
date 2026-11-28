@@ -73,14 +73,27 @@ model Network {
 }
 
 model User {
-  id           Int             @id @default(autoincrement())
-  email        String          @unique
-  passwordHash String
-  name         String?
-  role         UserRole        @default(USER)
-  createdAt    DateTime        @default(now())
-  watchlist    WatchlistItem[]
-  comments     Comment[]
+  id            Int             @id @default(autoincrement())
+  email         String          @unique
+  passwordHash  String
+  name          String?
+  role          UserRole        @default(USER)
+  createdAt     DateTime        @default(now())
+  watchlist     WatchlistItem[]
+  comments      Comment[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model WatchlistItem {

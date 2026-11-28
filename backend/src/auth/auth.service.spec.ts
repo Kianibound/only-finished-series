@@ -1,0 +1,143 @@
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from '../generated/prisma/client';
+import type { PrismaService } from '../database/prisma.service';
+import type { UsersService } from '../users/users.service';
+import { AuthService } from './auth.service';
+
+describe('AuthService', () => {
+  const findForAuth = vi.fn();
+  const createUser = vi.fn();
+  const refreshTokenCreate = vi.fn();
+  const refreshTokenFindUnique = vi.fn();
+  const refreshTokenUpdate = vi.fn();
+  const refreshTokenUpdateMany = vi.fn();
+
+  const usersService = {
+    findForAuth,
+    create: createUser,
+  } as unknown as UsersService;
+
+  const prisma = {
+    refreshToken: {
+      create: refreshTokenCreate,
+      findUnique: refreshTokenFindUnique,
+      update: refreshTokenUpdate,
+      updateMany: refreshTokenUpdateMany,
+    },
+  } as unknown as PrismaService;
+
+  const configService = new ConfigService({
+    ACCESS_TOKEN_TTL: 900,
+    REFRESH_TOKEN_TTL: 604800,
+  });
+
+  const jwtService = new JwtService({
+    secret: 'test-secret',
+    signOptions: { expiresIn: 900 },
+  });
+
+  const user: User = {
+    id: 1,
+    email: 'reader@example.com',
+    passwordHash: 'hash',
+    name: 'Reader',
+    role: 'USER',
+    createdAt: new Date(),
+  };
+
+  const service = new AuthService(
+    prisma,
+    usersService,
+    jwtService,
+    configService,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('hashes a password and verifies it', async () => {
+    const passwordHash = await service.hashPassword('correct horse battery');
+
+    expect(passwordHash).not.toBe('correct horse battery');
+    await expect(
+      service.verifyPassword(passwordHash, 'correct horse battery'),
+    ).resolves.toBe(true);
+    await expect(service.verifyPassword(passwordHash, 'wrong')).resolves.toBe(
+      false,
+    );
+  });
+
+  it('issues and verifies an access token', async () => {
+    const token = await service.issueAccessToken({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+    });
+
+    const payload = await service.verifyAccessToken(token);
+
+    expect(payload.sub).toBe(user.id);
+    expect(payload.email).toBe(user.email);
+  });
+
+  it('rejects an invalid access token', async () => {
+    await expect(
+      service.verifyAccessToken('not-a-token'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects a duplicate email on register', async () => {
+    findForAuth.mockResolvedValue(user);
+
+    await expect(
+      service.register({
+        email: user.email,
+        password: 'password123',
+        name: 'Reader',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects a wrong password on login', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+
+    await expect(
+      service.login({
+        email: user.email,
+        password: 'wrong-password',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects an invalid refresh token', async () => {
+    refreshTokenFindUnique.mockResolvedValue(null);
+
+    await expect(service.refresh('invalid-token')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it('creates a refresh token on successful login', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+    refreshTokenCreate.mockResolvedValue({});
+
+    const session = await service.login({
+      email: user.email,
+      password: 'correct-password',
+    });
+
+    expect(session.accessToken).toBeTruthy();
+    expect(session.refreshToken).toBeTruthy();
+    expect(refreshTokenCreate).toHaveBeenCalledTimes(1);
+  });
+});
