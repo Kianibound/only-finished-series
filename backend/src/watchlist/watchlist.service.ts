@@ -1,0 +1,131 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import type { AddWatchlistItemDto } from './dto/add-watchlist-item.dto';
+import type { ListWatchlistQueryDto } from './dto/list-watchlist-query.dto';
+import type {
+  AddWatchlistResponse,
+  PaginatedWatchlistResponse,
+} from './watchlist.types';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+
+const WATCHLIST_SERIES_SELECT = {
+  tmdbId: true,
+  title: true,
+  originalTitle: true,
+  persianTitle: true,
+  overview: true,
+  overviewFa: true,
+  type: true,
+  status: true,
+  firstAirYear: true,
+  lastAirYear: true,
+  seasonCount: true,
+  episodeCount: true,
+  voteAverage: true,
+  voteCount: true,
+  posterPath: true,
+  backdropPath: true,
+} satisfies Prisma.SeriesSelect;
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+@Injectable()
+export class WatchlistService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async add(
+    userId: number,
+    dto: AddWatchlistItemDto,
+  ): Promise<AddWatchlistResponse> {
+    const series = await this.prisma.series.findUnique({
+      where: { tmdbId: dto.seriesId },
+      select: { id: true },
+    });
+
+    if (!series) {
+      throw new NotFoundException('Series not found');
+    }
+
+    try {
+      await this.prisma.watchlistItem.create({
+        data: {
+          userId,
+          seriesId: series.id,
+        },
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException('Series is already in the watchlist');
+      }
+
+      throw error;
+    }
+
+    return { seriesId: dto.seriesId };
+  }
+
+  async list(
+    userId: number,
+    query: ListWatchlistQueryDto,
+  ): Promise<PaginatedWatchlistResponse> {
+    const page = query.page ?? DEFAULT_PAGE;
+    const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.watchlistItem.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          series: {
+            select: WATCHLIST_SERIES_SELECT,
+          },
+        },
+      }),
+      this.prisma.watchlistItem.count({
+        where: { userId },
+      }),
+    ]);
+
+    return {
+      items: items.map((item) => item.series),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async remove(userId: number, tmdbId: number): Promise<{ success: true }> {
+    const result = await this.prisma.watchlistItem.deleteMany({
+      where: {
+        userId,
+        series: {
+          is: { tmdbId },
+        },
+      },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Watchlist item not found');
+    }
+
+    return { success: true };
+  }
+}
