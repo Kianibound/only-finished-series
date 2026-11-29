@@ -271,4 +271,119 @@ describe('SeriesService', () => {
       },
     });
   });
+
+  describe('findSimilarByTmdbId', () => {
+    it('orders by genre overlap, then rating, then vote count', async () => {
+      findUnique.mockResolvedValue({
+        id: 10,
+        genres: [{ id: 1 }, { id: 2 }],
+      });
+      findMany.mockResolvedValue([
+        {
+          tmdbId: 101,
+          genres: [{ id: 1 }],
+          voteAverage: 9.5,
+          voteCount: 100,
+        },
+        {
+          tmdbId: 102,
+          genres: [{ id: 1 }, { id: 2 }],
+          voteAverage: 7,
+          voteCount: 50,
+        },
+        {
+          tmdbId: 103,
+          genres: [{ id: 1 }, { id: 2 }],
+          voteAverage: 8,
+          voteCount: 10,
+        },
+        {
+          tmdbId: 104,
+          genres: [{ id: 2 }],
+          voteAverage: 8.5,
+          voteCount: 10,
+        },
+        {
+          tmdbId: 105,
+          genres: [{ id: 2 }],
+          voteAverage: 8.5,
+          voteCount: 30,
+        },
+      ]);
+
+      const result = await service.findSimilarByTmdbId(1396);
+
+      expect(result.map((series) => series.tmdbId)).toEqual([
+        103, 102, 101, 105, 104,
+      ]);
+      expect(result[0]).not.toHaveProperty('genres');
+    });
+
+    it('excludes the series itself from the candidate query', async () => {
+      findUnique.mockResolvedValue({
+        id: 10,
+        genres: [{ id: 1 }],
+      });
+      findMany.mockResolvedValue([]);
+
+      await service.findSimilarByTmdbId(1396);
+
+      expect(findMany).toHaveBeenCalledWith({
+        where: {
+          id: { not: 10 },
+          genres: {
+            some: {
+              id: { in: [1] },
+            },
+          },
+        },
+        select: expect.objectContaining({
+          genres: { select: { id: true } },
+        }),
+      });
+    });
+
+    it('caps the result at 10 series', async () => {
+      findUnique.mockResolvedValue({
+        id: 10,
+        genres: [{ id: 1 }],
+      });
+      findMany.mockResolvedValue(
+        Array.from({ length: 12 }, (_, index) => ({
+          tmdbId: 200 + index,
+          genres: [{ id: 1 }],
+          voteAverage: 9 - index * 0.1,
+          voteCount: 100 - index,
+        })),
+      );
+
+      const result = await service.findSimilarByTmdbId(1396);
+
+      expect(result).toHaveLength(10);
+      expect(result.map((series) => series.tmdbId)).toEqual(
+        Array.from({ length: 10 }, (_, index) => 200 + index),
+      );
+    });
+
+    it('returns an empty list when the series has no genres', async () => {
+      findUnique.mockResolvedValue({
+        id: 10,
+        genres: [],
+      });
+      findMany.mockClear();
+
+      const result = await service.findSimilarByTmdbId(1396);
+
+      expect(result).toEqual([]);
+      expect(findMany).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 when the tmdbId does not exist', async () => {
+      findUnique.mockResolvedValue(null);
+
+      await expect(service.findSimilarByTmdbId(999999)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
 });

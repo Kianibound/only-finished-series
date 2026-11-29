@@ -70,6 +70,20 @@ export async function fetchSeriesDetail(
   return (await response.json()) as SeriesDetail;
 }
 
+export async function fetchSimilarSeries(
+  tmdbId: number,
+): Promise<SeriesSummary[]> {
+  const response = await fetch(`${API_URL}/series/${tmdbId}/similar`, {
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    return [];
+  }
+
+  return (await response.json()) as SeriesSummary[];
+}
+
 export async function fetchInitialComments(
   tmdbId: number,
   limit = 20,

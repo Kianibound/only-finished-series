@@ -10,11 +10,13 @@ import type {
   PaginatedSeriesResponse,
   RandomSeriesResponse,
   SeriesDetail,
+  SeriesListItem,
 } from './series.types';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
+const SIMILAR_LIMIT = 10;
 
 const SERIES_LIST_SELECT = {
   id: true,
@@ -216,6 +218,70 @@ export class SeriesService {
       ...series,
       credits: sortCredits(series.credits),
     };
+  }
+
+  async findSimilarByTmdbId(tmdbId: number): Promise<SeriesListItem[]> {
+    const series = await this.prisma.series.findUnique({
+      where: { tmdbId },
+      select: {
+        id: true,
+        genres: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+
+    if (!series) {
+      throw new NotFoundException('Series not found');
+    }
+
+    const genreIds = series.genres.map((genre) => genre.id);
+
+    if (genreIds.length === 0) {
+      return [];
+    }
+
+    const genreIdSet = new Set(genreIds);
+    const candidates = await this.prisma.series.findMany({
+      where: {
+        id: { not: series.id },
+        genres: {
+          some: {
+            id: { in: genreIds },
+          },
+        },
+      },
+      select: {
+        ...SERIES_LIST_SELECT,
+        genres: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+
+    return candidates
+      .map((candidate) => ({
+        candidate,
+        overlap: candidate.genres.filter((genre) => genreIdSet.has(genre.id))
+          .length,
+      }))
+      .sort(
+        (a, b) =>
+          b.overlap - a.overlap ||
+          b.candidate.voteAverage - a.candidate.voteAverage ||
+          b.candidate.voteCount - a.candidate.voteCount,
+      )
+      .slice(0, SIMILAR_LIMIT)
+      .map(({ candidate }) => {
+        const { genres, ...item } = candidate;
+        void genres;
+
+        return item;
+      });
   }
 
   async listGenres(): Promise<GenreListItem[]> {

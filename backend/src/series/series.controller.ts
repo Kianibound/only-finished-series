@@ -8,6 +8,7 @@ import type {
   PaginatedSeriesResponse,
   RandomSeriesResponse,
   SeriesDetail,
+  SeriesListItem,
 } from './series.types';
 
 @Controller('series')
@@ -29,6 +30,13 @@ export class SeriesController {
     @Query() query: RandomSeriesQueryDto,
   ): Promise<RandomSeriesResponse> {
     return this.seriesService.findRandom(query);
+  }
+
+  @Get(':id/similar')
+  getSimilar(
+    @Param('id', ParseIntPipe) tmdbId: number,
+  ): Promise<SeriesListItem[]> {
+    return this.seriesService.findSimilarByTmdbId(tmdbId);
   }
 
   @Get(':id')

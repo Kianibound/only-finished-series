@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
+import { Rail } from '@/components/rail';
 import { RandomSeriesButton } from '@/components/random-series-button';
 import { SeasonList } from '@/components/season-list';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -10,6 +11,7 @@ import { WatchlistButton } from '@/components/watchlist-button';
 import {
   fetchInitialComments,
   fetchSeriesDetail,
+  fetchSimilarSeries,
   type SeriesDetail,
 } from '@/lib/series-detail-data';
 import { parseSeriesTmdbId } from '@/lib/series-slug';
@@ -44,9 +46,10 @@ export default async function SeriesDetailPage({
     notFound();
   }
 
-  const [series, comments] = await Promise.all([
+  const [series, comments, similar] = await Promise.all([
     fetchSeriesDetail(tmdbId),
     fetchInitialComments(tmdbId),
+    fetchSimilarSeries(tmdbId),
   ]);
 
   if (!series) {
@@ -182,6 +185,10 @@ export default async function SeriesDetailPage({
             <SeasonList seasons={series.seasons} />
           </div>
         </section>
+
+        {similar.length > 0 ? (
+          <Rail title="Similar series" series={similar} />
+        ) : null}
 
         <CommentsSection tmdbId={series.tmdbId} initialData={comments} />
       </main>
