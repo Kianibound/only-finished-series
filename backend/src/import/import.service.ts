@@ -13,7 +13,7 @@ import { TmdbClient } from './tmdb.client';
 import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
 
 const DEFAULT_IMPORT_LIMIT = 200;
-const MAX_IMPORT_LIMIT = 400;
+const MAX_IMPORT_LIMIT = 1000;
 const DETAIL_BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 150;
 
@@ -198,14 +198,13 @@ export class ImportService {
     });
 
     if (byName) {
-      if (
-        byName.slug !== network.slug ||
-        byName.logoPath !== network.logoPath
-      ) {
+      const slug = await this.uniqueNetworkSlug(network.slug, byName.tmdbId);
+
+      if (byName.slug !== slug || byName.logoPath !== network.logoPath) {
         await this.prisma.network.update({
           where: { id: byName.id },
           data: {
-            slug: network.slug,
+            slug,
             logoPath: network.logoPath,
           },
         });
@@ -214,6 +213,7 @@ export class ImportService {
       return byName.id;
     }
 
+    const slug = await this.uniqueNetworkSlug(network.slug, network.tmdbId);
     const byTmdbId = await this.prisma.network.findUnique({
       where: { tmdbId: network.tmdbId },
     });
@@ -223,7 +223,7 @@ export class ImportService {
         where: { id: byTmdbId.id },
         data: {
           name: network.name,
-          slug: network.slug,
+          slug,
           logoPath: network.logoPath,
         },
       });
@@ -235,12 +235,35 @@ export class ImportService {
       data: {
         tmdbId: network.tmdbId,
         name: network.name,
-        slug: network.slug,
+        slug,
         logoPath: network.logoPath,
       },
     });
 
     return created.id;
+  }
+
+  private async uniqueNetworkSlug(
+    base: string,
+    tmdbId: number,
+  ): Promise<string> {
+    let candidate = base;
+    let attempt = 0;
+
+    while (true) {
+      const existing = await this.prisma.network.findUnique({
+        where: { slug: candidate },
+        select: { tmdbId: true },
+      });
+
+      if (!existing || existing.tmdbId === tmdbId) {
+        return candidate;
+      }
+
+      attempt += 1;
+      candidate =
+        attempt === 1 ? `${base}-${tmdbId}` : `${base}-${tmdbId}-${attempt}`;
+    }
   }
 
   private async upsertSeries(
