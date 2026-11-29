@@ -40,6 +40,11 @@ export interface CreditDetail {
   order: number | null;
 }
 
+export interface TrailerDetail {
+  site: string;
+  key: string;
+}
+
 export interface SeasonDetail {
   seasonNumber: number;
   episodeCount: number;
@@ -52,6 +57,7 @@ export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
   credits: CreditDetail[];
+  trailer: TrailerDetail | null;
 }
 
 export type RandomSeriesResponse = Omit<SeriesListItem, 'id'>;

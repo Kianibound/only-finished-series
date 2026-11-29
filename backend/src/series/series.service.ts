@@ -116,6 +116,8 @@ const SERIES_DETAIL_SELECT = {
       id: 'asc',
     },
   },
+  trailerSite: true,
+  trailerKey: true,
 } satisfies Prisma.SeriesSelect;
 
 const CREDIT_ROLE_ORDER: Record<CreditRole, number> = {
@@ -214,9 +216,15 @@ export class SeriesService {
       throw new NotFoundException('Series not found');
     }
 
+    const { trailerSite, trailerKey, ...detail } = series;
+
     return {
-      ...series,
+      ...detail,
       credits: sortCredits(series.credits),
+      trailer:
+        trailerSite && trailerKey
+          ? { site: trailerSite, key: trailerKey }
+          : null,
     };
   }
 

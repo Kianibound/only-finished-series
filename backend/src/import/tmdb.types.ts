@@ -63,6 +63,21 @@ export interface TmdbSeason {
   poster_path: string | null;
 }
 
+export interface TmdbVideo {
+  id: string;
+  name: string;
+  key: string;
+  site: string;
+  type: string;
+  official: boolean;
+  published_at: string;
+}
+
+export interface TmdbVideosResponse {
+  id: number;
+  results: TmdbVideo[];
+}
+
 export interface TmdbTvDetails {
   id: number;
   name: string;
@@ -86,4 +101,5 @@ export interface TmdbTvDetails {
 
 export interface TmdbSeriesDetailsWithCredits extends TmdbTvDetails {
   credits: TmdbCreditsResponse;
+  videos: TmdbVideosResponse;
 }

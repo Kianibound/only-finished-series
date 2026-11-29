@@ -6,6 +6,7 @@ import type {
   TmdbDiscoverResponse,
   TmdbSeriesDetailsWithCredits,
   TmdbTvDetails,
+  TmdbVideosResponse,
 } from './tmdb.types';
 
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
@@ -90,15 +91,22 @@ export class TmdbClient {
     });
   }
 
+  async fetchSeriesVideos(tmdbId: number): Promise<TmdbVideosResponse> {
+    return this.request<TmdbVideosResponse>(`/tv/${tmdbId}/videos`, {
+      language: 'en-US',
+    });
+  }
+
   async fetchSeriesDetailsWithCredits(
     tmdbId: number,
   ): Promise<TmdbSeriesDetailsWithCredits> {
-    const [details, credits] = await Promise.all([
+    const [details, credits, videos] = await Promise.all([
       this.fetchSeriesDetails(tmdbId),
       this.fetchSeriesCredits(tmdbId),
+      this.fetchSeriesVideos(tmdbId),
     ]);
 
-    return { ...details, credits };
+    return { ...details, credits, videos };
   }
   private async request<T>(
     path: string,

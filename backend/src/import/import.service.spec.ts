@@ -41,6 +41,10 @@ function makeDetails(id: number, name: string): TmdbSeriesDetailsWithCredits {
       cast: [],
       crew: [],
     },
+    videos: {
+      id,
+      results: [],
+    },
     created_by: [],
     genres: [{ id: 18, name: 'Drama' }],
     networks: [{ id: 174, name: 'AMC', logo_path: '/amc.png' }],
@@ -162,5 +166,45 @@ describe('ImportService verification gate', () => {
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
       where: { tmdbId: 2 },
     });
+  });
+
+  it('persists the official trailer fields on upsert', async () => {
+    verify.mockResolvedValue({ ok: true });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, `Show ${id}`),
+        videos: {
+          id,
+          results: [
+            {
+              id: 'trailer',
+              name: 'Official Trailer',
+              key: 'trailer-key',
+              site: 'YouTube',
+              type: 'Trailer',
+              official: true,
+              published_at: '2013-02-01T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    );
+
+    await service.run();
+
+    expect(seriesUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          trailerSite: 'YouTube',
+          trailerKey: 'trailer-key',
+          trailerType: 'Trailer',
+        }),
+        update: expect.objectContaining({
+          trailerSite: 'YouTube',
+          trailerKey: 'trailer-key',
+          trailerType: 'Trailer',
+        }),
+      }),
+    );
   });
 });

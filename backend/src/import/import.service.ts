@@ -326,6 +326,9 @@ export class ImportService {
       voteCount: series.voteCount,
       posterPath: series.posterPath,
       backdropPath: series.backdropPath,
+      trailerSite: series.trailer?.site ?? null,
+      trailerKey: series.trailer?.key ?? null,
+      trailerType: series.trailer?.type ?? null,
     };
 
     const record = await this.prisma.series.upsert({

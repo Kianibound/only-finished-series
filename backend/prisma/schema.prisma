@@ -42,6 +42,9 @@ model Series {
   voteCount      Int
   posterPath     String?
   backdropPath   String?
+  trailerSite    String?
+  trailerKey     String?
+  trailerType    String?
   genres         Genre[]
   networks       Network[]
   seasons        Season[]

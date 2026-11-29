@@ -4,9 +4,14 @@ import type {
   ImportGenre,
   ImportNetwork,
   ImportSeason,
+  ImportTrailer,
   SeriesMappingResult,
 } from './import.types';
-import type { TmdbSeriesDetailsWithCredits, TmdbTvDetails } from './tmdb.types';
+import type {
+  TmdbSeriesDetailsWithCredits,
+  TmdbTvDetails,
+  TmdbVideo,
+} from './tmdb.types';
 
 export function mapTmdbType(
   type: number | string | undefined,
@@ -176,6 +181,27 @@ export function mapTmdbCredits(
 
   return [...byKey.values()];
 }
+
+export function pickOfficialTrailer(videos: TmdbVideo[]): ImportTrailer | null {
+  const trailer = videos.find(
+    (video) =>
+      video.official === true &&
+      video.type === 'Trailer' &&
+      video.site === 'YouTube' &&
+      video.key.trim() !== '',
+  );
+
+  if (!trailer) {
+    return null;
+  }
+
+  return {
+    site: trailer.site,
+    key: trailer.key,
+    type: trailer.type,
+  };
+}
+
 export function mapTmdbSeries(
   details: TmdbSeriesDetailsWithCredits,
 ): SeriesMappingResult {
@@ -234,6 +260,7 @@ export function mapTmdbSeries(
       networks: mapNetworks(details.networks),
       seasons: mapSeasons(details.seasons),
       credits: mapTmdbCredits(details),
+      trailer: pickOfficialTrailer(details.videos.results),
     },
   };
 }

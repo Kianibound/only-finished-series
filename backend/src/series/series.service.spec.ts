@@ -103,7 +103,7 @@ describe('SeriesService', () => {
   });
 
   it('returns full series detail by tmdbId without the internal id', async () => {
-    const detail: SeriesDetail = {
+    const detail: Omit<SeriesDetail, 'trailer'> = {
       tmdbId: 1396,
       title: 'Breaking Bad',
       originalTitle: 'Breaking Bad',
@@ -161,7 +161,11 @@ describe('SeriesService', () => {
         },
       ],
     };
-    findUnique.mockResolvedValue(detail);
+    findUnique.mockResolvedValue({
+      ...detail,
+      trailerSite: 'YouTube',
+      trailerKey: 'trailer-key',
+    });
 
     const result = await service.findByTmdbId(1396);
 
@@ -177,7 +181,11 @@ describe('SeriesService', () => {
       'Vince Gilligan',
       'Creator Person',
     ]);
-    expect(result).toEqual({ ...detail, credits: result.credits });
+    expect(result).toEqual({
+      ...detail,
+      credits: result.credits,
+      trailer: { site: 'YouTube', key: 'trailer-key' },
+    });
     expect(findUnique).toHaveBeenCalledWith({
       where: { tmdbId: 1396 },
       select: expect.objectContaining({
@@ -196,6 +204,19 @@ describe('SeriesService', () => {
     await expect(service.findByTmdbId(999999)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('returns a null trailer when the series has none', async () => {
+    findUnique.mockResolvedValue({
+      tmdbId: 1396,
+      trailerSite: null,
+      trailerKey: null,
+      credits: [],
+    });
+
+    const result = await service.findByTmdbId(1396);
+
+    expect(result.trailer).toBeNull();
   });
 
   it('returns a random series using the supplied filters', async () => {

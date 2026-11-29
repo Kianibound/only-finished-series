@@ -3,6 +3,7 @@ import {
   mapTmdbCredits,
   mapTmdbSeries,
   mapTmdbType,
+  pickOfficialTrailer,
   slugifyName,
 } from './import.mapper';
 import type { TmdbSeriesDetailsWithCredits } from './tmdb.types';
@@ -31,6 +32,10 @@ const baseDetails: TmdbSeriesDetailsWithCredits = {
     id: 1396,
     cast: [],
     crew: [],
+  },
+  videos: {
+    id: 1396,
+    results: [],
   },
   created_by: [],
   seasons: [
@@ -312,5 +317,106 @@ describe('mapTmdbCredits', () => {
     });
 
     expect(credits).toHaveLength(1);
+  });
+});
+
+describe('pickOfficialTrailer', () => {
+  it('picks the first official YouTube trailer', () => {
+    const trailer = pickOfficialTrailer([
+      {
+        id: 'teaser',
+        name: 'Teaser',
+        key: 'teaser-key',
+        site: 'YouTube',
+        type: 'Teaser',
+        official: true,
+        published_at: '2013-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'trailer',
+        name: 'Official Trailer',
+        key: 'trailer-key',
+        site: 'YouTube',
+        type: 'Trailer',
+        official: true,
+        published_at: '2013-02-01T00:00:00.000Z',
+      },
+    ]);
+
+    expect(trailer).toEqual({
+      site: 'YouTube',
+      key: 'trailer-key',
+      type: 'Trailer',
+    });
+  });
+
+  it('ignores non-official, non-YouTube, and non-trailer videos', () => {
+    const trailer = pickOfficialTrailer([
+      {
+        id: 'unofficial',
+        name: 'Unofficial Trailer',
+        key: 'unofficial-key',
+        site: 'YouTube',
+        type: 'Trailer',
+        official: false,
+        published_at: '2013-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'vimeo',
+        name: 'Vimeo Trailer',
+        key: 'vimeo-key',
+        site: 'Vimeo',
+        type: 'Trailer',
+        official: true,
+        published_at: '2013-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'clip',
+        name: 'Clip',
+        key: 'clip-key',
+        site: 'YouTube',
+        type: 'Clip',
+        official: true,
+        published_at: '2013-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    expect(trailer).toBeNull();
+  });
+
+  it('returns null when there are no videos', () => {
+    expect(pickOfficialTrailer([])).toBeNull();
+  });
+});
+
+describe('mapTmdbSeries trailer', () => {
+  it('includes the official trailer in the mapped data', () => {
+    const result = mapTmdbSeries({
+      ...baseDetails,
+      videos: {
+        id: baseDetails.id,
+        results: [
+          {
+            id: 'trailer',
+            name: 'Official Trailer',
+            key: 'trailer-key',
+            site: 'YouTube',
+            type: 'Trailer',
+            official: true,
+            published_at: '2013-02-01T00:00:00.000Z',
+          },
+        ],
+      },
+    });
+
+    if (!result.ok) {
+      throw new Error(`Expected a mapped series, got ${result.reason}`);
+    }
+
+    expect(result.data.trailer).toEqual({
+      site: 'YouTube',
+      key: 'trailer-key',
+      type: 'Trailer',
+    });
   });
 });

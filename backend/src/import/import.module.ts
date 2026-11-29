@@ -8,6 +8,7 @@ import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
 import { OmdbClient } from './omdb.client';
 import { TmdbClient } from './tmdb.client';
+import { TrailerBackfillService } from './trailer-backfill.service';
 import { TvmazeClient } from './tvmaze.client';
 
 @Module({
@@ -26,6 +27,7 @@ import { TvmazeClient } from './tvmaze.client';
     ImportReviewService,
     ImportVerificationService,
     ImportService,
+    TrailerBackfillService,
   ],
 })
 export class ImportModule {}

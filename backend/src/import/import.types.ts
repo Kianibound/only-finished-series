@@ -29,6 +29,12 @@ export interface ImportSeason {
   posterPath: string | null;
 }
 
+export interface ImportTrailer {
+  site: string;
+  key: string;
+  type: string;
+}
+
 export interface SeriesImportData {
   tmdbId: number;
   title: string;
@@ -50,6 +56,7 @@ export interface SeriesImportData {
   networks: ImportNetwork[];
   seasons: ImportSeason[];
   credits: ImportCredit[];
+  trailer: ImportTrailer | null;
 }
 
 export type MappingSkipReason =

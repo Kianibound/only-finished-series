@@ -15,11 +15,17 @@ export interface CreditDetail {
   order: number | null;
 }
 
+export interface TrailerDetail {
+  site: string;
+  key: string;
+}
+
 export interface SeriesDetail extends SeriesSummary {
   genres: GenreDetail[];
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
   credits: CreditDetail[];
+  trailer: TrailerDetail | null;
 }
 
 export interface CommentAuthor {
