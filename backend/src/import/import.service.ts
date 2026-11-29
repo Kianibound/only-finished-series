@@ -13,7 +13,7 @@ import { TmdbClient } from './tmdb.client';
 import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
 
 const DEFAULT_IMPORT_LIMIT = 200;
-const MAX_IMPORT_LIMIT = 200;
+const MAX_IMPORT_LIMIT = 400;
 const DETAIL_BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 150;
 
