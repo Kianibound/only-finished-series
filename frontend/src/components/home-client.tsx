@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
+import { HomeRails } from '@/components/home-rails';
 import { PosterCard } from '@/components/poster-card';
 import { RandomSeriesButton } from '@/components/random-series-button';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -294,32 +295,38 @@ export function HomeClient() {
           </div>
         </section>
 
-        <Filters
-          key={urlQ}
-          defaultQ={urlQ}
-          genre={textParam(searchParams.get('genre'))}
-          network={textParam(searchParams.get('network'))}
-          type={textParam(searchParams.get('type'))}
-          year={textParam(searchParams.get('year'))}
-          minRating={textParam(searchParams.get('minRating'))}
-          sort={textParam(searchParams.get('sort')) || 'popular'}
-          genres={genres}
-          networks={networks}
-          onSearch={handleSearch}
-          onGenreChange={(value) => updateParams({ genre: value || undefined })}
-          onNetworkChange={(value) =>
-            updateParams({ network: value || undefined })
-          }
-          onTypeChange={(value) => updateParams({ type: value || undefined })}
-          onYearChange={(value) => updateParams({ year: value || undefined })}
-          onMinRatingChange={(value) =>
-            updateParams({ minRating: value || undefined })
-          }
-          onSortChange={(value) =>
-            updateParams({ sort: value === 'popular' ? undefined : value })
-          }
-          onReset={handleReset}
-        />
+        <HomeRails />
+
+        <div className="mt-12">
+          <Filters
+            key={urlQ}
+            defaultQ={urlQ}
+            genre={textParam(searchParams.get('genre'))}
+            network={textParam(searchParams.get('network'))}
+            type={textParam(searchParams.get('type'))}
+            year={textParam(searchParams.get('year'))}
+            minRating={textParam(searchParams.get('minRating'))}
+            sort={textParam(searchParams.get('sort')) || 'popular'}
+            genres={genres}
+            networks={networks}
+            onSearch={handleSearch}
+            onGenreChange={(value) =>
+              updateParams({ genre: value || undefined })
+            }
+            onNetworkChange={(value) =>
+              updateParams({ network: value || undefined })
+            }
+            onTypeChange={(value) => updateParams({ type: value || undefined })}
+            onYearChange={(value) => updateParams({ year: value || undefined })}
+            onMinRatingChange={(value) =>
+              updateParams({ minRating: value || undefined })
+            }
+            onSortChange={(value) =>
+              updateParams({ sort: value === 'popular' ? undefined : value })
+            }
+            onReset={handleReset}
+          />
+        </div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-sm text-zinc-400">

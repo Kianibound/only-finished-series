@@ -77,6 +77,18 @@ export class ListSeriesQueryDto {
   minRating?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minVotes?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxVotes?: number;
+
+  @IsOptional()
   @IsIn(SERIES_SORTS)
   sort?: SeriesSort;
 

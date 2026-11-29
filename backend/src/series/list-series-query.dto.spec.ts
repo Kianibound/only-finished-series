@@ -18,12 +18,25 @@ describe('ListSeriesQueryDto', () => {
     expect(dto.limit).toBe(50);
   });
 
-  it('rejects an out-of-range rating and an unknown sort', async () => {
+  it('rejects an out-of-range rating, negative votes, and an unknown sort', async () => {
     const rating = await parseQuery({ minRating: '99' });
+    const votes = await parseQuery({ minVotes: '-1' });
     const sort = await parseQuery({ sort: 'unknown' });
 
     expect(rating.errors.length).toBeGreaterThan(0);
+    expect(votes.errors.length).toBeGreaterThan(0);
     expect(sort.errors.length).toBeGreaterThan(0);
+  });
+
+  it('accepts minVotes and maxVotes', async () => {
+    const { dto, errors } = await parseQuery({
+      minVotes: '500',
+      maxVotes: '499',
+    });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.minVotes).toBe(500);
+    expect(dto.maxVotes).toBe(499);
   });
 
   it('accepts repeatable slugs', async () => {

@@ -36,6 +36,18 @@ describe('buildSeriesWhere', () => {
     });
   });
 
+  it('maps minVotes and maxVotes to the vote count range', () => {
+    expect(buildSeriesWhere({ minVotes: 500 })).toMatchObject({
+      voteCount: { gte: 500 },
+    });
+    expect(buildSeriesWhere({ maxVotes: 499 })).toMatchObject({
+      voteCount: { lte: 499 },
+    });
+    expect(buildSeriesWhere({ minVotes: 100, maxVotes: 499 })).toMatchObject({
+      voteCount: { gte: 100, lte: 499 },
+    });
+  });
+
   it('omits optional filters when absent', () => {
     const where = buildSeriesWhere({ q: '   ' });
 
@@ -43,6 +55,7 @@ describe('buildSeriesWhere', () => {
     expect(where.type).toBeUndefined();
     expect(where.firstAirYear).toBeUndefined();
     expect(where.voteAverage).toBeUndefined();
+    expect(where.voteCount).toBeUndefined();
     expect(where.genres).toBeUndefined();
     expect(where.networks).toBeUndefined();
   });

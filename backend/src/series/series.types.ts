@@ -75,6 +75,8 @@ export interface SeriesListQuery {
   type?: 'SERIES' | 'MINISERIES';
   year?: number;
   minRating?: number;
+  minVotes?: number;
+  maxVotes?: number;
   sort?: SeriesSort;
   page?: number;
   limit?: number;

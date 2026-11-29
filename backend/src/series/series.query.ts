@@ -31,6 +31,13 @@ export function buildSeriesWhere(
     where.voteAverage = { gte: query.minRating };
   }
 
+  if (query.minVotes !== undefined || query.maxVotes !== undefined) {
+    where.voteCount = {
+      ...(query.minVotes !== undefined ? { gte: query.minVotes } : {}),
+      ...(query.maxVotes !== undefined ? { lte: query.maxVotes } : {}),
+    };
+  }
+
   if (query.genre && query.genre.length > 0) {
     where.genres = {
       some: {

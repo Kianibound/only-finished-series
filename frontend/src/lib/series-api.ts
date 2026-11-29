@@ -71,6 +71,8 @@ export interface SeriesListParams {
   type?: string;
   year?: number;
   minRating?: number;
+  minVotes?: number;
+  maxVotes?: number;
   sort?: string;
   page?: number;
   limit?: number;
