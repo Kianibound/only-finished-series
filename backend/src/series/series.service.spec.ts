@@ -7,6 +7,7 @@ import type { SeriesDetail } from './series.types';
 describe('SeriesService', () => {
   const findMany = vi.fn();
   const findUnique = vi.fn();
+  const findFirst = vi.fn();
   const count = vi.fn();
   const transaction = vi.fn();
   const genreFindMany = vi.fn();
@@ -17,6 +18,7 @@ describe('SeriesService', () => {
     series: {
       findMany,
       findUnique,
+      findFirst,
       count,
     },
     genre: {
@@ -152,6 +154,56 @@ describe('SeriesService', () => {
     await expect(service.findByTmdbId(999999)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('returns a random series using the supplied filters', async () => {
+    count.mockResolvedValue(10);
+    findFirst.mockResolvedValue({
+      tmdbId: 1396,
+      title: 'Breaking Bad',
+      originalTitle: 'Breaking Bad',
+    });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+
+    const result = await service.findRandom({
+      genre: 'drama',
+      type: 'SERIES',
+      minRating: 8,
+    });
+
+    expect(count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        status: 'ENDED',
+        type: 'SERIES',
+        voteAverage: { gte: 8 },
+        genres: { some: { slug: { in: ['drama'] } } },
+      }),
+    });
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: 'ENDED',
+          type: 'SERIES',
+          voteAverage: { gte: 8 },
+          genres: { some: { slug: { in: ['drama'] } } },
+        }),
+        orderBy: { id: 'asc' },
+        skip: 5,
+        take: 1,
+      }),
+    );
+    expect(result).toMatchObject({ tmdbId: 1396 });
+    random.mockRestore();
+  });
+
+  it('returns 404 when no series match the random filters', async () => {
+    findFirst.mockClear();
+    count.mockResolvedValue(0);
+
+    await expect(
+      service.findRandom({ genre: 'does-not-exist' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(findFirst).not.toHaveBeenCalled();
   });
 
   it('queries only genres and networks attached to ended series', async () => {

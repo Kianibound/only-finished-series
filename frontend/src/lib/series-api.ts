@@ -58,6 +58,12 @@ export interface PaginatedSeriesResponse {
   totalPages: number;
 }
 
+export interface RandomSeriesParams {
+  genre?: string;
+  type?: string;
+  minRating?: number;
+}
+
 export interface SeriesListParams {
   q?: string;
   genre?: string;
@@ -84,6 +90,26 @@ export function fetchSeries(
   }
 
   return apiFetch<PaginatedSeriesResponse>(`/series?${search.toString()}`);
+}
+
+export function fetchRandomSeries(
+  params: RandomSeriesParams = {},
+): Promise<SeriesSummary> {
+  const search = new URLSearchParams();
+
+  if (params.genre) {
+    search.set('genre', params.genre);
+  }
+
+  if (params.type) {
+    search.set('type', params.type);
+  }
+
+  if (params.minRating !== undefined) {
+    search.set('minRating', String(params.minRating));
+  }
+
+  return apiFetch<SeriesSummary>(`/series/random?${search.toString()}`);
 }
 
 export function fetchGenres(): Promise<Genre[]> {

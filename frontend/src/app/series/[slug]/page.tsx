@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentsSection } from '@/components/comments-section';
+import { RandomSeriesButton } from '@/components/random-series-button';
 import { SeasonList } from '@/components/season-list';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { WatchlistButton } from '@/components/watchlist-button';
@@ -65,12 +66,15 @@ export default async function SeriesDetailPage({
           <Link href="/" className="text-lg font-bold tracking-tight">
             Finished Series
           </Link>
-          <Link
-            href="/"
-            className="text-sm text-zinc-400 transition hover:text-zinc-200"
-          >
-            All series
-          </Link>
+          <nav className="flex items-center gap-3 text-sm">
+            <RandomSeriesButton label="Random series" />
+            <Link
+              href="/"
+              className="text-zinc-400 transition hover:text-zinc-200"
+            >
+              All series
+            </Link>
+          </nav>
         </div>
       </header>
 

@@ -45,6 +45,8 @@ export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
   seasons: SeasonDetail[];
 }
 
+export type RandomSeriesResponse = Omit<SeriesListItem, 'id'>;
+
 export interface PaginatedSeriesResponse {
   items: SeriesListItem[];
   total: number;

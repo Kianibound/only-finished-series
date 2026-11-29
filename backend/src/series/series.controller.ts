@@ -1,10 +1,12 @@
 import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ListSeriesQueryDto } from './dto/list-series-query.dto';
+import { RandomSeriesQueryDto } from './dto/random-series-query.dto';
 import { SeriesService } from './series.service';
 import type {
   GenreListItem,
   NetworkListItem,
   PaginatedSeriesResponse,
+  RandomSeriesResponse,
   SeriesDetail,
 } from './series.types';
 
@@ -20,6 +22,13 @@ export class SeriesController {
   @Get('networks')
   listNetworks(): Promise<NetworkListItem[]> {
     return this.seriesService.listNetworks();
+  }
+
+  @Get('random')
+  getRandom(
+    @Query() query: RandomSeriesQueryDto,
+  ): Promise<RandomSeriesResponse> {
+    return this.seriesService.findRandom(query);
   }
 
   @Get(':id')

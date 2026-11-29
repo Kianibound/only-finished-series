@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
 import { PosterCard } from '@/components/poster-card';
+import { RandomSeriesButton } from '@/components/random-series-button';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
@@ -284,6 +285,13 @@ export function HomeClient() {
             Every show here has ended. No waiting for a next season, no
             cancelled-on-a-cliffhanger surprises.
           </p>
+          <div className="mt-5">
+            <RandomSeriesButton
+              genre={searchParams.get('genre') ?? undefined}
+              type={searchParams.get('type') ?? undefined}
+              minRating={searchParams.get('minRating') ?? undefined}
+            />
+          </div>
         </section>
 
         <Filters

@@ -2,11 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { ListSeriesQueryDto } from './dto/list-series-query.dto';
+import type { RandomSeriesQueryDto } from './dto/random-series-query.dto';
 import { buildSeriesOrderBy, buildSeriesWhere } from './series.query';
 import type {
   GenreListItem,
   NetworkListItem,
   PaginatedSeriesResponse,
+  RandomSeriesResponse,
   SeriesDetail,
 } from './series.types';
 
@@ -16,6 +18,25 @@ const MAX_LIMIT = 50;
 
 const SERIES_LIST_SELECT = {
   id: true,
+  tmdbId: true,
+  title: true,
+  originalTitle: true,
+  persianTitle: true,
+  overview: true,
+  overviewFa: true,
+  type: true,
+  status: true,
+  firstAirYear: true,
+  lastAirYear: true,
+  seasonCount: true,
+  episodeCount: true,
+  voteAverage: true,
+  voteCount: true,
+  posterPath: true,
+  backdropPath: true,
+} satisfies Prisma.SeriesSelect;
+
+const SERIES_RANDOM_SELECT = {
   tmdbId: true,
   title: true,
   originalTitle: true,
@@ -111,6 +132,35 @@ export class SeriesService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  async findRandom(query: RandomSeriesQueryDto): Promise<RandomSeriesResponse> {
+    const where = buildSeriesWhere({
+      genre: query.genre ? [query.genre] : undefined,
+      type: query.type,
+      minRating: query.minRating,
+    });
+
+    const total = await this.prisma.series.count({ where });
+
+    if (total === 0) {
+      throw new NotFoundException('No series match these filters');
+    }
+
+    const skip = Math.floor(Math.random() * total);
+    const series = await this.prisma.series.findFirst({
+      where,
+      orderBy: { id: 'asc' },
+      skip,
+      take: 1,
+      select: SERIES_RANDOM_SELECT,
+    });
+
+    if (!series) {
+      throw new NotFoundException('No series match these filters');
+    }
+
+    return series;
   }
 
   async findByTmdbId(tmdbId: number): Promise<SeriesDetail> {
