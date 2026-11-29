@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
+  TmdbCreditsResponse,
   TmdbDiscoverItem,
   TmdbDiscoverResponse,
+  TmdbSeriesDetailsWithCredits,
   TmdbTvDetails,
 } from './tmdb.types';
 
@@ -82,6 +84,22 @@ export class TmdbClient {
     });
   }
 
+  async fetchSeriesCredits(tmdbId: number): Promise<TmdbCreditsResponse> {
+    return this.request<TmdbCreditsResponse>(`/tv/${tmdbId}/credits`, {
+      language: 'en-US',
+    });
+  }
+
+  async fetchSeriesDetailsWithCredits(
+    tmdbId: number,
+  ): Promise<TmdbSeriesDetailsWithCredits> {
+    const [details, credits] = await Promise.all([
+      this.fetchSeriesDetails(tmdbId),
+      this.fetchSeriesCredits(tmdbId),
+    ]);
+
+    return { ...details, credits };
+  }
   private async request<T>(
     path: string,
     params: Record<string, string | number>,

@@ -1,4 +1,4 @@
-import type { SeriesType } from '../generated/prisma/client';
+import type { CreditRole, SeriesType } from '../generated/prisma/client';
 
 export interface ImportGenre {
   tmdbId: number;
@@ -11,6 +11,15 @@ export interface ImportNetwork {
   name: string;
   slug: string;
   logoPath: string | null;
+}
+
+export interface ImportCredit {
+  personTmdbId: number;
+  name: string;
+  role: CreditRole;
+  character: string | null;
+  order: number | null;
+  profilePath: string | null;
 }
 
 export interface ImportSeason {
@@ -40,6 +49,7 @@ export interface SeriesImportData {
   genres: ImportGenre[];
   networks: ImportNetwork[];
   seasons: ImportSeason[];
+  credits: ImportCredit[];
 }
 
 export type MappingSkipReason =

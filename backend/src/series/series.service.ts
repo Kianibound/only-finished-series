@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client';
+import type { CreditRole, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { ListSeriesQueryDto } from './dto/list-series-query.dto';
 import type { RandomSeriesQueryDto } from './dto/random-series-query.dto';
@@ -102,8 +102,47 @@ const SERIES_DETAIL_SELECT = {
       seasonNumber: 'asc',
     },
   },
+  credits: {
+    select: {
+      name: true,
+      character: true,
+      role: true,
+      profilePath: true,
+      order: true,
+    },
+    orderBy: {
+      id: 'asc',
+    },
+  },
 } satisfies Prisma.SeriesSelect;
 
+const CREDIT_ROLE_ORDER: Record<CreditRole, number> = {
+  CAST: 0,
+  DIRECTOR: 1,
+  WRITER: 2,
+  CREATOR: 3,
+};
+
+function sortCredits<
+  T extends { role: CreditRole; order: number | null; name: string },
+>(credits: T[]): T[] {
+  return [...credits].sort((a, b) => {
+    const roleDifference =
+      CREDIT_ROLE_ORDER[a.role] - CREDIT_ROLE_ORDER[b.role];
+
+    if (roleDifference !== 0) {
+      return roleDifference;
+    }
+
+    if (a.role === 'CAST') {
+      const aOrder = a.order ?? Number.MAX_SAFE_INTEGER;
+      const bOrder = b.order ?? Number.MAX_SAFE_INTEGER;
+      return aOrder - bOrder;
+    }
+
+    return a.name.localeCompare(b.name);
+  });
+}
 @Injectable()
 export class SeriesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -173,7 +212,10 @@ export class SeriesService {
       throw new NotFoundException('Series not found');
     }
 
-    return series;
+    return {
+      ...series,
+      credits: sortCredits(series.credits),
+    };
   }
 
   async listGenres(): Promise<GenreListItem[]> {

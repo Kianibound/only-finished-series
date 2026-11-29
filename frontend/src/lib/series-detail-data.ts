@@ -5,10 +5,21 @@ import type {
   SeriesSummary,
 } from './series-api';
 
+export type CreditRole = 'CAST' | 'DIRECTOR' | 'WRITER' | 'CREATOR';
+
+export interface CreditDetail {
+  name: string;
+  character: string | null;
+  role: CreditRole;
+  profilePath: string | null;
+  order: number | null;
+}
+
 export interface SeriesDetail extends SeriesSummary {
   genres: GenreDetail[];
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
+  credits: CreditDetail[];
 }
 
 export interface CommentAuthor {

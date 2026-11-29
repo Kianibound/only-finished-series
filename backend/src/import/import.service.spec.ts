@@ -5,7 +5,11 @@ import { ImportService } from './import.service';
 import type { ImportVerificationService } from './import.verification.service';
 import type { OmdbTiebreaker } from './omdb.types';
 import type { TmdbClient } from './tmdb.client';
-import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
+import type { CreditsService } from './credits.service';
+import type {
+  TmdbDiscoverItem,
+  TmdbSeriesDetailsWithCredits,
+} from './tmdb.types';
 
 const omdb: OmdbTiebreaker = {
   configured: false,
@@ -16,7 +20,7 @@ const omdb: OmdbTiebreaker = {
   error: null,
 };
 
-function makeDetails(id: number, name: string): TmdbTvDetails {
+function makeDetails(id: number, name: string): TmdbSeriesDetailsWithCredits {
   return {
     id,
     name,
@@ -32,6 +36,12 @@ function makeDetails(id: number, name: string): TmdbTvDetails {
     vote_count: 14000,
     poster_path: '/poster.jpg',
     backdrop_path: '/backdrop.jpg',
+    credits: {
+      id,
+      cast: [],
+      crew: [],
+    },
+    created_by: [],
     genres: [{ id: 18, name: 'Drama' }],
     networks: [{ id: 174, name: 'AMC', logo_path: '/amc.png' }],
     seasons: [
@@ -63,7 +73,8 @@ function makeDiscoverItem(id: number, name: string): TmdbDiscoverItem {
 
 describe('ImportService verification gate', () => {
   const fetchEndedSeries = vi.fn();
-  const fetchSeriesDetails = vi.fn();
+  const fetchSeriesDetailsWithCredits = vi.fn();
+  const upsertCreditsForSeries = vi.fn();
   const genreUpsert = vi.fn();
   const networkFindUnique = vi.fn();
   const networkCreate = vi.fn();
@@ -72,7 +83,7 @@ describe('ImportService verification gate', () => {
 
   const tmdbClient = {
     fetchEndedSeries,
-    fetchSeriesDetails,
+    fetchSeriesDetailsWithCredits,
   } as unknown as TmdbClient;
 
   const prisma = {
@@ -88,6 +99,10 @@ describe('ImportService verification gate', () => {
     verify,
   } as unknown as ImportVerificationService;
 
+  const creditsService = {
+    upsertCreditsForSeries,
+  } as unknown as CreditsService;
+
   const configService = new ConfigService({
     TMDB_IMPORT_LIMIT: 2,
   });
@@ -97,6 +112,7 @@ describe('ImportService verification gate', () => {
     prisma,
     configService,
     verificationService,
+    creditsService,
   );
 
   beforeEach(() => {
@@ -105,7 +121,7 @@ describe('ImportService verification gate', () => {
       makeDiscoverItem(1, 'Mismatch Show'),
       makeDiscoverItem(2, 'Agreeing Show'),
     ]);
-    fetchSeriesDetails.mockImplementation((id: number) =>
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
       Promise.resolve(
         makeDetails(id, id === 2 ? 'Agreeing Show' : 'Mismatch Show'),
       ),
@@ -127,7 +143,8 @@ describe('ImportService verification gate', () => {
     genreUpsert.mockResolvedValue({ id: 1 });
     networkFindUnique.mockResolvedValue(null);
     networkCreate.mockResolvedValue({ id: 1 });
-    seriesUpsert.mockResolvedValue({});
+    seriesUpsert.mockResolvedValue({ id: 2 });
+    upsertCreditsForSeries.mockResolvedValue(undefined);
   });
 
   it('stores agreeing series and skips disagreing ones', async () => {

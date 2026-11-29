@@ -1,7 +1,8 @@
-import Image from 'next/image';
+﻿import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentsSection } from '@/components/comments-section';
+import { CreditRail } from '@/components/credit-rail';
 import { RandomSeriesButton } from '@/components/random-series-button';
 import { SeasonList } from '@/components/season-list';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -23,11 +24,11 @@ interface SeriesDetailPageProps {
 
 function yearRange(series: SeriesDetail): string {
   if (series.firstAirYear && series.lastAirYear) {
-    return `${series.firstAirYear}–${series.lastAirYear}`;
+    return `${series.firstAirYear}â€“${series.lastAirYear}`;
   }
 
   if (series.firstAirYear) {
-    return `${series.firstAirYear}–present`;
+    return `${series.firstAirYear}â€“present`;
   }
 
   return 'Year unknown';
@@ -170,6 +171,8 @@ export default async function SeriesDetailPage({
             </section>
           </div>
         </div>
+
+        <CreditRail credits={series.credits} />
 
         <section className="mt-12" aria-labelledby="seasons-heading">
           <h2 id="seasons-heading" className="text-2xl font-bold">

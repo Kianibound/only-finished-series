@@ -1,4 +1,4 @@
-import type { SeriesType } from '../generated/prisma/client';
+import type { CreditRole, SeriesType } from '../generated/prisma/client';
 import type { SeriesSort } from './dto/list-series-query.dto';
 
 export interface SeriesListItem {
@@ -32,6 +32,14 @@ export interface NetworkDetail {
   logoPath: string | null;
 }
 
+export interface CreditDetail {
+  name: string;
+  character: string | null;
+  role: CreditRole;
+  profilePath: string | null;
+  order: number | null;
+}
+
 export interface SeasonDetail {
   seasonNumber: number;
   episodeCount: number;
@@ -43,6 +51,7 @@ export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
   genres: GenreDetail[];
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
+  credits: CreditDetail[];
 }
 
 export type RandomSeriesResponse = Omit<SeriesListItem, 'id'>;

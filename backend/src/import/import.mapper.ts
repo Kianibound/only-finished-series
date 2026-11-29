@@ -1,11 +1,12 @@
-import type { SeriesType } from '../generated/prisma/client';
+import type { CreditRole, SeriesType } from '../generated/prisma/client';
 import type {
+  ImportCredit,
   ImportGenre,
   ImportNetwork,
   ImportSeason,
   SeriesMappingResult,
 } from './import.types';
-import type { TmdbTvDetails } from './tmdb.types';
+import type { TmdbSeriesDetailsWithCredits, TmdbTvDetails } from './tmdb.types';
 
 export function mapTmdbType(
   type: number | string | undefined,
@@ -116,7 +117,68 @@ function mapSeasons(seasons: TmdbTvDetails['seasons']): ImportSeason[] {
     }));
 }
 
-export function mapTmdbSeries(details: TmdbTvDetails): SeriesMappingResult {
+export function mapTmdbCredits(
+  details: TmdbSeriesDetailsWithCredits,
+): ImportCredit[] {
+  const byKey = new Map<string, ImportCredit>();
+
+  function add(credit: ImportCredit): void {
+    const key = `${credit.personTmdbId}:${credit.role}`;
+    byKey.set(key, credit);
+  }
+
+  const cast = details.credits.cast
+    .filter((member) => member.name.trim())
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+    .slice(0, 10);
+
+  for (const member of cast) {
+    const role: CreditRole = 'CAST';
+    add({
+      personTmdbId: member.id,
+      name: member.name.trim(),
+      role,
+      character: member.character?.trim() || null,
+      order: member.order,
+      profilePath: member.profile_path,
+    });
+  }
+
+  for (const member of details.credits.crew) {
+    const job = member.job.trim().toLowerCase();
+
+    if (job !== 'director' && job !== 'writer') {
+      continue;
+    }
+
+    const role: CreditRole = job === 'director' ? 'DIRECTOR' : 'WRITER';
+    add({
+      personTmdbId: member.id,
+      name: member.name.trim(),
+      role,
+      character: null,
+      order: null,
+      profilePath: member.profile_path,
+    });
+  }
+
+  for (const creator of details.created_by ?? []) {
+    const role: CreditRole = 'CREATOR';
+    add({
+      personTmdbId: creator.id,
+      name: creator.name.trim(),
+      role,
+      character: null,
+      order: null,
+      profilePath: creator.profile_path,
+    });
+  }
+
+  return [...byKey.values()];
+}
+export function mapTmdbSeries(
+  details: TmdbSeriesDetailsWithCredits,
+): SeriesMappingResult {
   const type = mapTmdbType(details.type);
 
   if (!type) {
@@ -171,6 +233,7 @@ export function mapTmdbSeries(details: TmdbTvDetails): SeriesMappingResult {
       genres: mapGenres(details.genres),
       networks: mapNetworks(details.networks),
       seasons: mapSeasons(details.seasons),
+      credits: mapTmdbCredits(details),
     },
   };
 }

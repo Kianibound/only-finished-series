@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { mapTmdbSeries, mapTmdbType, slugifyName } from './import.mapper';
-import type { TmdbTvDetails } from './tmdb.types';
+import {
+  mapTmdbCredits,
+  mapTmdbSeries,
+  mapTmdbType,
+  slugifyName,
+} from './import.mapper';
+import type { TmdbSeriesDetailsWithCredits } from './tmdb.types';
 
-const baseDetails: TmdbTvDetails = {
+const baseDetails: TmdbSeriesDetailsWithCredits = {
   id: 1396,
   name: 'Breaking Bad',
   original_name: 'Breaking Bad',
@@ -22,6 +27,12 @@ const baseDetails: TmdbTvDetails = {
     { id: 80, name: 'Crime' },
   ],
   networks: [{ id: 174, name: 'AMC', logo_path: '/amc.png' }],
+  credits: {
+    id: 1396,
+    cast: [],
+    crew: [],
+  },
+  created_by: [],
   seasons: [
     {
       season_number: 0,
@@ -181,5 +192,125 @@ describe('mapTmdbSeries', () => {
 
     expect(result.data.genres).toHaveLength(1);
     expect(result.data.networks).toHaveLength(1);
+  });
+});
+
+describe('mapTmdbCredits', () => {
+  it('maps top-billed cast, directors, writers, and creators', () => {
+    const credits = mapTmdbCredits({
+      ...baseDetails,
+      credits: {
+        id: baseDetails.id,
+        cast: [
+          {
+            id: 1,
+            name: 'Walter White',
+            character: 'Walter White',
+            order: 0,
+            profile_path: '/walter.jpg',
+          },
+          {
+            id: 2,
+            name: 'Jesse Pinkman',
+            character: 'Jesse Pinkman',
+            order: 1,
+            profile_path: '/jesse.jpg',
+          },
+        ],
+        crew: [
+          {
+            id: 3,
+            name: 'Vince Gilligan',
+            job: 'Director',
+            profile_path: '/vince.jpg',
+          },
+          {
+            id: 4,
+            name: 'Writer Person',
+            job: 'Writer',
+            profile_path: null,
+          },
+          {
+            id: 5,
+            name: 'Producer Person',
+            job: 'Producer',
+            profile_path: null,
+          },
+        ],
+      },
+      created_by: [
+        {
+          id: 6,
+          name: 'Creator Person',
+          profile_path: null,
+        },
+      ],
+    });
+
+    expect(credits.map((credit) => credit.role)).toEqual([
+      'CAST',
+      'CAST',
+      'DIRECTOR',
+      'WRITER',
+      'CREATOR',
+    ]);
+    expect(credits.map((credit) => credit.name)).toEqual([
+      'Walter White',
+      'Jesse Pinkman',
+      'Vince Gilligan',
+      'Writer Person',
+      'Creator Person',
+    ]);
+  });
+
+  it('keeps only the first ten cast members', () => {
+    const cast = Array.from({ length: 15 }, (_, index) => ({
+      id: index + 1,
+      name: `Actor ${index + 1}`,
+      character: `Character ${index + 1}`,
+      order: index,
+      profile_path: null,
+    }));
+
+    const credits = mapTmdbCredits({
+      ...baseDetails,
+      credits: {
+        id: baseDetails.id,
+        cast,
+        crew: [],
+      },
+    });
+
+    expect(credits).toHaveLength(10);
+    expect(credits[0]?.name).toBe('Actor 1');
+    expect(credits[9]?.name).toBe('Actor 10');
+  });
+
+  it('deduplicates a person within the same role', () => {
+    const credits = mapTmdbCredits({
+      ...baseDetails,
+      credits: {
+        id: baseDetails.id,
+        cast: [
+          {
+            id: 1,
+            name: 'Same Actor',
+            character: 'Role One',
+            order: 0,
+            profile_path: null,
+          },
+          {
+            id: 1,
+            name: 'Same Actor',
+            character: 'Role Two',
+            order: 1,
+            profile_path: null,
+          },
+        ],
+        crew: [],
+      },
+    });
+
+    expect(credits).toHaveLength(1);
   });
 });

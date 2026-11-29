@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "import": "nest build && node dist/import/import.script.js",
+    "import:credits": "nest build && node dist/import/credits-backfill.script.js",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev"

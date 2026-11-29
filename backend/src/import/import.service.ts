@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service';
+import { CreditsService } from './credits.service';
 import { mapTmdbSeries } from './import.mapper';
 import type {
   ImportGenre,
@@ -10,7 +11,10 @@ import type {
 } from './import.types';
 import { ImportVerificationService } from './import.verification.service';
 import { TmdbClient } from './tmdb.client';
-import type { TmdbDiscoverItem, TmdbTvDetails } from './tmdb.types';
+import type {
+  TmdbDiscoverItem,
+  TmdbSeriesDetailsWithCredits,
+} from './tmdb.types';
 
 const DEFAULT_IMPORT_LIMIT = 200;
 const MAX_IMPORT_LIMIT = 1000;
@@ -36,6 +40,7 @@ export class ImportService {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly verificationService: ImportVerificationService,
+    private readonly creditsService: CreditsService,
   ) {}
 
   async run(): Promise<ImportSummary> {
@@ -100,7 +105,11 @@ export class ImportService {
 
     for (const series of verified) {
       try {
-        await this.upsertSeries(series, genreIds, networkIds);
+        const record = await this.upsertSeries(series, genreIds, networkIds);
+        await this.creditsService.upsertCreditsForSeries(
+          record.id,
+          series.credits,
+        );
         summary.imported += 1;
       } catch (error) {
         summary.failed += 1;
@@ -119,13 +128,15 @@ export class ImportService {
   private async fetchDetails(
     items: TmdbDiscoverItem[],
     summary: ImportSummary,
-  ): Promise<TmdbTvDetails[]> {
-    const details: TmdbTvDetails[] = [];
+  ): Promise<TmdbSeriesDetailsWithCredits[]> {
+    const details: TmdbSeriesDetailsWithCredits[] = [];
 
     for (let offset = 0; offset < items.length; offset += DETAIL_BATCH_SIZE) {
       const batch = items.slice(offset, offset + DETAIL_BATCH_SIZE);
       const results = await Promise.allSettled(
-        batch.map((item) => this.tmdbClient.fetchSeriesDetails(item.id)),
+        batch.map((item) =>
+          this.tmdbClient.fetchSeriesDetailsWithCredits(item.id),
+        ),
       );
 
       results.forEach((result, index) => {
@@ -270,7 +281,7 @@ export class ImportService {
     series: SeriesImportData,
     genreIds: Map<string, number>,
     networkIds: Map<number, number>,
-  ): Promise<void> {
+  ): Promise<{ id: number }> {
     const genres = series.genres.map((genre) => {
       const id = genreIds.get(genre.name);
 
@@ -317,7 +328,7 @@ export class ImportService {
       backdropPath: series.backdropPath,
     };
 
-    await this.prisma.series.upsert({
+    const record = await this.prisma.series.upsert({
       where: { tmdbId: series.tmdbId },
       create: {
         tmdbId: series.tmdbId,
@@ -336,6 +347,8 @@ export class ImportService {
         },
       },
     });
+
+    return record;
   }
 
   private getImportLimit(): number {

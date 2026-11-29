@@ -28,6 +28,7 @@ const series: SeriesImportData = {
   genres: [],
   networks: [],
   seasons: [],
+  credits: [],
 };
 
 const tvmaze: TvmazeVerificationData = {

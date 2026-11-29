@@ -130,12 +130,54 @@ describe('SeriesService', () => {
           posterPath: '/season-1.jpg',
         },
       ],
+      credits: [
+        {
+          name: 'Creator Person',
+          character: null,
+          role: 'CREATOR',
+          profilePath: null,
+          order: null,
+        },
+        {
+          name: 'Walter White',
+          character: 'Walter White',
+          role: 'CAST',
+          profilePath: '/walter.jpg',
+          order: 1,
+        },
+        {
+          name: 'Vince Gilligan',
+          character: null,
+          role: 'DIRECTOR',
+          profilePath: '/vince.jpg',
+          order: null,
+        },
+        {
+          name: 'Walter White Zero',
+          character: 'Walter White',
+          role: 'CAST',
+          profilePath: '/walter-zero.jpg',
+          order: 0,
+        },
+      ],
     };
     findUnique.mockResolvedValue(detail);
 
     const result = await service.findByTmdbId(1396);
 
-    expect(result).toEqual(detail);
+    expect(result.credits.map((credit) => credit.role)).toEqual([
+      'CAST',
+      'CAST',
+      'DIRECTOR',
+      'CREATOR',
+    ]);
+    expect(result.credits.map((credit) => credit.name)).toEqual([
+      'Walter White Zero',
+      'Walter White',
+      'Vince Gilligan',
+      'Creator Person',
+    ]);
+    expect(result).toEqual({ ...detail, credits: result.credits });
     expect(findUnique).toHaveBeenCalledWith({
       where: { tmdbId: 1396 },
       select: expect.objectContaining({

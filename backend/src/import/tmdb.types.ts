@@ -29,6 +29,33 @@ export interface TmdbNetwork {
   logo_path: string | null;
 }
 
+export interface TmdbCreator {
+  id: number;
+  name: string;
+  profile_path: string | null;
+}
+
+export interface TmdbCastMember {
+  id: number;
+  name: string;
+  character: string | null;
+  order: number | null;
+  profile_path: string | null;
+}
+
+export interface TmdbCrewMember {
+  id: number;
+  name: string;
+  job: string;
+  profile_path: string | null;
+}
+
+export interface TmdbCreditsResponse {
+  id: number;
+  cast: TmdbCastMember[];
+  crew: TmdbCrewMember[];
+}
+
 export interface TmdbSeason {
   season_number: number;
   episode_count: number | null;
@@ -54,4 +81,9 @@ export interface TmdbTvDetails {
   genres: TmdbGenre[];
   networks: TmdbNetwork[];
   seasons: TmdbSeason[];
+  created_by?: TmdbCreator[];
+}
+
+export interface TmdbSeriesDetailsWithCredits extends TmdbTvDetails {
+  credits: TmdbCreditsResponse;
 }

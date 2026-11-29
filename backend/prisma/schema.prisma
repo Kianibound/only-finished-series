@@ -17,6 +17,13 @@ enum UserRole {
   ADMIN
 }
 
+enum CreditRole {
+  CAST
+  DIRECTOR
+  WRITER
+  CREATOR
+}
+
 model Series {
   id             Int             @id @default(autoincrement())
   tmdbId         Int             @unique
@@ -40,8 +47,23 @@ model Series {
   seasons        Season[]
   watchlistItems WatchlistItem[]
   comments       Comment[]
+  credits        Credit[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+}
+
+model Credit {
+  id           Int        @id @default(autoincrement())
+  seriesId     Int
+  series       Series     @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  personTmdbId Int
+  name         String
+  role         CreditRole
+  character    String?
+  order        Int?
+  profilePath  String?
+
+  @@unique([seriesId, personTmdbId, role])
 }
 
 model Season {
