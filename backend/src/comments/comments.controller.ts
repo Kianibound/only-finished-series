@@ -15,7 +15,13 @@ import type { AccessTokenPayload } from '../auth/auth.types';
 import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { ListCommentsQueryDto } from './dto/list-comments-query.dto';
-import type { CommentItem, PaginatedCommentsResponse } from './comments.types';
+import { VoteCommentDto } from './dto/vote-comment.dto';
+import type {
+  CommentItem,
+  CommentVoteResponse,
+  MyCommentVotes,
+  PaginatedCommentsResponse,
+} from './comments.types';
 
 @Controller()
 export class CommentsController {
@@ -27,6 +33,15 @@ export class CommentsController {
     @Query() query: ListCommentsQueryDto,
   ): Promise<PaginatedCommentsResponse> {
     return this.commentsService.list(tmdbId, query);
+  }
+
+  @Get('series/:id/comments/my-votes')
+  @UseGuards(JwtAuthGuard)
+  listMyVotes(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseIntPipe) tmdbId: number,
+  ): Promise<MyCommentVotes> {
+    return this.commentsService.listMyVotes(user.sub, tmdbId);
   }
 
   @Post('series/:id/comments')
@@ -42,6 +57,16 @@ export class CommentsController {
       dto.body,
       dto.isSpoiler,
     );
+  }
+
+  @Post('comments/:id/vote')
+  @UseGuards(JwtAuthGuard)
+  vote(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseIntPipe) commentId: number,
+    @Body() dto: VoteCommentDto,
+  ): Promise<CommentVoteResponse> {
+    return this.commentsService.vote(user.sub, commentId, dto.value);
   }
 
   @Delete('comments/:id')

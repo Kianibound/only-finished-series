@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import {
   createComment,
   deleteComment,
   fetchComments,
+  fetchMyVotes,
+  voteComment,
 } from '@/lib/comments-api';
+import type { CommentVoteValue } from '@/lib/comments-api';
 import type {
   CommentItem,
   PaginatedCommentsResponse,
@@ -26,7 +29,34 @@ interface CommentCardProps {
   comment: CommentItem;
   canDelete: boolean;
   deleting: boolean;
+  myVote: CommentVoteValue | null;
+  voting: boolean;
   onDelete: (commentId: number) => void;
+  onVote: (commentId: number, value: CommentVoteValue) => void;
+}
+
+function ThumbsUpIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-5 w-5 fill-current"
+    >
+      <path d="M7 22H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3m0 10V12l4.9-8.1a1.5 1.5 0 0 1 2.7.9V9h4.2a2 2 0 0 1 2 2.4l-1.2 6A2 2 0 0 1 17.6 19H7z" />
+    </svg>
+  );
+}
+
+function ThumbsDownIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-5 w-5 fill-current"
+    >
+      <path d="M17 2h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3m0-10v10l-4.9 8.1a1.5 1.5 0 0 1-2.7-.9V15H5.2a2 2 0 0 1-2-2.4l1.2-6A2 2 0 0 1 6.4 5H17z" />
+    </svg>
+  );
 }
 
 function formatDate(value: string): string {
@@ -63,7 +93,10 @@ function CommentCard({
   comment,
   canDelete,
   deleting,
+  myVote,
+  voting,
   onDelete,
+  onVote,
 }: CommentCardProps) {
   const [revealed, setRevealed] = useState(false);
 
@@ -122,6 +155,45 @@ function CommentCard({
           {comment.body}
         </p>
       )}
+
+      <div className="mt-4 flex items-center gap-5">
+        <button
+          type="button"
+          onClick={() => onVote(comment.id, 'LIKE')}
+          disabled={voting}
+          aria-pressed={myVote === 'LIKE'}
+          aria-label={
+            myVote === 'LIKE' ? 'Remove like from comment' : 'Like comment'
+          }
+          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:opacity-50 ${
+            myVote === 'LIKE'
+              ? 'text-emerald-400'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <ThumbsUpIcon />
+          <span>{comment.likes}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onVote(comment.id, 'DISLIKE')}
+          disabled={voting}
+          aria-pressed={myVote === 'DISLIKE'}
+          aria-label={
+            myVote === 'DISLIKE'
+              ? 'Remove dislike from comment'
+              : 'Dislike comment'
+          }
+          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:opacity-50 ${
+            myVote === 'DISLIKE'
+              ? 'text-red-400'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <ThumbsDownIcon />
+          <span>{comment.dislikes}</span>
+        </button>
+      </div>
     </article>
   );
 }
@@ -137,7 +209,39 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [voteState, setVoteState] = useState<{
+    userId: number;
+    votes: Record<string, CommentVoteValue>;
+  } | null>(null);
+  const [votingId, setVotingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let cancelled = false;
+    const userId = user.id;
+
+    fetchMyVotes(tmdbId)
+      .then((votes) => {
+        if (!cancelled) {
+          setVoteState({ userId, votes });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVoteState({ userId, votes: {} });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tmdbId, user]);
+
+  const myVotes = user && voteState?.userId === user.id ? voteState.votes : {};
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -162,6 +266,49 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
       setError(actionErrorMessage(error));
     } finally {
       setPosting(false);
+    }
+  }
+
+  async function handleVote(commentId: number, value: CommentVoteValue) {
+    if (!user) {
+      setError('Please log in to vote.');
+      return;
+    }
+
+    const userId = user.id;
+    setVotingId(commentId);
+    setError(null);
+
+    try {
+      const result = await voteComment(commentId, value);
+      setComments((current) =>
+        current.map((comment) =>
+          comment.id === commentId
+            ? { ...comment, likes: result.likes, dislikes: result.dislikes }
+            : comment,
+        ),
+      );
+      setVoteState((current) => {
+        const votes = {
+          ...(current?.userId === userId ? current.votes : {}),
+        };
+
+        if (result.myVote) {
+          votes[String(commentId)] = result.myVote;
+        } else {
+          delete votes[String(commentId)];
+        }
+
+        return { userId, votes };
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setError('Please log in to vote.');
+      } else {
+        setError(actionErrorMessage(error));
+      }
+    } finally {
+      setVotingId(null);
     }
   }
 
@@ -293,7 +440,10 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               comment={comment}
               canDelete={user?.id === comment.user.id}
               deleting={deletingId === comment.id}
+              myVote={myVotes[String(comment.id)] ?? null}
+              voting={votingId === comment.id}
               onDelete={handleDelete}
+              onVote={handleVote}
             />
           ))
         )}

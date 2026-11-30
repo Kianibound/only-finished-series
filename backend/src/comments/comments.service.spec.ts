@@ -11,6 +11,12 @@ describe('CommentsService', () => {
   const commentFindMany = vi.fn();
   const commentCount = vi.fn();
   const commentDelete = vi.fn();
+  const commentVoteGroupBy = vi.fn();
+  const commentVoteFindUnique = vi.fn();
+  const commentVoteCreate = vi.fn();
+  const commentVoteDelete = vi.fn();
+  const commentVoteUpdate = vi.fn();
+  const commentVoteFindMany = vi.fn();
   const userFindUnique = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
@@ -29,6 +35,14 @@ describe('CommentsService', () => {
       count: commentCount,
       delete: commentDelete,
     },
+    commentVote: {
+      groupBy: commentVoteGroupBy,
+      findUnique: commentVoteFindUnique,
+      create: commentVoteCreate,
+      delete: commentVoteDelete,
+      update: commentVoteUpdate,
+      findMany: commentVoteFindMany,
+    },
     user: {
       findUnique: userFindUnique,
     },
@@ -42,6 +56,7 @@ describe('CommentsService', () => {
     seriesFindUnique.mockResolvedValue({ id: 1 });
     assertAllowed.mockReturnValue(undefined);
     commentDelete.mockResolvedValue({});
+    commentVoteGroupBy.mockResolvedValue([]);
   });
 
   it('creates a comment after checking the series and rate limit', async () => {
@@ -123,7 +138,110 @@ describe('CommentsService', () => {
       limit: 50,
       totalPages: 1,
     });
-    expect(result.items[0]).toMatchObject({ isSpoiler: true });
+    expect(result.items[0]).toMatchObject({
+      isSpoiler: true,
+      likes: 0,
+      dislikes: 0,
+    });
+  });
+
+  it('returns like and dislike counts for listed comments', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    commentFindMany.mockResolvedValue([
+      {
+        id: 10,
+        body: 'Hello',
+        isSpoiler: false,
+        createdAt,
+        user: { id: 2, name: 'Reader' },
+      },
+    ]);
+    commentCount.mockResolvedValue(1);
+    commentVoteGroupBy.mockResolvedValue([
+      { commentId: 10, value: 'LIKE', _count: { _all: 2 } },
+      { commentId: 10, value: 'DISLIKE', _count: { _all: 1 } },
+    ]);
+
+    const result = await service.list(1396, {});
+
+    expect(commentVoteGroupBy).toHaveBeenCalledWith({
+      by: ['commentId', 'value'],
+      where: { commentId: { in: [10] } },
+      _count: { _all: true },
+    });
+    expect(result.items[0]).toMatchObject({ likes: 2, dislikes: 1 });
+  });
+
+  it('creates a like when the user has not voted', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10 });
+    commentVoteFindUnique.mockResolvedValue(null);
+    commentVoteCreate.mockResolvedValue({});
+    commentVoteGroupBy.mockResolvedValue([
+      { commentId: 10, value: 'LIKE', _count: { _all: 1 } },
+    ]);
+
+    const result = await service.vote(2, 10, 'LIKE');
+
+    expect(commentVoteCreate).toHaveBeenCalledWith({
+      data: { userId: 2, commentId: 10, value: 'LIKE' },
+    });
+    expect(result).toEqual({ likes: 1, dislikes: 0, myVote: 'LIKE' });
+  });
+
+  it('removes the vote when the same value is sent again', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10 });
+    commentVoteFindUnique.mockResolvedValue({ value: 'LIKE' });
+    commentVoteDelete.mockResolvedValue({});
+
+    const result = await service.vote(2, 10, 'LIKE');
+
+    expect(commentVoteDelete).toHaveBeenCalledWith({
+      where: { userId_commentId: { userId: 2, commentId: 10 } },
+    });
+    expect(commentVoteCreate).not.toHaveBeenCalled();
+    expect(commentVoteUpdate).not.toHaveBeenCalled();
+    expect(result).toEqual({ likes: 0, dislikes: 0, myVote: null });
+  });
+
+  it('switches the vote when the other value is sent', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10 });
+    commentVoteFindUnique.mockResolvedValue({ value: 'LIKE' });
+    commentVoteUpdate.mockResolvedValue({});
+    commentVoteGroupBy.mockResolvedValue([
+      { commentId: 10, value: 'DISLIKE', _count: { _all: 1 } },
+    ]);
+
+    const result = await service.vote(2, 10, 'DISLIKE');
+
+    expect(commentVoteUpdate).toHaveBeenCalledWith({
+      where: { userId_commentId: { userId: 2, commentId: 10 } },
+      data: { value: 'DISLIKE' },
+    });
+    expect(result).toEqual({ likes: 0, dislikes: 1, myVote: 'DISLIKE' });
+  });
+
+  it('returns 404 when voting on an unknown comment', async () => {
+    commentFindUnique.mockResolvedValue(null);
+
+    await expect(service.vote(2, 999, 'LIKE')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(commentVoteFindUnique).not.toHaveBeenCalled();
+  });
+
+  it('lists the viewer votes for a series', async () => {
+    commentVoteFindMany.mockResolvedValue([
+      { commentId: 10, value: 'LIKE' },
+      { commentId: 11, value: 'DISLIKE' },
+    ]);
+
+    const result = await service.listMyVotes(2, 1396);
+
+    expect(commentVoteFindMany).toHaveBeenCalledWith({
+      where: { userId: 2, comment: { seriesId: 1 } },
+      select: { commentId: true, value: true },
+    });
+    expect(result).toEqual({ 10: 'LIKE', 11: 'DISLIKE' });
   });
 
   it('forbids deleting another user comment', async () => {

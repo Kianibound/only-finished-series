@@ -39,6 +39,8 @@ export interface CommentItem {
   isSpoiler: boolean;
   createdAt: string;
   user: CommentAuthor;
+  likes: number;
+  dislikes: number;
 }
 
 export interface PaginatedCommentsResponse {

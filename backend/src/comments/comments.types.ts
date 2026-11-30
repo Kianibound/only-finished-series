@@ -1,3 +1,5 @@
+import type { CommentVoteValue } from '../generated/prisma/client';
+
 export interface CommentAuthor {
   id: number;
   name: string | null;
@@ -9,6 +11,8 @@ export interface CommentItem {
   isSpoiler: boolean;
   createdAt: Date;
   user: CommentAuthor;
+  likes: number;
+  dislikes: number;
 }
 
 export interface PaginatedCommentsResponse {
@@ -18,3 +22,11 @@ export interface PaginatedCommentsResponse {
   limit: number;
   totalPages: number;
 }
+
+export interface CommentVoteResponse {
+  likes: number;
+  dislikes: number;
+  myVote: CommentVoteValue | null;
+}
+
+export type MyCommentVotes = Record<number, CommentVoteValue>;

@@ -6,6 +6,14 @@ import type {
 
 const PAGE_LIMIT = 20;
 
+export type CommentVoteValue = 'LIKE' | 'DISLIKE';
+
+export interface CommentVoteResponse {
+  likes: number;
+  dislikes: number;
+  myVote: CommentVoteValue | null;
+}
+
 export function fetchComments(
   tmdbId: number,
   page = 1,
@@ -30,4 +38,22 @@ export function deleteComment(commentId: number): Promise<{ success: true }> {
   return apiFetch<{ success: true }>(`/comments/${commentId}`, {
     method: 'DELETE',
   });
+}
+
+export function voteComment(
+  commentId: number,
+  value: CommentVoteValue,
+): Promise<CommentVoteResponse> {
+  return apiFetch<CommentVoteResponse>(`/comments/${commentId}/vote`, {
+    method: 'POST',
+    body: JSON.stringify({ value }),
+  });
+}
+
+export function fetchMyVotes(
+  tmdbId: number,
+): Promise<Record<string, CommentVoteValue>> {
+  return apiFetch<Record<string, CommentVoteValue>>(
+    `/series/${tmdbId}/comments/my-votes`,
+  );
 }
