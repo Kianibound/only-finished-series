@@ -139,5 +139,6 @@ model Comment {
   seriesId  Int
   series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
   body      String   @db.Text
+  isSpoiler Boolean  @default(false)
   createdAt DateTime @default(now())
 }

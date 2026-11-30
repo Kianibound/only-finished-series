@@ -36,7 +36,12 @@ export class CommentsController {
     @Param('id', ParseIntPipe) tmdbId: number,
     @Body() dto: CreateCommentDto,
   ): Promise<CommentItem> {
-    return this.commentsService.create(user.sub, tmdbId, dto.body);
+    return this.commentsService.create(
+      user.sub,
+      tmdbId,
+      dto.body,
+      dto.isSpoiler,
+    );
   }
 
   @Delete('comments/:id')

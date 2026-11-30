@@ -22,6 +22,13 @@ interface CommentsSectionProps {
   initialData: PaginatedCommentsResponse;
 }
 
+interface CommentCardProps {
+  comment: CommentItem;
+  canDelete: boolean;
+  deleting: boolean;
+  onDelete: (commentId: number) => void;
+}
+
 function formatDate(value: string): string {
   return new Date(value).toLocaleString('en-US', {
     dateStyle: 'medium',
@@ -52,6 +59,73 @@ function actionErrorMessage(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
+function CommentCard({
+  comment,
+  canDelete,
+  deleting,
+  onDelete,
+}: CommentCardProps) {
+  const [revealed, setRevealed] = useState(false);
+
+  return (
+    <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium text-zinc-200">
+              {comment.user.name ?? 'Reader'}
+            </p>
+            {comment.isSpoiler ? (
+              <span className="rounded-full border border-amber-800 bg-amber-950/50 px-2 py-0.5 text-xs text-amber-300">
+                Contains spoilers
+              </span>
+            ) : null}
+          </div>
+          <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
+            {formatDate(comment.createdAt)}
+          </time>
+        </div>
+        {canDelete ? (
+          <button
+            type="button"
+            onClick={() => onDelete(comment.id)}
+            disabled={deleting}
+            className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+          >
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+        ) : null}
+      </div>
+
+      {comment.isSpoiler ? (
+        <button
+          type="button"
+          onClick={() => setRevealed((current) => !current)}
+          aria-label={
+            revealed ? 'Hide spoiler comment' : 'Reveal spoiler comment'
+          }
+          className="mt-3 block w-full cursor-pointer text-left"
+        >
+          <span
+            className={`block whitespace-pre-wrap text-sm text-zinc-300 ${
+              revealed ? '' : 'select-none blur-sm'
+            }`}
+          >
+            {comment.body}
+          </span>
+          <span className="mt-1 block text-xs text-amber-300">
+            {revealed ? 'Click to hide' : 'Click to reveal'}
+          </span>
+        </button>
+      ) : (
+        <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-300">
+          {comment.body}
+        </p>
+      )}
+    </article>
+  );
+}
+
 export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const { user, loading: userLoading } = useCurrentUser();
   const [comments, setComments] = useState<CommentItem[]>(initialData.items);
@@ -59,6 +133,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const [page, setPage] = useState(initialData.page);
   const [totalPages, setTotalPages] = useState(initialData.totalPages);
   const [body, setBody] = useState('');
+  const [spoilerOn, setSpoilerOn] = useState(false);
   const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -76,12 +151,13 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
     setError(null);
 
     try {
-      const comment = await createComment(tmdbId, trimmed);
+      const comment = await createComment(tmdbId, trimmed, spoilerOn);
       const nextTotal = total + 1;
       setComments((current) => [comment, ...current]);
       setTotal(nextTotal);
       setTotalPages(Math.max(1, Math.ceil(nextTotal / PAGE_LIMIT)));
       setBody('');
+      setSpoilerOn(false);
     } catch (error) {
       setError(actionErrorMessage(error));
     } finally {
@@ -165,7 +241,16 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
             className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
             placeholder="Share your thoughts…"
           />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-zinc-400">
+              <input
+                type="checkbox"
+                checked={spoilerOn}
+                onChange={(event) => setSpoilerOn(event.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              Contains spoilers
+            </label>
             <button
               type="submit"
               disabled={posting || body.trim().length === 0}
@@ -203,37 +288,13 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
           </p>
         ) : (
           comments.map((comment) => (
-            <article
+            <CommentCard
               key={comment.id}
-              className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-zinc-200">
-                    {comment.user.name ?? 'Reader'}
-                  </p>
-                  <time
-                    dateTime={comment.createdAt}
-                    className="text-xs text-zinc-500"
-                  >
-                    {formatDate(comment.createdAt)}
-                  </time>
-                </div>
-                {user?.id === comment.user.id ? (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(comment.id)}
-                    disabled={deletingId === comment.id}
-                    className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
-                  >
-                    {deletingId === comment.id ? 'Deleting…' : 'Delete'}
-                  </button>
-                ) : null}
-              </div>
-              <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-300">
-                {comment.body}
-              </p>
-            </article>
+              comment={comment}
+              canDelete={user?.id === comment.user.id}
+              deleting={deletingId === comment.id}
+              onDelete={handleDelete}
+            />
           ))
         )}
       </div>

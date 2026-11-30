@@ -6,6 +6,7 @@ export interface CommentAuthor {
 export interface CommentItem {
   id: number;
   body: string;
+  isSpoiler: boolean;
   createdAt: Date;
   user: CommentAuthor;
 }

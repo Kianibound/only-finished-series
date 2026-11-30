@@ -49,26 +49,46 @@ describe('CommentsService', () => {
     commentCreate.mockResolvedValue({
       id: 10,
       body: 'Hello',
+      isSpoiler: false,
       createdAt,
       user: { id: 2, name: 'Reader' },
     });
 
-    const result = await service.create(2, 1396, 'Hello');
+    const result = await service.create(2, 1396, 'Hello', false);
 
     expect(assertAllowed).toHaveBeenCalledWith(2);
     expect(commentCreate).toHaveBeenCalledWith({
-      data: { userId: 2, seriesId: 1, body: 'Hello' },
+      data: { userId: 2, seriesId: 1, body: 'Hello', isSpoiler: false },
       select: expect.any(Object),
     });
-    expect(result).toMatchObject({ id: 10, body: 'Hello' });
+    expect(result).toMatchObject({ id: 10, body: 'Hello', isSpoiler: false });
+  });
+
+  it('stores the spoiler flag on creation', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    commentCreate.mockResolvedValue({
+      id: 11,
+      body: 'Spoilers',
+      isSpoiler: true,
+      createdAt,
+      user: { id: 2, name: 'Reader' },
+    });
+
+    const result = await service.create(2, 1396, 'Spoilers', true);
+
+    expect(commentCreate).toHaveBeenCalledWith({
+      data: { userId: 2, seriesId: 1, body: 'Spoilers', isSpoiler: true },
+      select: expect.any(Object),
+    });
+    expect(result).toMatchObject({ id: 11, isSpoiler: true });
   });
 
   it('returns 404 when creating on an unknown series', async () => {
     seriesFindUnique.mockResolvedValue(null);
 
-    await expect(service.create(2, 999999, 'Hello')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.create(2, 999999, 'Hello', false),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(assertAllowed).not.toHaveBeenCalled();
   });
 
@@ -78,6 +98,7 @@ describe('CommentsService', () => {
       {
         id: 10,
         body: 'Hello',
+        isSpoiler: true,
         createdAt,
         user: { id: 2, name: 'Reader' },
       },
@@ -102,6 +123,7 @@ describe('CommentsService', () => {
       limit: 50,
       totalPages: 1,
     });
+    expect(result.items[0]).toMatchObject({ isSpoiler: true });
   });
 
   it('forbids deleting another user comment', async () => {

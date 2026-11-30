@@ -15,6 +15,7 @@ const MAX_LIMIT = 50;
 const COMMENT_SELECT = {
   id: true,
   body: true,
+  isSpoiler: true,
   createdAt: true,
   user: {
     select: {
@@ -65,6 +66,7 @@ export class CommentsService {
     userId: number,
     tmdbId: number,
     body: string,
+    isSpoiler: boolean,
   ): Promise<CommentItem> {
     const series = await this.findSeries(tmdbId);
     this.rateLimiter.assertAllowed(userId);
@@ -74,6 +76,7 @@ export class CommentsService {
         userId,
         seriesId: series.id,
         body,
+        isSpoiler,
       },
       select: COMMENT_SELECT,
     });

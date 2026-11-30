@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import type { TransformFnParams } from 'class-transformer';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateCommentDto {
   @Transform(({ value }: TransformFnParams) =>
@@ -9,4 +9,8 @@ export class CreateCommentDto {
   @IsString()
   @IsNotEmpty()
   body!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isSpoiler = false;
 }

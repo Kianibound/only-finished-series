@@ -18,10 +18,11 @@ export function fetchComments(
 export function createComment(
   tmdbId: number,
   body: string,
+  isSpoiler: boolean,
 ): Promise<CommentItem> {
   return apiFetch<CommentItem>(`/series/${tmdbId}/comments`, {
     method: 'POST',
-    body: JSON.stringify({ body }),
+    body: JSON.stringify({ body, isSpoiler }),
   });
 }
 
