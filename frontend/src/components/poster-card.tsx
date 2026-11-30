@@ -35,7 +35,7 @@ export function PosterCard({ series }: PosterCardProps) {
       </div>
 
       <div className="space-y-1 p-3">
-        <h3 className="line-clamp-2 text-sm font-semibold text-zinc-100">
+        <h3 className="h-[6.25rem] break-words text-sm font-semibold leading-5 text-zinc-100 sm:h-[5rem] lg:h-[3.75rem]">
           {series.title}
         </h3>
         <p className="text-xs text-zinc-400">

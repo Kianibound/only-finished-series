@@ -30,7 +30,10 @@ export function SiteHeader({ searchQuery }: SiteHeaderProps) {
   return (
     <header className="border-b border-zinc-800">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-        <Link href="/" className="text-lg font-bold tracking-tight">
+        <Link
+          href="/"
+          className="text-xl font-extrabold tracking-tight sm:text-2xl"
+        >
           Finished Series
         </Link>
 
