@@ -17,7 +17,7 @@ import type {
 } from './tmdb.types';
 
 const DEFAULT_IMPORT_LIMIT = 200;
-const MAX_IMPORT_LIMIT = 1000;
+const MAX_IMPORT_LIMIT = 2000;
 const DETAIL_BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 150;
 
