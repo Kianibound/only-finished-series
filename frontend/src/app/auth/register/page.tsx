@@ -7,6 +7,7 @@ import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
+import { OAuthButtons } from '@/components/oauth-buttons';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -114,6 +115,8 @@ export default function RegisterPage() {
             {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
+
+        <OAuthButtons />
 
         <p className="mt-6 text-center text-sm text-zinc-400">
           Already registered?{' '}

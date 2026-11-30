@@ -1,0 +1,201 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import type { OAuthProvider } from '../generated/prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import type { UserProfile } from '../users/users.types';
+import { AuthService } from './auth.service';
+import type { AuthSession } from './auth.types';
+import { GitHubOAuthService } from './github-oauth.service';
+import { GoogleOAuthService } from './google-oauth.service';
+import type { OAuthProfile, OAuthProviderService } from './oauth.types';
+
+const STATE_TTL_MS = 10 * 60 * 1000;
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+@Injectable()
+export class OAuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
+    private readonly googleOAuth: GoogleOAuthService,
+    private readonly gitHubOAuth: GitHubOAuthService,
+  ) {}
+
+  async getAuthorizationUrl(provider: OAuthProvider): Promise<string> {
+    const service = this.providerService(provider);
+    service.assertConfigured();
+
+    const state = randomBytes(32).toString('base64url');
+    const now = new Date();
+
+    await this.prisma.$transaction([
+      this.prisma.oAuthState.deleteMany({
+        where: { expiresAt: { lt: now } },
+      }),
+      this.prisma.oAuthState.create({
+        data: {
+          state,
+          provider,
+          expiresAt: new Date(now.getTime() + STATE_TTL_MS),
+        },
+      }),
+    ]);
+
+    return service.buildAuthorizationUrl(state);
+  }
+
+  async handleCallback(
+    provider: OAuthProvider,
+    code: string,
+    state: string,
+  ): Promise<AuthSession> {
+    const service = this.providerService(provider);
+    service.assertConfigured();
+
+    const storedState = await this.prisma.oAuthState.findUnique({
+      where: { state },
+    });
+
+    if (
+      !storedState ||
+      storedState.provider !== provider ||
+      storedState.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new UnauthorizedException('Invalid or expired OAuth state');
+    }
+
+    await this.prisma.oAuthState.delete({ where: { id: storedState.id } });
+
+    const profile = await service.exchangeCode(code);
+
+    if (!profile.email || !profile.emailVerified) {
+      throw new UnauthorizedException('Provider account has no verified email');
+    }
+
+    const user = await this.findOrCreateUser(provider, profile);
+
+    return this.authService.createSessionForUser(user);
+  }
+
+  private providerService(provider: OAuthProvider): OAuthProviderService {
+    return provider === 'GOOGLE' ? this.googleOAuth : this.gitHubOAuth;
+  }
+
+  private async findOrCreateUser(
+    provider: OAuthProvider,
+    profile: OAuthProfile,
+  ): Promise<UserProfile> {
+    const email = profile.email?.trim().toLowerCase();
+
+    if (!email) {
+      throw new UnauthorizedException('Provider account has no verified email');
+    }
+
+    const existingAccount = await this.findAccount(
+      provider,
+      profile.providerAccountId,
+    );
+
+    if (existingAccount) {
+      return existingAccount;
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, name: true },
+    });
+
+    if (existingUser) {
+      await this.linkAccount(
+        provider,
+        profile.providerAccountId,
+        existingUser.id,
+      );
+
+      return existingUser;
+    }
+
+    try {
+      return await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash: null,
+          name: profile.name ?? 'Reader',
+          oauthAccounts: {
+            create: {
+              provider,
+              providerAccountId: profile.providerAccountId,
+            },
+          },
+        },
+        select: { id: true, email: true, name: true },
+      });
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+
+      const account = await this.findAccount(
+        provider,
+        profile.providerAccountId,
+      );
+
+      if (account) {
+        return account;
+      }
+
+      const user = await this.prisma.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true },
+      });
+
+      if (user) {
+        return user;
+      }
+
+      throw error;
+    }
+  }
+
+  private async findAccount(
+    provider: OAuthProvider,
+    providerAccountId: string,
+  ): Promise<UserProfile | null> {
+    const account = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId },
+      },
+      select: {
+        user: {
+          select: { id: true, email: true, name: true },
+        },
+      },
+    });
+
+    return account?.user ?? null;
+  }
+
+  private async linkAccount(
+    provider: OAuthProvider,
+    providerAccountId: string,
+    userId: number,
+  ): Promise<void> {
+    try {
+      await this.prisma.oAuthAccount.create({
+        data: { provider, providerAccountId, userId },
+      });
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+    }
+  }
+}

@@ -20,7 +20,7 @@ export class UsersService {
 
   async create(data: {
     email: string;
-    passwordHash: string;
+    passwordHash: string | null;
     name: string;
   }): Promise<UserProfile> {
     return this.prisma.user.create({

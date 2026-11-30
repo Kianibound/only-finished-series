@@ -69,6 +69,7 @@ export class AuthService {
 
     if (
       !user ||
+      user.passwordHash === null ||
       !(await this.verifyPassword(user.passwordHash, dto.password))
     ) {
       throw new UnauthorizedException('Invalid email or password');
@@ -79,6 +80,10 @@ export class AuthService {
       email: user.email,
       name: user.name,
     });
+  }
+
+  async createSessionForUser(user: UserProfile): Promise<AuthSession> {
+    return this.createSession(user);
   }
 
   async refresh(refreshToken: string): Promise<AuthSession> {

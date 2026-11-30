@@ -54,18 +54,24 @@ by Git. Only the variable names are listed here — never commit values.
 
 ### Backend (`backend/.env`)
 
-| Variable              | Purpose                                        |
-| --------------------- | ---------------------------------------------- |
-| `DATABASE_URL`        | PostgreSQL connection string (local database)  |
-| `PORT`                | HTTP port for the NestJS API                   |
-| `ACCESS_TOKEN_SECRET` | Secret used to sign access tokens              |
-| `ACCESS_TOKEN_TTL`    | Access token lifetime in seconds               |
-| `REFRESH_TOKEN_TTL`   | Refresh token lifetime in seconds              |
-| `CORS_ORIGINS`        | Comma-separated allowed frontend origins       |
-| `TMDB_API_KEY`        | TMDB API key used by the importer              |
-| `TMDB_IMPORT_LIMIT`   | Maximum series to import (default 200)         |
-| `OMDB_API_KEY`        | Optional OMDb key for mismatch tiebreakers     |
-| `SENTRY_DSN`          | Optional Sentry DSN; Sentry stays off if unset |
+| Variable               | Purpose                                        |
+| ---------------------- | ---------------------------------------------- |
+| `DATABASE_URL`         | PostgreSQL connection string (local database)  |
+| `PORT`                 | HTTP port for the NestJS API                   |
+| `ACCESS_TOKEN_SECRET`  | Secret used to sign access tokens              |
+| `ACCESS_TOKEN_TTL`     | Access token lifetime in seconds               |
+| `REFRESH_TOKEN_TTL`    | Refresh token lifetime in seconds              |
+| `CORS_ORIGINS`         | Comma-separated allowed frontend origins       |
+| `TMDB_API_KEY`         | TMDB API key used by the importer              |
+| `TMDB_IMPORT_LIMIT`    | Maximum series to import (default 200)         |
+| `OMDB_API_KEY`         | Optional OMDb key for mismatch tiebreakers     |
+| `SENTRY_DSN`           | Optional Sentry DSN; Sentry stays off if unset |
+| `GOOGLE_CLIENT_ID`     | Google OAuth client ID                         |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret                     |
+| `GOOGLE_REDIRECT_URI`  | Frontend Google callback URL                   |
+| `GITHUB_CLIENT_ID`     | GitHub OAuth App client ID                     |
+| `GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret                 |
+| `GITHUB_REDIRECT_URI`  | Frontend GitHub callback URL                   |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -194,6 +200,43 @@ These are already active and need no extra setup:
 - Global rate limit of 100 requests/minute per client
 - Stricter auth limit of 10 requests/minute
 - Comment rate limit of 5 comments/minute per user
+
+## OAuth login (Google + GitHub)
+
+The login and register pages also offer **Continue with Google** and
+**Continue with GitHub**. OAuth sign-in creates the same session as email
+login (httpOnly JWT cookies + DB-backed rotating refresh tokens).
+
+OAuth is configured per environment. Until the values below exist,
+`POST /auth/google` and `POST /auth/github` return `503`.
+
+### User setup steps
+
+1. **Google:** in Google Cloud Console, create an OAuth client ID (type
+   "Web application") and add the authorized redirect URI
+   `http://localhost:3001/auth/google/callback`.
+2. **GitHub:** in GitHub Developer Settings, create an OAuth App with the
+   callback URL `http://localhost:3001/auth/github/callback`.
+3. Copy the credentials into `backend/.env`:
+
+   ```text
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   GOOGLE_REDIRECT_URI=http://localhost:3001/auth/google/callback
+   GITHUB_CLIENT_ID=...
+   GITHUB_CLIENT_SECRET=...
+   GITHUB_REDIRECT_URI=http://localhost:3001/auth/github/callback
+   ```
+
+4. Restart the backend and try both buttons from `/auth/login`.
+
+Production redirect URIs are set at deploy time (ticket 15); update both the
+provider apps and `backend/.env` when the public domain exists.
+
+Accounts are linked by verified email: signing in with Google/GitHub using an
+email that already has an account links to that account instead of creating a
+duplicate. OAuth-only accounts have no password, so email login for them
+returns the normal invalid-credentials error.
 
 ## Run the frontend
 

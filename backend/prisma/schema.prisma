@@ -29,6 +29,11 @@ enum CommentVoteValue {
   DISLIKE
 }
 
+enum OAuthProvider {
+  GOOGLE
+  GITHUB
+}
+
 model Series {
   id             Int             @id @default(autoincrement())
   tmdbId         Int             @unique
@@ -105,7 +110,7 @@ model Network {
 model User {
   id            Int             @id @default(autoincrement())
   email         String          @unique
-  passwordHash  String
+  passwordHash  String?
   name          String?
   role          UserRole        @default(USER)
   createdAt     DateTime        @default(now())
@@ -113,6 +118,27 @@ model User {
   comments      Comment[]
   commentVotes  CommentVote[]
   refreshTokens RefreshToken[]
+  oauthAccounts OAuthAccount[]
+}
+
+model OAuthAccount {
+  id                Int           @id @default(autoincrement())
+  provider          OAuthProvider
+  providerAccountId String
+  userId            Int
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime      @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+}
+
+model OAuthState {
+  id        Int           @id @default(autoincrement())
+  state     String        @unique
+  provider  OAuthProvider
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
 }
 
 model RefreshToken {

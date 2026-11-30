@@ -16,12 +16,17 @@ import { REFRESH_TOKEN_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
 import type { CookieRequest } from './auth.types';
 import { LoginDto } from './dto/login.dto';
+import { OAuthCallbackDto } from './dto/oauth-callback.dto';
 import { RegisterDto } from './dto/register.dto';
+import { OAuthService } from './oauth.service';
 
 @Controller('auth')
 @Throttle({ default: { limit: 10, ttl: 60_000 } })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly oauthService: OAuthService,
+  ) {}
 
   @Post('register')
   async register(
@@ -29,6 +34,46 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: UserProfile }> {
     const session = await this.authService.register(dto);
+    setAuthCookies(response, session);
+
+    return { user: session.user };
+  }
+
+  @Post('google')
+  async google(): Promise<{ url: string }> {
+    return { url: await this.oauthService.getAuthorizationUrl('GOOGLE') };
+  }
+
+  @Post('google/callback')
+  async googleCallback(
+    @Body() dto: OAuthCallbackDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile }> {
+    const session = await this.oauthService.handleCallback(
+      'GOOGLE',
+      dto.code,
+      dto.state,
+    );
+    setAuthCookies(response, session);
+
+    return { user: session.user };
+  }
+
+  @Post('github')
+  async github(): Promise<{ url: string }> {
+    return { url: await this.oauthService.getAuthorizationUrl('GITHUB') };
+  }
+
+  @Post('github/callback')
+  async githubCallback(
+    @Body() dto: OAuthCallbackDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile }> {
+    const session = await this.oauthService.handleCallback(
+      'GITHUB',
+      dto.code,
+      dto.state,
+    );
     setAuthCookies(response, session);
 
     return { user: session.user };

@@ -116,6 +116,20 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('rejects email login for an OAuth-only user with no password', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      passwordHash: null,
+    });
+
+    await expect(
+      service.login({
+        email: user.email,
+        password: 'anything',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('rejects an invalid refresh token', async () => {
     refreshTokenFindUnique.mockResolvedValue(null);
 

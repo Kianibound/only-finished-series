@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
+import { OAuthButtons } from '@/components/oauth-buttons';
 
 function LoginFallback() {
   return (
@@ -116,6 +117,8 @@ function LoginContent() {
             {loading ? 'Logging in…' : 'Log in'}
           </button>
         </form>
+
+        <OAuthButtons next={next} />
 
         <p className="mt-6 text-center text-sm text-zinc-400">
           Don&apos;t have an account?{' '}
