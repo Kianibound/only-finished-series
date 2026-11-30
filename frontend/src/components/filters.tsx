@@ -1,11 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import type { FormEvent } from 'react';
 import type { Genre, Network } from '@/lib/series-api';
 
 interface FiltersProps {
-  defaultQ: string;
   genre: string;
   network: string;
   type: string;
@@ -14,7 +11,6 @@ interface FiltersProps {
   sort: string;
   genres: Genre[];
   networks: Network[];
-  onSearch: (value: string) => void;
   onGenreChange: (value: string) => void;
   onNetworkChange: (value: string) => void;
   onTypeChange: (value: string) => void;
@@ -28,7 +24,6 @@ const selectClass =
   'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500';
 
 export function Filters({
-  defaultQ,
   genre,
   network,
   type,
@@ -37,7 +32,6 @@ export function Filters({
   sort,
   genres,
   networks,
-  onSearch,
   onGenreChange,
   onNetworkChange,
   onTypeChange,
@@ -46,7 +40,6 @@ export function Filters({
   onSortChange,
   onReset,
 }: FiltersProps) {
-  const [q, setQ] = useState(defaultQ);
   const currentYear = new Date().getFullYear();
   const years = Array.from(
     { length: currentYear - 1949 },
@@ -55,32 +48,7 @@ export function Filters({
 
   return (
     <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-      <form
-        className="flex flex-col gap-3 sm:flex-row"
-        onSubmit={(event: FormEvent<HTMLFormElement>) => {
-          event.preventDefault();
-          onSearch(q);
-        }}
-      >
-        <label className="flex-1">
-          <span className="sr-only">Search series</span>
-          <input
-            type="search"
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            placeholder="Search by title…"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
-          />
-        </label>
-        <button
-          type="submit"
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
-        >
-          Search
-        </button>
-      </form>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Genre</span>
           <select

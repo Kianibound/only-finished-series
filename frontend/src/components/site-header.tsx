@@ -4,9 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
+import { SearchBox } from '@/components/search-box';
 import { useCurrentUser } from '@/lib/use-current-user';
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  searchQuery?: string;
+}
+
+export function SiteHeader({ searchQuery }: SiteHeaderProps) {
   const router = useRouter();
   const { user, loading } = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -29,10 +34,19 @@ export function SiteHeader() {
           Finished Series
         </Link>
 
+        <SearchBox
+          key={searchQuery ?? ''}
+          initialQuery={searchQuery}
+          onSearch={(query) => {
+            router.push(query ? `/?q=${encodeURIComponent(query)}` : '/');
+          }}
+          className="order-3 w-full max-w-md sm:order-2 sm:w-auto sm:flex-1"
+        />
+
         {loading ? (
           <nav aria-hidden="true" className="flex items-center gap-3 text-sm" />
         ) : user ? (
-          <nav className="flex items-center gap-3 text-sm">
+          <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
             <Link
               href="/profile"
               className="rounded-lg bg-zinc-100 px-3 py-2 font-medium text-zinc-900 transition hover:bg-white"
@@ -49,7 +63,7 @@ export function SiteHeader() {
             </button>
           </nav>
         ) : (
-          <nav className="flex items-center gap-3 text-sm">
+          <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
             <Link
               href="/auth/register"
               className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
