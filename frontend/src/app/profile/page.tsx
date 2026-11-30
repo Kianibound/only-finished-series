@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
+import { AuthBackground } from '@/components/auth-background';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -83,7 +84,8 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-6">
+      <main className="relative flex min-h-screen items-center justify-center px-6">
+        <AuthBackground />
         <p className="text-zinc-400">Loading…</p>
       </main>
     );
@@ -91,7 +93,8 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-6">
+      <main className="relative flex min-h-screen items-center justify-center px-6">
+        <AuthBackground />
         <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
           <p className="text-red-300" role="alert">
             {error ?? 'You need to log in to view your profile.'}
@@ -108,7 +111,8 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-12">
+    <main className="relative flex min-h-screen items-center justify-center px-6 py-12">
+      <AuthBackground />
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>

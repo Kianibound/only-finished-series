@@ -8,6 +8,8 @@ import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
 import { OAuthButtons } from '@/components/oauth-buttons';
+import { AuthBackground } from '@/components/auth-background';
+import { BackToHome } from '@/components/back-to-home';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -37,7 +39,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-12">
+    <main className="relative flex min-h-screen items-center justify-center px-6 py-12">
+      <AuthBackground />
+      <BackToHome />
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
         <h1 className="text-2xl font-bold">Create account</h1>
         <p className="mt-2 text-sm text-zinc-400">
