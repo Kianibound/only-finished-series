@@ -18,6 +18,8 @@ import type {
 
 const DEFAULT_IMPORT_LIMIT = 200;
 const MAX_IMPORT_LIMIT = 2000;
+const DEFAULT_RATING_IMPORT_LIMIT = 1000;
+const MAX_RATING_IMPORT_LIMIT = 2000;
 const DETAIL_BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 150;
 
@@ -48,6 +50,20 @@ export class ImportService {
     this.logger.log(`Starting TMDB import (limit: ${limit})`);
 
     const discovered = await this.tmdbClient.fetchEndedSeries(limit);
+    return this.importDiscovered(discovered);
+  }
+
+  async runRated(): Promise<ImportSummary> {
+    const limit = this.getRatingImportLimit();
+    this.logger.log(`Starting TMDB rating import (limit: ${limit})`);
+
+    const discovered = await this.tmdbClient.fetchEndedSeriesByRating(limit);
+    return this.importDiscovered(discovered);
+  }
+
+  private async importDiscovered(
+    discovered: TmdbDiscoverItem[],
+  ): Promise<ImportSummary> {
     const summary: ImportSummary = {
       discovered: discovered.length,
       mapped: 0,
@@ -365,5 +381,18 @@ export class ImportService {
     }
 
     return Math.min(Math.floor(configured), MAX_IMPORT_LIMIT);
+  }
+
+  private getRatingImportLimit(): number {
+    const configured = Number(
+      this.configService.get<string>('TMDB_RATING_IMPORT_LIMIT') ??
+        DEFAULT_RATING_IMPORT_LIMIT,
+    );
+
+    if (!Number.isFinite(configured) || configured <= 0) {
+      return DEFAULT_RATING_IMPORT_LIMIT;
+    }
+
+    return Math.min(Math.floor(configured), MAX_RATING_IMPORT_LIMIT);
   }
 }

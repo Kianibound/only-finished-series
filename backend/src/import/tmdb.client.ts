@@ -39,6 +39,33 @@ export class TmdbClient {
   }
 
   async fetchEndedSeries(limit: number): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 3,
+        sort_by: 'popularity.desc',
+      },
+      'popularity',
+    );
+  }
+
+  async fetchEndedSeriesByRating(limit: number): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 3,
+        sort_by: 'vote_average.desc',
+        'vote_count.gte': 500,
+      },
+      'rating',
+    );
+  }
+
+  private async fetchDiscover(
+    limit: number,
+    filters: Record<string, string | number>,
+    orderLabel: string,
+  ): Promise<TmdbDiscoverItem[]> {
     const results: TmdbDiscoverItem[] = [];
     const seen = new Set<number>();
     let page = 1;
@@ -48,8 +75,7 @@ export class TmdbClient {
       const response = await this.request<TmdbDiscoverResponse>(
         '/discover/tv',
         {
-          with_status: 3,
-          sort_by: 'popularity.desc',
+          ...filters,
           language: 'en-US',
           page,
         },
@@ -72,8 +98,8 @@ export class TmdbClient {
     }
 
     this.logger.log(
-      `Fetched ${Math.min(results.length, limit)} TMDB ended series ` +
-        `(${Math.ceil(limit / PAGE_SIZE)} page target)`,
+      `Fetched ${Math.min(results.length, limit)} TMDB ended series by ` +
+        `${orderLabel} (${Math.ceil(limit / PAGE_SIZE)} page target)`,
     );
 
     return results.slice(0, limit);

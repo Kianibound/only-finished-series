@@ -77,6 +77,7 @@ function makeDiscoverItem(id: number, name: string): TmdbDiscoverItem {
 
 describe('ImportService verification gate', () => {
   const fetchEndedSeries = vi.fn();
+  const fetchEndedSeriesByRating = vi.fn();
   const fetchSeriesDetailsWithCredits = vi.fn();
   const upsertCreditsForSeries = vi.fn();
   const genreUpsert = vi.fn();
@@ -87,6 +88,7 @@ describe('ImportService verification gate', () => {
 
   const tmdbClient = {
     fetchEndedSeries,
+    fetchEndedSeriesByRating,
     fetchSeriesDetailsWithCredits,
   } as unknown as TmdbClient;
 
@@ -166,6 +168,30 @@ describe('ImportService verification gate', () => {
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
       where: { tmdbId: 2 },
     });
+  });
+
+  it('runs the rating pass with the rating default limit', async () => {
+    fetchEndedSeriesByRating.mockResolvedValue([
+      makeDiscoverItem(3, 'Rated Show'),
+    ]);
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, 'Rated Show')),
+    );
+
+    const summary = await service.runRated();
+
+    expect(fetchEndedSeriesByRating).toHaveBeenCalledWith(1000);
+    expect(fetchEndedSeries).not.toHaveBeenCalled();
+    expect(summary).toEqual({
+      discovered: 1,
+      mapped: 1,
+      imported: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(seriesUpsert).toHaveBeenCalledTimes(1);
   });
 
   it('persists the official trailer fields on upsert', async () => {
