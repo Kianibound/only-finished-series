@@ -54,17 +54,18 @@ by Git. Only the variable names are listed here — never commit values.
 
 ### Backend (`backend/.env`)
 
-| Variable              | Purpose                                       |
-| --------------------- | --------------------------------------------- |
-| `DATABASE_URL`        | PostgreSQL connection string (local database) |
-| `PORT`                | HTTP port for the NestJS API                  |
-| `ACCESS_TOKEN_SECRET` | Secret used to sign access tokens             |
-| `ACCESS_TOKEN_TTL`    | Access token lifetime in seconds              |
-| `REFRESH_TOKEN_TTL`   | Refresh token lifetime in seconds             |
-| `CORS_ORIGINS`        | Comma-separated allowed frontend origins      |
-| `TMDB_API_KEY`        | TMDB API key used by the importer             |
-| `TMDB_IMPORT_LIMIT`   | Maximum series to import (default 200)        |
-| `OMDB_API_KEY`        | Optional OMDb key for mismatch tiebreakers    |
+| Variable              | Purpose                                        |
+| --------------------- | ---------------------------------------------- |
+| `DATABASE_URL`        | PostgreSQL connection string (local database)  |
+| `PORT`                | HTTP port for the NestJS API                   |
+| `ACCESS_TOKEN_SECRET` | Secret used to sign access tokens              |
+| `ACCESS_TOKEN_TTL`    | Access token lifetime in seconds               |
+| `REFRESH_TOKEN_TTL`   | Refresh token lifetime in seconds              |
+| `CORS_ORIGINS`        | Comma-separated allowed frontend origins       |
+| `TMDB_API_KEY`        | TMDB API key used by the importer              |
+| `TMDB_IMPORT_LIMIT`   | Maximum series to import (default 200)         |
+| `OMDB_API_KEY`        | Optional OMDb key for mismatch tiebreakers     |
+| `SENTRY_DSN`          | Optional Sentry DSN; Sentry stays off if unset |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -131,6 +132,68 @@ curl http://localhost:3000/health
 ```
 
 Expected response: `200` with `{"status":"ok"}`.
+
+## Monitoring & logging
+
+### Request logs
+
+The backend writes **one JSON line per request to stdout** — no files, no log
+shipping. The deployment platform captures stdout.
+
+Each line contains `level`, `requestId`, `method`, `path`, `status`, and
+`durationMs`. Failed requests also include the error `message` and `stack`.
+Request bodies and headers are never logged, so passwords and tokens do not
+appear in logs.
+
+To watch logs locally, run the backend in the foreground (`npm run start:dev`)
+and read the JSON lines in the terminal. In production, use the platform's log
+viewer.
+
+### Health checks
+
+| Endpoint         | What it checks                     | Response                                          |
+| ---------------- | ---------------------------------- | ------------------------------------------------- |
+| `GET /health`    | Process is up                      | `200 {"status":"ok"}`                             |
+| `GET /health/db` | Real `SELECT 1` against PostgreSQL | `200 {"status":"ok"}` or `503 {"status":"error"}` |
+
+`/health/db` fails (`503`) if the database is unreachable or a query takes
+longer than 3 seconds.
+
+### Sentry (error tracking)
+
+Sentry is **env-gated**: with no `SENTRY_DSN`, nothing is initialised and no
+events leave the machine. To enable it:
+
+1. Create a free Sentry account and a Node.js project.
+2. Copy the project's DSN into `backend/.env`:
+
+   ```text
+   SENTRY_DSN=https://<key>@<org>.ingest.sentry.io/<project>
+   ```
+
+3. Set `NODE_ENV` (for example `production`) so events are tagged with the
+   right environment, then restart the backend.
+4. Trigger a server error (a thrown 500) and confirm the event appears in the
+   Sentry dashboard. Release is reported as `finished-series-backend@<version>`.
+
+### Uptime monitor (deploy time)
+
+Once the public URL exists (ticket 15):
+
+1. Create a free UptimeRobot or Better Stack account.
+2. Add an HTTP monitor for `https://<deployed-host>/health`, checked every
+   5 minutes.
+3. Point alerts at your email (or the free tier's notification channel).
+
+### Existing security baseline
+
+These are already active and need no extra setup:
+
+- Helmet security headers
+- CORS allowlist from `CORS_ORIGINS` (comma-separated origins)
+- Global rate limit of 100 requests/minute per client
+- Stricter auth limit of 10 requests/minute
+- Comment rate limit of 5 comments/minute per user
 
 ## Run the frontend
 
