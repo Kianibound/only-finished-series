@@ -1,4 +1,5 @@
-﻿import Image from 'next/image';
+﻿import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentsSection } from '@/components/comments-section';
@@ -14,7 +15,8 @@ import {
   fetchSimilarSeries,
   type SeriesDetail,
 } from '@/lib/series-detail-data';
-import { parseSeriesTmdbId } from '@/lib/series-slug';
+import { buildSeriesSlug, parseSeriesTmdbId } from '@/lib/series-slug';
+import { getSiteUrl } from '@/lib/site-url';
 
 export const instant = false;
 
@@ -34,6 +36,75 @@ function yearRange(series: SeriesDetail): string {
   }
 
   return 'Year unknown';
+}
+
+function seriesMetaTitle(series: SeriesDetail): string {
+  return series.firstAirYear
+    ? `${series.title} (${series.firstAirYear})`
+    : series.title;
+}
+
+function seriesMetaDescription(series: SeriesDetail): string {
+  const text = series.overview.replace(/\s+/g, ' ').trim();
+
+  if (!text) {
+    return `Details, seasons, cast, trailer and comments for ${series.title}.`;
+  }
+
+  return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text;
+}
+
+export async function generateMetadata({
+  params,
+}: SeriesDetailPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const tmdbId = parseSeriesTmdbId(slug);
+
+  if (!tmdbId) {
+    return { title: 'Series not found' };
+  }
+
+  const series = await fetchSeriesDetail(tmdbId);
+
+  if (!series) {
+    return { title: 'Series not found' };
+  }
+
+  const canonicalPath = `/series/${buildSeriesSlug(
+    series.originalTitle || series.title,
+    series.tmdbId,
+  )}`;
+  const title = seriesMetaTitle(series);
+  const description = seriesMetaDescription(series);
+  const image = series.posterPath
+    ? `${DETAIL_POSTER_BASE}${series.posterPath}`
+    : '/hero.jpg';
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'video.tv_show',
+      title: `${title} | Finished Series`,
+      description,
+      url: canonicalPath,
+      images: [
+        {
+          url: image,
+          alt: `${series.title} poster`,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | Finished Series`,
+      description,
+      images: [image],
+    },
+  };
 }
 
 export default async function SeriesDetailPage({
@@ -56,6 +127,11 @@ export default async function SeriesDetailPage({
     notFound();
   }
 
+  const canonicalSlug = buildSeriesSlug(
+    series.originalTitle || series.title,
+    series.tmdbId,
+  );
+
   const posterUrl = series.posterPath
     ? `${DETAIL_POSTER_BASE}${series.posterPath}`
     : null;
@@ -63,8 +139,37 @@ export default async function SeriesDetailPage({
     series.originalTitle.trim() !== '' &&
     series.originalTitle.trim() !== series.title.trim();
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'TVSeries',
+    name: series.title,
+    ...(hasOriginalTitle ? { alternateName: series.originalTitle } : {}),
+    ...(series.overview.trim() ? { description: series.overview.trim() } : {}),
+    url: `${getSiteUrl()}/series/${canonicalSlug}`,
+    ...(posterUrl ? { image: posterUrl } : {}),
+    ...(series.genres.length > 0
+      ? { genre: series.genres.map((genre) => genre.name) }
+      : {}),
+    numberOfSeasons: series.seasonCount,
+    ...(series.voteCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: Number(series.voteAverage.toFixed(1)),
+            ratingCount: series.voteCount,
+            bestRating: 10,
+            worstRating: 0,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <header className="border-b border-zinc-800">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
           <Link href="/" className="text-lg font-bold tracking-tight">

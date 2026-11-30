@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" eslint.config.mjs next.config.ts",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" eslint.config.mjs next.config.ts",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" eslint.config.mjs next.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" eslint.config.mjs next.config.ts",
     "pretypecheck": "next typegen",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sitemap": "node scripts/sitemap.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
