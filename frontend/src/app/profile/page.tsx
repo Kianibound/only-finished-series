@@ -7,6 +7,9 @@ import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
+import { SeriesLinkCard } from '@/components/series-link-card';
+import type { SeriesSummary } from '@/lib/series-api';
+import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -16,6 +19,10 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [watchlist, setWatchlist] = useState<SeriesSummary[]>([]);
+  const [watchlistTotal, setWatchlistTotal] = useState(0);
+  const [watchlistLoading, setWatchlistLoading] = useState(true);
+  const [removingId, setRemovingId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +86,61 @@ export default function ProfilePage() {
     } finally {
       router.push('/auth/login');
       router.refresh();
+    }
+  }
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let cancelled = false;
+
+    fetchWatchlist(1, 20)
+      .then((result) => {
+        if (!cancelled) {
+          setWatchlist(result.items);
+          setWatchlistTotal(result.total);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWatchlist([]);
+          setWatchlistTotal(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setWatchlistLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  async function handleRemove(tmdbId: number) {
+    setRemovingId(tmdbId);
+    setError(null);
+
+    try {
+      await removeFromWatchlist(tmdbId);
+      setWatchlist((current) =>
+        current.filter((item) => item.tmdbId !== tmdbId),
+      );
+      setWatchlistTotal((current) => Math.max(0, current - 1));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setWatchlist((current) =>
+          current.filter((item) => item.tmdbId !== tmdbId),
+        );
+        setWatchlistTotal((current) => Math.max(0, current - 1));
+      } else {
+        setError('Could not remove that series. Please try again.');
+      }
+    } finally {
+      setRemovingId(null);
     }
   }
 
@@ -179,6 +241,55 @@ export default function ProfilePage() {
             {error}
           </p>
         ) : null}
+
+        <section
+          className="mt-8 border-t border-zinc-800 pt-6"
+          aria-labelledby="profile-watchlist-heading"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <h2
+              id="profile-watchlist-heading"
+              className="text-lg font-semibold"
+            >
+              Your watchlist
+            </h2>
+            <span className="text-xs text-zinc-400">
+              {watchlistTotal} saved
+            </span>
+          </div>
+
+          {watchlistLoading ? (
+            <p className="mt-3 text-sm text-zinc-400">
+              Loading your watchlist…
+            </p>
+          ) : watchlist.length > 0 ? (
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              {watchlist.map((item) => (
+                <div key={item.tmdbId} className="space-y-2">
+                  <SeriesLinkCard series={item} />
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(item.tmdbId)}
+                    disabled={removingId === item.tmdbId}
+                    className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {removingId === item.tmdbId ? 'Removing…' : 'Remove'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-400">
+              <p>Your watchlist is empty.</p>
+              <Link
+                href="/"
+                className="mt-2 inline-block text-emerald-400 hover:text-emerald-300"
+              >
+                Browse finished series
+              </Link>
+            </div>
+          )}
+        </section>
 
         <Link
           className="mt-6 block text-center text-sm text-zinc-400 hover:text-zinc-200"
