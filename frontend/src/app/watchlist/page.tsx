@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
+import { SiteHeader } from '@/components/site-header';
 import { WatchlistCard } from '@/components/watchlist-card';
 import { ApiError } from '@/lib/api-client';
 import type { SeriesSummary } from '@/lib/series-api';
@@ -219,27 +220,7 @@ export default function WatchlistPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            Finished Series
-          </Link>
-          <nav className="flex items-center gap-3 text-sm">
-            <Link
-              href="/"
-              className="text-zinc-400 transition hover:text-zinc-200"
-            >
-              Home
-            </Link>
-            <Link
-              href="/profile"
-              className="text-zinc-400 transition hover:text-zinc-200"
-            >
-              Profile
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
         <section className="mb-8">

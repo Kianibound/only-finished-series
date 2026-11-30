@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
@@ -8,6 +7,7 @@ import { Filters } from '@/components/filters';
 import { Hero } from '@/components/hero';
 import { HomeRails } from '@/components/home-rails';
 import { PosterCard } from '@/components/poster-card';
+import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
@@ -246,33 +246,7 @@ export function HomeClient() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            Finished Series
-          </Link>
-          <nav className="flex items-center gap-3 text-sm">
-            <Link
-              href="/auth/login"
-              className="rounded-lg bg-emerald-600 px-3 py-2 font-medium text-white transition hover:bg-emerald-500"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/auth/register"
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
-            >
-              Register
-            </Link>
-            <Link
-              href="/profile"
-              className="text-zinc-400 transition hover:text-zinc-200"
-            >
-              Profile
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <Hero
         genre={searchParams.get('genre') ?? undefined}
