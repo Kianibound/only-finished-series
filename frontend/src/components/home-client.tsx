@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
+import { Hero } from '@/components/hero';
 import { HomeRails } from '@/components/home-rails';
 import { PosterCard } from '@/components/poster-card';
-import { RandomSeriesButton } from '@/components/random-series-button';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
@@ -274,27 +274,13 @@ export function HomeClient() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8">
-        <section className="mb-8 max-w-3xl">
-          <p className="mb-2 text-sm font-medium tracking-wide text-emerald-400">
-            Finished Series
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            Only finished series
-          </h1>
-          <p className="mt-3 text-base text-zinc-400 sm:text-lg">
-            Every show here has ended. No waiting for a next season, no
-            cancelled-on-a-cliffhanger surprises.
-          </p>
-          <div className="mt-5">
-            <RandomSeriesButton
-              genre={searchParams.get('genre') ?? undefined}
-              type={searchParams.get('type') ?? undefined}
-              minRating={searchParams.get('minRating') ?? undefined}
-            />
-          </div>
-        </section>
+      <Hero
+        genre={searchParams.get('genre') ?? undefined}
+        type={searchParams.get('type') ?? undefined}
+        minRating={searchParams.get('minRating') ?? undefined}
+      />
 
+      <main className="mx-auto max-w-7xl px-4 py-8">
         <HomeRails />
 
         <div className="mt-12">
