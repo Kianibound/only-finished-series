@@ -17,6 +17,7 @@ import type {
   CommentVoteResponse,
   MyCommentVotes,
   PaginatedCommentsResponse,
+  PaginatedMyCommentsResponse,
   ReportCommentResponse,
 } from './comments.types';
 
@@ -31,10 +32,28 @@ const COMMENT_SELECT = {
   body: true,
   isSpoiler: true,
   createdAt: true,
+  updatedAt: true,
   user: {
     select: {
       id: true,
       name: true,
+    },
+  },
+} as const;
+
+const MY_COMMENT_SELECT = {
+  id: true,
+  body: true,
+  isSpoiler: true,
+  isHidden: true,
+  createdAt: true,
+  updatedAt: true,
+  series: {
+    select: {
+      tmdbId: true,
+      title: true,
+      originalTitle: true,
+      posterPath: true,
     },
   },
 } as const;
@@ -157,6 +176,74 @@ export class CommentsService {
     });
 
     return { ...comment, likes: 0, dislikes: 0 };
+  }
+
+  async listMine(
+    userId: number,
+    query: ListCommentsQueryDto,
+  ): Promise<PaginatedMyCommentsResponse> {
+    const page = query.page ?? DEFAULT_PAGE;
+    const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+    const where = { userId };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.comment.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: MY_COMMENT_SELECT,
+      }),
+      this.prisma.comment.count({
+        where,
+      }),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async update(
+    userId: number,
+    commentId: number,
+    body: string,
+    isSpoiler?: boolean,
+  ): Promise<CommentItem> {
+    const comment = await this.prisma.comment.findUnique({
+      where: { id: commentId },
+      select: { userId: true, isSpoiler: true },
+    });
+
+    if (!comment) {
+      throw new NotFoundException('Comment not found');
+    }
+
+    if (comment.userId !== userId) {
+      throw new ForbiddenException('You can only edit your own comments');
+    }
+
+    this.spamFilter.assertClean(body);
+
+    const updated = await this.prisma.comment.update({
+      where: { id: commentId },
+      data: {
+        body,
+        isSpoiler: isSpoiler ?? comment.isSpoiler,
+      },
+      select: COMMENT_SELECT,
+    });
+    const counts = await this.fetchVoteCounts([commentId]);
+
+    return {
+      ...updated,
+      likes: counts.get(commentId)?.likes ?? 0,
+      dislikes: counts.get(commentId)?.dislikes ?? 0,
+    };
   }
 
   async report(

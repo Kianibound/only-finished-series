@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -18,11 +19,13 @@ import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { ListCommentsQueryDto } from './dto/list-comments-query.dto';
 import { VoteCommentDto } from './dto/vote-comment.dto';
+import { UpdateCommentDto } from './dto/update-comment.dto';
 import type {
   CommentItem,
   CommentVoteResponse,
   MyCommentVotes,
   PaginatedCommentsResponse,
+  PaginatedMyCommentsResponse,
   ReportCommentResponse,
 } from './comments.types';
 
@@ -65,6 +68,30 @@ export class CommentsController {
         honeypot: dto.website,
         turnstileToken: dto.turnstileToken,
       },
+    );
+  }
+
+  @Get('comments/mine')
+  @UseGuards(JwtAuthGuard)
+  listMine(
+    @CurrentUser() user: AccessTokenPayload,
+    @Query() query: ListCommentsQueryDto,
+  ): Promise<PaginatedMyCommentsResponse> {
+    return this.commentsService.listMine(user.sub, query);
+  }
+
+  @Patch('comments/:id')
+  @UseGuards(JwtAuthGuard)
+  update(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseIntPipe) commentId: number,
+    @Body() dto: UpdateCommentDto,
+  ): Promise<CommentItem> {
+    return this.commentsService.update(
+      user.sub,
+      commentId,
+      dto.body,
+      dto.isSpoiler,
     );
   }
 

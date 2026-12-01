@@ -10,6 +10,7 @@ import {
   fetchComments,
   fetchMyVotes,
   reportComment,
+  updateComment,
   voteComment,
 } from '@/lib/comments-api';
 import type { CommentVoteValue } from '@/lib/comments-api';
@@ -30,6 +31,7 @@ interface CommentsSectionProps {
 interface CommentCardProps {
   comment: CommentItem;
   canDelete: boolean;
+  canEdit: boolean;
   deleting: boolean;
   myVote: CommentVoteValue | null;
   voting: boolean;
@@ -38,6 +40,11 @@ interface CommentCardProps {
   onDelete: (commentId: number) => void;
   onVote: (commentId: number, value: CommentVoteValue) => void;
   onReport: (commentId: number) => void;
+  onEdit: (
+    commentId: number,
+    body: string,
+    isSpoiler: boolean,
+  ) => Promise<boolean>;
 }
 
 function ThumbsUpIcon() {
@@ -101,6 +108,7 @@ function actionErrorMessage(error: unknown): string {
 function CommentCard({
   comment,
   canDelete,
+  canEdit,
   deleting,
   myVote,
   voting,
@@ -109,8 +117,37 @@ function CommentCard({
   onDelete,
   onVote,
   onReport,
+  onEdit,
 }: CommentCardProps) {
   const [revealed, setRevealed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draftBody, setDraftBody] = useState(comment.body);
+  const [draftSpoiler, setDraftSpoiler] = useState(comment.isSpoiler);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const isEdited =
+    new Date(comment.updatedAt).getTime() -
+      new Date(comment.createdAt).getTime() >
+    1000;
+
+  function startEditing() {
+    setDraftBody(comment.body);
+    setDraftSpoiler(comment.isSpoiler);
+    setEditing(true);
+  }
+
+  async function saveEdit() {
+    setSavingEdit(true);
+
+    try {
+      const saved = await onEdit(comment.id, draftBody, draftSpoiler);
+
+      if (saved) {
+        setEditing(false);
+      }
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   return (
     <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
@@ -125,12 +162,24 @@ function CommentCard({
                 Contains spoilers
               </span>
             ) : null}
+            {isEdited ? (
+              <span className="text-xs text-zinc-500">Edited</span>
+            ) : null}
           </div>
           <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
             {formatDate(comment.createdAt)}
           </time>
         </div>
         <div className="flex items-center gap-3">
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={startEditing}
+              className="text-xs text-zinc-500 transition hover:text-emerald-300"
+            >
+              Edit
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => onReport(comment.id)}
@@ -152,7 +201,53 @@ function CommentCard({
         </div>
       </div>
 
-      {comment.isSpoiler ? (
+      {editing ? (
+        <div className="mt-3 space-y-2">
+          <textarea
+            value={draftBody}
+            onChange={(event) => setDraftBody(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setEditing(false);
+              }
+            }}
+            rows={3}
+            maxLength={4000}
+            aria-label="Edit comment"
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm text-zinc-400">
+              <input
+                type="checkbox"
+                checked={draftSpoiler}
+                onChange={(event) => setDraftSpoiler(event.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              Contains spoilers
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={savingEdit}
+                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-zinc-500 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveEdit()}
+                disabled={savingEdit || draftBody.trim().length === 0}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingEdit ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : comment.isSpoiler ? (
         <button
           type="button"
           onClick={() => setRevealed((current) => !current)}
@@ -327,6 +422,48 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
     }
   }
 
+  async function handleEdit(
+    commentId: number,
+    body: string,
+    isSpoiler: boolean,
+  ): Promise<boolean> {
+    const trimmed = body.trim();
+
+    if (!trimmed) {
+      setError('Comment cannot be empty.');
+      return false;
+    }
+
+    try {
+      const updated = await updateComment(commentId, trimmed, isSpoiler);
+      setComments((current) =>
+        current.map((comment) =>
+          comment.id === commentId
+            ? {
+                ...comment,
+                body: updated.body,
+                isSpoiler: updated.isSpoiler,
+                updatedAt: updated.updatedAt,
+              }
+            : comment,
+        ),
+      );
+      setError(null);
+
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400) {
+        setError(error.message || 'Your edit was rejected.');
+      } else if (error instanceof ApiError && error.status === 403) {
+        setError('You can only edit your own comments.');
+      } else {
+        setError(actionErrorMessage(error));
+      }
+
+      return false;
+    }
+  }
+
   async function handleVote(commentId: number, value: CommentVoteValue) {
     if (!user) {
       setError('Please log in to vote.');
@@ -371,6 +508,10 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   }
 
   async function handleDelete(commentId: number) {
+    if (!window.confirm('Delete this comment permanently?')) {
+      return;
+    }
+
     setDeletingId(commentId);
     setError(null);
 
@@ -520,6 +661,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               key={comment.id}
               comment={comment}
               canDelete={user?.id === comment.user.id}
+              canEdit={user?.id === comment.user.id}
               deleting={deletingId === comment.id}
               myVote={myVotes[String(comment.id)] ?? null}
               voting={votingId === comment.id}
@@ -528,6 +670,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               onDelete={handleDelete}
               onVote={handleVote}
               onReport={handleReport}
+              onEdit={handleEdit}
             />
           ))
         )}

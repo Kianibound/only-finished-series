@@ -14,6 +14,29 @@ export interface CommentVoteResponse {
   myVote: CommentVoteValue | null;
 }
 
+export interface MyCommentItem {
+  id: number;
+  body: string;
+  isSpoiler: boolean;
+  isHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+  series: {
+    tmdbId: number;
+    title: string;
+    originalTitle: string;
+    posterPath: string | null;
+  };
+}
+
+export interface PaginatedMyCommentsResponse {
+  items: MyCommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export function fetchComments(
   tmdbId: number,
   page = 1,
@@ -50,6 +73,26 @@ export function reportComment(
 ): Promise<CommentReportResponse> {
   return apiFetch<CommentReportResponse>(`/comments/${commentId}/report`, {
     method: 'POST',
+  });
+}
+
+export function fetchMyComments(
+  page = 1,
+  limit = 20,
+): Promise<PaginatedMyCommentsResponse> {
+  return apiFetch<PaginatedMyCommentsResponse>(
+    `/comments/mine?page=${page}&limit=${limit}`,
+  );
+}
+
+export function updateComment(
+  commentId: number,
+  body: string,
+  isSpoiler: boolean,
+): Promise<CommentItem> {
+  return apiFetch<CommentItem>(`/comments/${commentId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ body, isSpoiler }),
   });
 }
 

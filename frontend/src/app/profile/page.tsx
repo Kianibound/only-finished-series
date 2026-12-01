@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -10,6 +11,109 @@ import { AuthBackground } from '@/components/auth-background';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import type { SeriesSummary } from '@/lib/series-api';
 import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
+import {
+  deleteComment,
+  fetchMyComments,
+  type MyCommentItem,
+} from '@/lib/comments-api';
+import { buildSeriesSlug } from '@/lib/series-slug';
+
+const MY_COMMENT_POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
+const MY_COMMENTS_PAGE_LIMIT = 20;
+
+function formatCommentDate(value: string): string {
+  return new Date(value).toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+interface ProfileCommentCardProps {
+  comment: MyCommentItem;
+  deleting: boolean;
+  onDelete: (commentId: number) => void;
+}
+
+function ProfileCommentCard({
+  comment,
+  deleting,
+  onDelete,
+}: ProfileCommentCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = comment.body.length > 140;
+
+  return (
+    <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {comment.isSpoiler ? (
+            <span className="rounded-full border border-amber-800 bg-amber-950/50 px-2 py-0.5 text-xs text-amber-300">
+              Spoiler
+            </span>
+          ) : null}
+          {comment.isHidden ? (
+            <span className="rounded-full border border-red-800 bg-red-950/60 px-2 py-0.5 text-xs text-red-300">
+              Hidden
+            </span>
+          ) : null}
+          <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
+            {formatCommentDate(comment.createdAt)}
+          </time>
+        </div>
+        <button
+          type="button"
+          onClick={() => onDelete(comment.id)}
+          disabled={deleting}
+          className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+        >
+          {deleting ? 'Deleting…' : 'Delete'}
+        </button>
+      </div>
+
+      <p
+        className={`mt-2 whitespace-pre-wrap text-sm text-zinc-300 ${
+          expanded ? '' : 'line-clamp-2'
+        }`}
+      >
+        {comment.body}
+      </p>
+
+      {canExpand ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((current) => !current)}
+          className="mt-1 text-xs text-emerald-400 transition hover:text-emerald-300"
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      ) : null}
+
+      <a
+        href={`/series/${buildSeriesSlug(
+          comment.series.originalTitle || comment.series.title,
+          comment.series.tmdbId,
+        )}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-zinc-700 px-2 py-1 text-xs text-zinc-300 transition hover:border-emerald-500"
+      >
+        <span className="relative h-8 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
+          {comment.series.posterPath ? (
+            <Image
+              src={`${MY_COMMENT_POSTER_BASE}${comment.series.posterPath}`}
+              alt=""
+              fill
+              sizes="24px"
+              className="object-cover"
+            />
+          ) : null}
+        </span>
+        <span className="truncate">{comment.series.title}</span>
+      </a>
+    </article>
+  );
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -23,6 +127,16 @@ export default function ProfilePage() {
   const [watchlistTotal, setWatchlistTotal] = useState(0);
   const [watchlistLoading, setWatchlistLoading] = useState(true);
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [myComments, setMyComments] = useState<MyCommentItem[]>([]);
+  const [myCommentsTotal, setMyCommentsTotal] = useState(0);
+  const [myCommentsPage, setMyCommentsPage] = useState(1);
+  const [myCommentsTotalPages, setMyCommentsTotalPages] = useState(0);
+  const [myCommentsLoading, setMyCommentsLoading] = useState(true);
+  const [loadingMoreComments, setLoadingMoreComments] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState<number | null>(
+    null,
+  );
+  const [commentsError, setCommentsError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +233,87 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let cancelled = false;
+
+    fetchMyComments(1, MY_COMMENTS_PAGE_LIMIT)
+      .then((result) => {
+        if (!cancelled) {
+          setMyComments(result.items);
+          setMyCommentsTotal(result.total);
+          setMyCommentsPage(result.page);
+          setMyCommentsTotalPages(result.totalPages);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMyComments([]);
+          setMyCommentsTotal(0);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setMyCommentsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  async function handleLoadMoreComments() {
+    setLoadingMoreComments(true);
+    setCommentsError(null);
+
+    try {
+      const result = await fetchMyComments(
+        myCommentsPage + 1,
+        MY_COMMENTS_PAGE_LIMIT,
+      );
+      setMyComments((current) => [...current, ...result.items]);
+      setMyCommentsPage(result.page);
+      setMyCommentsTotal(result.total);
+      setMyCommentsTotalPages(result.totalPages);
+    } catch {
+      setCommentsError('Could not load more comments.');
+    } finally {
+      setLoadingMoreComments(false);
+    }
+  }
+
+  async function handleDeleteComment(commentId: number) {
+    if (!window.confirm('Delete this comment permanently?')) {
+      return;
+    }
+
+    setDeletingCommentId(commentId);
+    setCommentsError(null);
+
+    try {
+      await deleteComment(commentId);
+      setMyComments((current) =>
+        current.filter((comment) => comment.id !== commentId),
+      );
+      setMyCommentsTotal((current) => Math.max(0, current - 1));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        setMyComments((current) =>
+          current.filter((comment) => comment.id !== commentId),
+        );
+        setMyCommentsTotal((current) => Math.max(0, current - 1));
+      } else {
+        setCommentsError('Could not delete that comment.');
+      }
+    } finally {
+      setDeletingCommentId(null);
+    }
+  }
 
   async function handleRemove(tmdbId: number) {
     setRemovingId(tmdbId);
@@ -281,6 +476,65 @@ export default function ProfilePage() {
           ) : (
             <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-400">
               <p>Your watchlist is empty.</p>
+              <Link
+                href="/"
+                className="mt-2 inline-block text-emerald-400 hover:text-emerald-300"
+              >
+                Browse finished series
+              </Link>
+            </div>
+          )}
+        </section>
+
+        <section
+          className="mt-8 border-t border-zinc-800 pt-6"
+          aria-labelledby="profile-comments-heading"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="profile-comments-heading" className="text-lg font-semibold">
+              My comments
+            </h2>
+            <span className="text-xs text-zinc-400">
+              {myCommentsTotal} total
+            </span>
+          </div>
+
+          {commentsError ? (
+            <p
+              className="mt-3 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
+              role="alert"
+            >
+              {commentsError}
+            </p>
+          ) : null}
+
+          {myCommentsLoading ? (
+            <p className="mt-3 text-sm text-zinc-400">Loading your comments…</p>
+          ) : myComments.length > 0 ? (
+            <div className="mt-4 space-y-3">
+              {myComments.map((comment) => (
+                <ProfileCommentCard
+                  key={comment.id}
+                  comment={comment}
+                  deleting={deletingCommentId === comment.id}
+                  onDelete={handleDeleteComment}
+                />
+              ))}
+
+              {myCommentsPage < myCommentsTotalPages ? (
+                <button
+                  type="button"
+                  onClick={() => void handleLoadMoreComments()}
+                  disabled={loadingMoreComments}
+                  className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
+                >
+                  {loadingMoreComments ? 'Loading…' : 'Load more comments'}
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-400">
+              <p>You haven&apos;t commented yet.</p>
               <Link
                 href="/"
                 className="mt-2 inline-block text-emerald-400 hover:text-emerald-300"

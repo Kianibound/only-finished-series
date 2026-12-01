@@ -38,6 +38,7 @@ export interface CommentItem {
   body: string;
   isSpoiler: boolean;
   createdAt: string;
+  updatedAt: string;
   user: CommentAuthor;
   likes: number;
   dislikes: number;

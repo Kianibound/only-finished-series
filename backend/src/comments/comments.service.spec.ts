@@ -176,6 +176,107 @@ describe('CommentsService', () => {
     expect(assertAllowed).not.toHaveBeenCalled();
   });
 
+  it('lists the current user comments with series info', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    commentFindMany.mockResolvedValue([
+      {
+        id: 10,
+        body: 'My comment',
+        isSpoiler: false,
+        isHidden: false,
+        createdAt,
+        updatedAt: createdAt,
+        series: {
+          tmdbId: 1396,
+          title: 'Breaking Bad',
+          originalTitle: 'Breaking Bad',
+          posterPath: '/poster.jpg',
+        },
+      },
+    ]);
+    commentCount.mockResolvedValue(1);
+
+    const result = await service.listMine(2, { page: 1, limit: 20 });
+
+    expect(commentFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 2 },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: 0,
+        take: 20,
+      }),
+    );
+    expect(result.items[0]).toMatchObject({
+      id: 10,
+      body: 'My comment',
+      series: { tmdbId: 1396 },
+    });
+    expect(result.total).toBe(1);
+  });
+
+  it('updates an owned comment and re-runs the spam filter', async () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2026-02-01T00:00:00.000Z');
+    commentFindUnique.mockResolvedValue({ userId: 2, isSpoiler: false });
+    commentUpdate.mockResolvedValue({
+      id: 10,
+      body: 'Edited text',
+      isSpoiler: true,
+      createdAt,
+      updatedAt,
+      user: { id: 2, name: 'Reader' },
+    });
+
+    const result = await service.update(2, 10, 'Edited text', true);
+
+    expect(assertClean).toHaveBeenCalledWith('Edited text');
+    expect(commentUpdate).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { body: 'Edited text', isSpoiler: true },
+      select: expect.any(Object),
+    });
+    expect(result).toMatchObject({
+      id: 10,
+      body: 'Edited text',
+      isSpoiler: true,
+      updatedAt,
+    });
+  });
+
+  it('forbids editing another user comment', async () => {
+    commentFindUnique.mockResolvedValue({ userId: 1, isSpoiler: false });
+
+    await expect(
+      service.update(2, 10, 'Edited text', false),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(assertClean).not.toHaveBeenCalled();
+    expect(commentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a blocked edit with a clear error', async () => {
+    commentFindUnique.mockResolvedValue({ userId: 2, isSpoiler: false });
+    assertClean.mockImplementation(() => {
+      throw new BadRequestException(
+        'This comment contains content that is not allowed.',
+      );
+    });
+
+    await expect(
+      service.update(2, 10, 'free crypto', false),
+    ).rejects.toMatchObject({
+      message: 'This comment contains content that is not allowed.',
+    });
+    expect(commentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when editing an unknown comment', async () => {
+    commentFindUnique.mockResolvedValue(null);
+
+    await expect(
+      service.update(2, 999, 'Edited', false),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('lists only visible comments newest first with clamped pagination', async () => {
     const createdAt = new Date('2026-01-01T00:00:00.000Z');
     commentFindMany.mockResolvedValue([

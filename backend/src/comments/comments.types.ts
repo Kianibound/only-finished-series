@@ -10,9 +10,28 @@ export interface CommentItem {
   body: string;
   isSpoiler: boolean;
   createdAt: Date;
+  updatedAt: Date;
   user: CommentAuthor;
   likes: number;
   dislikes: number;
+}
+
+export interface MyCommentItem {
+  id: number;
+  body: string;
+  isSpoiler: boolean;
+  isHidden: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  series: AdminCommentSeries;
+}
+
+export interface PaginatedMyCommentsResponse {
+  items: MyCommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface PaginatedCommentsResponse {
