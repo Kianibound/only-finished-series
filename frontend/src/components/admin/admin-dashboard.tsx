@@ -15,6 +15,7 @@ import {
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlug } from '@/lib/series-slug';
 import { BackToHome } from '@/components/back-to-home';
+import { ConfirmModal } from '@/components/confirm-modal';
 import { SiteHeader } from '@/components/site-header';
 import { logout } from '@/lib/logout';
 
@@ -66,6 +67,9 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminCommentItem | null>(
+    null,
+  );
   const [busyId, setBusyId] = useState<number | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -143,10 +147,6 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
   }
 
   async function remove(comment: AdminCommentItem) {
-    if (!window.confirm('Delete this comment permanently?')) {
-      return;
-    }
-
     setBusyId(comment.id);
     setError(null);
 
@@ -160,6 +160,12 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function commentSnippet(body: string): string {
+    const text = body.replace(/\s+/g, ' ').trim();
+
+    return text.length > 80 ? `${text.slice(0, 80)}…` : text;
   }
 
   function handleSeriesFilter(event: FormEvent<HTMLSelectElement>) {
@@ -403,7 +409,7 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void remove(selected)}
+                  onClick={() => setDeleteTarget(selected)}
                   disabled={busyId === selected.id}
                   className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:opacity-50"
                 >
@@ -418,6 +424,30 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
           )}
         </section>
       </main>
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        title="Delete comment"
+        message={
+          deleteTarget
+            ? `Delete this comment by ${
+                deleteTarget.user.name ?? 'Reader'
+              }: “${commentSnippet(deleteTarget.body)}”. This cannot be undone.`
+            : ''
+        }
+        busy={deleteTarget !== null && busyId === deleteTarget.id}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const target = deleteTarget;
+
+          if (!target) {
+            return;
+          }
+
+          setDeleteTarget(null);
+          void remove(target);
+        }}
+      />
     </div>
   );
 }
