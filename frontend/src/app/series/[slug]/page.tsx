@@ -1,7 +1,7 @@
 ﻿import type { Metadata } from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { BackToHome } from '@/components/back-to-home';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
 import { Rail } from '@/components/rail';
@@ -173,12 +173,7 @@ export default async function SeriesDetailPage({
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <Link
-          href="/"
-          className="text-sm text-zinc-400 transition hover:text-zinc-200"
-        >
-          Back to all series
-        </Link>
+        <BackToHome variant="inline" label="Back to series" />
 
         <div className="mt-6 grid gap-8 md:grid-cols-[320px_1fr]">
           <div className="mx-auto w-full max-w-[320px]">

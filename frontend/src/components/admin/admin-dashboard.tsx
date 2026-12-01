@@ -14,7 +14,9 @@ import {
 } from '@/lib/admin-api';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlug } from '@/lib/series-slug';
+import { BackToHome } from '@/components/back-to-home';
 import { SiteHeader } from '@/components/site-header';
+import { logout } from '@/lib/logout';
 
 interface AdminDashboardProps {
   adminPath: string;
@@ -65,6 +67,19 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+
+    try {
+      await logout();
+      router.push('/');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   const load = useCallback(
     async (nextPage: number) => {
@@ -169,10 +184,21 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
             Comment moderation
           </h1>
-          <p className="text-xs text-zinc-400">
-            {data?.counts.all ?? 0} total · {data?.counts.reported ?? 0}{' '}
-            reported · {data?.counts.hidden ?? 0} hidden
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs text-zinc-400">
+              {data?.counts.all ?? 0} total · {data?.counts.reported ?? 0}{' '}
+              reported · {data?.counts.hidden ?? 0} hidden
+            </p>
+            <BackToHome variant="inline" label="Home" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loggingOut ? 'Logging out…' : 'Logout'}
+            </button>
+          </div>
         </div>
 
         <section>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { BackToHome } from '@/components/back-to-home';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -209,7 +210,9 @@ export function BrowseClient() {
       <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <section className="max-w-3xl">
+        <BackToHome variant="inline" label="Back to home" />
+
+        <section className="mt-6 max-w-3xl">
           <p className="mb-2 text-sm font-medium tracking-wide text-emerald-400">
             Browse
           </p>

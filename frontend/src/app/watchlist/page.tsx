@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackToHome } from '@/components/back-to-home';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { SiteHeader } from '@/components/site-header';
 import { WatchlistCard } from '@/components/watchlist-card';
@@ -223,7 +224,9 @@ export default function WatchlistPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <section className="mb-8">
+        <BackToHome variant="inline" label="Back to home" />
+
+        <section className="mb-8 mt-6">
           <p className="mb-2 text-sm font-medium tracking-wide text-emerald-400">
             Your watchlist
           </p>

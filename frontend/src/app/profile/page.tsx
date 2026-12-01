@@ -8,6 +8,7 @@ import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
+import { BackToHome } from '@/components/back-to-home';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import type { SeriesSummary } from '@/lib/series-api';
@@ -557,12 +558,7 @@ export default function ProfilePage() {
             )}
           </section>
 
-          <Link
-            className="mt-6 block text-center text-sm text-zinc-400 hover:text-zinc-200"
-            href="/"
-          >
-            Back to home
-          </Link>
+          <BackToHome variant="inline" label="Back to home" />
         </section>
       </main>
     </div>
