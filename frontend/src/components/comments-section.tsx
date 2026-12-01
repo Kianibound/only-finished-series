@@ -22,6 +22,7 @@ import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 
 const PAGE_LIMIT = 20;
+const COMMENT_MAX_LENGTH = 5000;
 
 interface CommentsSectionProps {
   tmdbId: number;
@@ -213,10 +214,16 @@ function CommentCard({
               }
             }}
             rows={3}
-            maxLength={4000}
+            maxLength={COMMENT_MAX_LENGTH}
             aria-label="Edit comment"
             className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
           />
+          <p
+            className="mt-1 text-right text-xs text-zinc-500"
+            aria-live="polite"
+          >
+            {draftBody.length} / {COMMENT_MAX_LENGTH}
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-zinc-400">
               <input
@@ -583,10 +590,16 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
             value={body}
             onChange={(event) => setBody(event.target.value)}
             rows={3}
-            maxLength={4000}
+            maxLength={COMMENT_MAX_LENGTH}
             className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
             placeholder="Share your thoughts…"
           />
+          <p
+            className="mt-1 text-right text-xs text-zinc-500"
+            aria-live="polite"
+          >
+            {body.length} / {COMMENT_MAX_LENGTH}
+          </p>
 
           <div
             className="absolute -left-[9999px] top-auto h-0 w-0 overflow-hidden"

@@ -1,6 +1,12 @@
 import { Transform } from 'class-transformer';
 import type { TransformFnParams } from 'class-transformer';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdateCommentDto {
   @Transform(({ value }: TransformFnParams) =>
@@ -8,6 +14,7 @@ export class UpdateCommentDto {
   )
   @IsString()
   @IsNotEmpty()
+  @MaxLength(5000)
   body!: string;
 
   @IsOptional()

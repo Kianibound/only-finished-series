@@ -14,6 +14,7 @@ export class CreateCommentDto {
   )
   @IsString()
   @IsNotEmpty()
+  @MaxLength(5000)
   body!: string;
 
   @IsOptional()

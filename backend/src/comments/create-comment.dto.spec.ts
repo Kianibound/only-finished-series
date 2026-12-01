@@ -48,4 +48,12 @@ describe('CreateCommentDto', () => {
 
     expect(errors.length).toBeGreaterThan(0);
   });
+
+  it('accepts 5000 characters and rejects 5001', async () => {
+    const atLimit = await parseBody('a'.repeat(5000));
+    const overLimit = await parseBody('a'.repeat(5001));
+
+    expect(atLimit.errors).toHaveLength(0);
+    expect(overLimit.errors.length).toBeGreaterThan(0);
+  });
 });
