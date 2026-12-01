@@ -6,7 +6,6 @@ import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
 import { Hero } from '@/components/hero';
 import { HomeRails } from '@/components/home-rails';
-import { PosterCard } from '@/components/poster-card';
 import { SearchBox } from '@/components/search-box';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
@@ -416,7 +415,7 @@ export function HomeClient() {
           <>
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {series.map((item) => (
-                <PosterCard key={item.tmdbId} series={item} />
+                <SeriesLinkCard key={item.tmdbId} series={item} />
               ))}
             </div>
 

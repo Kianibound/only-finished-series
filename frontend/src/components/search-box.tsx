@@ -40,6 +40,29 @@ export function SearchBox({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const requestToken = useRef(0);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (wrapperRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      requestToken.current += 1;
+      setValue('');
+      setSuggestions([]);
+      setOpen(false);
+      setActiveIndex(-1);
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [open]);
 
   useEffect(() => {
     const query = value.trim();
@@ -100,7 +123,7 @@ export function SearchBox({
   }
 
   return (
-    <div className={`relative ${className}`}>
+    <div ref={wrapperRef} className={`relative ${className}`}>
       <form
         role="search"
         onSubmit={(event) => {
@@ -119,11 +142,15 @@ export function SearchBox({
             }
           }}
           onBlur={() => {
-            setTimeout(() => setOpen(false), 150);
+            requestToken.current += 1;
+            setOpen(false);
+            setActiveIndex(-1);
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
+              requestToken.current += 1;
               setOpen(false);
+              setActiveIndex(-1);
             } else if (event.key === 'ArrowDown' && open) {
               event.preventDefault();
               setActiveIndex((current) =>
