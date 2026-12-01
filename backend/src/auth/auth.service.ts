@@ -10,12 +10,17 @@ import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { UsersService } from '../users/users.service';
 import type { UserProfile } from '../users/users.types';
+import { TurnstileService } from '../common/turnstile.service';
 import type { AccessTokenPayload, AuthSession } from './auth.types';
+import type { AdminLoginDto } from './dto/admin-login.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const DEFAULT_REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ADMIN_REMEMBER_REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ADMIN_SHORT_REFRESH_TOKEN_TTL_SECONDS = 24 * 60 * 60;
+const GENERIC_LOGIN_ERROR = 'Invalid email or password';
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -33,6 +38,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly turnstile: TurnstileService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthSession> {
@@ -84,6 +90,44 @@ export class AuthService {
 
   async createSessionForUser(user: UserProfile): Promise<AuthSession> {
     return this.createSession(user);
+  }
+
+  async adminLogin(dto: AdminLoginDto): Promise<AuthSession> {
+    await this.turnstile.assertValid(dto.turnstileToken);
+
+    const email = this.normalizeEmail(dto.email);
+    const allowlist = (this.configService.get<string>('ADMIN_EMAILS') ?? '')
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (allowlist.length > 0 && !allowlist.includes(email)) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const user = await this.usersService.findForAuth(email);
+
+    if (
+      !user ||
+      user.passwordHash === null ||
+      user.role !== 'ADMIN' ||
+      !(await this.verifyPassword(user.passwordHash, dto.password))
+    ) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const refreshTokenTtlSeconds = dto.rememberMe
+      ? ADMIN_REMEMBER_REFRESH_TOKEN_TTL_SECONDS
+      : ADMIN_SHORT_REFRESH_TOKEN_TTL_SECONDS;
+
+    return this.createSession(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      },
+      refreshTokenTtlSeconds,
+    );
   }
 
   async refresh(refreshToken: string): Promise<AuthSession> {
@@ -159,9 +203,11 @@ export class AuthService {
     }
   }
 
-  private async createSession(user: UserProfile): Promise<AuthSession> {
+  private async createSession(
+    user: UserProfile,
+    refreshTokenTtlSeconds = this.getRefreshTokenTtlSeconds(),
+  ): Promise<AuthSession> {
     const accessTokenTtlSeconds = this.getAccessTokenTtlSeconds();
-    const refreshTokenTtlSeconds = this.getRefreshTokenTtlSeconds();
     const accessToken = await this.issueAccessToken(user);
     const refreshToken = randomBytes(48).toString('base64url');
 

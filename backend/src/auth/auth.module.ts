@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { UsersModule } from '../users/users.module';
+import { TurnstileService } from '../common/turnstile.service';
+import { AdminService } from './admin.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GitHubOAuthService } from './github-oauth.service';
@@ -11,9 +13,11 @@ import { OAuthService } from './oauth.service';
   controllers: [AuthController],
   providers: [
     AuthService,
+    AdminService,
     OAuthService,
     GoogleOAuthService,
     GitHubOAuthService,
+    TurnstileService,
   ],
   exports: [AuthService],
 })

@@ -19,6 +19,7 @@
     "import": "nest build && node dist/import/import.script.js",
     "import:rated": "nest build && node dist/import/rating-import.script.js",
     "import:fargo": "nest build && node dist/import/fargo-import.script.js",
+    "create-admin": "nest build && node dist/auth/create-admin.script.js",
     "import:credits": "nest build && node dist/import/credits-backfill.script.js",
     "import:trailers": "nest build && node dist/import/trailer-backfill.script.js",
     "postinstall": "prisma generate",

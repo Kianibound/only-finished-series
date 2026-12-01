@@ -108,17 +108,18 @@ model Network {
 }
 
 model User {
-  id            Int             @id @default(autoincrement())
-  email         String          @unique
-  passwordHash  String?
-  name          String?
-  role          UserRole        @default(USER)
-  createdAt     DateTime        @default(now())
-  watchlist     WatchlistItem[]
-  comments      Comment[]
-  commentVotes  CommentVote[]
-  refreshTokens RefreshToken[]
-  oauthAccounts OAuthAccount[]
+  id             Int             @id @default(autoincrement())
+  email          String          @unique
+  passwordHash   String?
+  name           String?
+  role           UserRole        @default(USER)
+  createdAt      DateTime        @default(now())
+  watchlist      WatchlistItem[]
+  comments       Comment[]
+  commentVotes   CommentVote[]
+  commentReports CommentReport[]
+  refreshTokens  RefreshToken[]
+  oauthAccounts  OAuthAccount[]
 }
 
 model OAuthAccount {
@@ -165,15 +166,29 @@ model WatchlistItem {
 }
 
 model Comment {
-  id        Int           @id @default(autoincrement())
+  id        Int             @id @default(autoincrement())
   userId    Int
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   seriesId  Int
-  series    Series        @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  body      String        @db.Text
-  isSpoiler Boolean       @default(false)
+  series    Series          @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  body      String          @db.Text
+  isSpoiler Boolean         @default(false)
+  isHidden  Boolean         @default(false)
   votes     CommentVote[]
-  createdAt DateTime      @default(now())
+  reports   CommentReport[]
+  createdAt DateTime        @default(now())
+}
+
+model CommentReport {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commentId Int
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId])
+  @@index([commentId])
 }
 
 model CommentVote {

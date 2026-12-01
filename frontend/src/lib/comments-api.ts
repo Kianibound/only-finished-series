@@ -23,14 +23,33 @@ export function fetchComments(
   );
 }
 
+export interface CreateCommentOptions {
+  website?: string;
+  turnstileToken?: string;
+}
+
 export function createComment(
   tmdbId: number,
   body: string,
   isSpoiler: boolean,
+  options: CreateCommentOptions = {},
 ): Promise<CommentItem> {
   return apiFetch<CommentItem>(`/series/${tmdbId}/comments`, {
     method: 'POST',
-    body: JSON.stringify({ body, isSpoiler }),
+    body: JSON.stringify({ body, isSpoiler, ...options }),
+  });
+}
+
+export interface CommentReportResponse {
+  reports: number;
+  isHidden: boolean;
+}
+
+export function reportComment(
+  commentId: number,
+): Promise<CommentReportResponse> {
+  return apiFetch<CommentReportResponse>(`/comments/${commentId}/report`, {
+    method: 'POST',
   });
 }
 

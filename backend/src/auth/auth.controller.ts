@@ -16,6 +16,7 @@ import { REFRESH_TOKEN_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
 import type { CookieRequest } from './auth.types';
 import { LoginDto } from './dto/login.dto';
+import { AdminLoginDto } from './dto/admin-login.dto';
 import { OAuthCallbackDto } from './dto/oauth-callback.dto';
 import { RegisterDto } from './dto/register.dto';
 import { OAuthService } from './oauth.service';
@@ -89,6 +90,21 @@ export class AuthController {
     setAuthCookies(response, session);
 
     return { user: session.user };
+  }
+
+  @Post('admin-login')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  async adminLogin(
+    @Body() dto: AdminLoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: UserProfile; rememberMe: boolean }> {
+    const session = await this.authService.adminLogin(dto);
+    setAuthCookies(response, session, {
+      persistentRefreshCookie: dto.rememberMe === true,
+    });
+
+    return { user: session.user, rememberMe: dto.rememberMe === true };
   }
 
   @Post('refresh')

@@ -7,8 +7,10 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AccessTokenPayload } from '../auth/auth.types';
@@ -21,6 +23,7 @@ import type {
   CommentVoteResponse,
   MyCommentVotes,
   PaginatedCommentsResponse,
+  ReportCommentResponse,
 } from './comments.types';
 
 @Controller()
@@ -50,13 +53,28 @@ export class CommentsController {
     @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseIntPipe) tmdbId: number,
     @Body() dto: CreateCommentDto,
+    @Req() request: Request,
   ): Promise<CommentItem> {
     return this.commentsService.create(
       user.sub,
       tmdbId,
       dto.body,
       dto.isSpoiler,
+      {
+        ip: request.ip,
+        honeypot: dto.website,
+        turnstileToken: dto.turnstileToken,
+      },
     );
+  }
+
+  @Post('comments/:id/report')
+  @UseGuards(JwtAuthGuard)
+  report(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseIntPipe) commentId: number,
+  ): Promise<ReportCommentResponse> {
+    return this.commentsService.report(user.sub, commentId);
   }
 
   @Post('comments/:id/vote')

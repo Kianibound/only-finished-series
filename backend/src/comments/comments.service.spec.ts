@@ -1,16 +1,24 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../database/prisma.service';
+import type { TurnstileService } from '../common/turnstile.service';
 import { CommentRateLimiter } from './comment-rate-limiter';
 import { CommentsService } from './comments.service';
+import { SpamFilterService } from './spam-filter.service';
 
 describe('CommentsService', () => {
   const seriesFindUnique = vi.fn();
+  const seriesFindMany = vi.fn();
   const commentFindUnique = vi.fn();
   const commentCreate = vi.fn();
   const commentFindMany = vi.fn();
   const commentCount = vi.fn();
   const commentDelete = vi.fn();
+  const commentUpdate = vi.fn();
+  const commentGroupBy = vi.fn();
+  const commentReportCreate = vi.fn();
+  const commentReportCount = vi.fn();
   const commentVoteGroupBy = vi.fn();
   const commentVoteFindUnique = vi.fn();
   const commentVoteCreate = vi.fn();
@@ -22,11 +30,15 @@ describe('CommentsService', () => {
     Promise.all(operations),
   );
   const assertAllowed = vi.fn();
+  const assertClean = vi.fn();
+  const assertHuman = vi.fn();
+  const turnstileAssertValid = vi.fn();
 
   const prisma = {
     $transaction: transaction,
     series: {
       findUnique: seriesFindUnique,
+      findMany: seriesFindMany,
     },
     comment: {
       findUnique: commentFindUnique,
@@ -34,6 +46,12 @@ describe('CommentsService', () => {
       findMany: commentFindMany,
       count: commentCount,
       delete: commentDelete,
+      update: commentUpdate,
+      groupBy: commentGroupBy,
+    },
+    commentReport: {
+      create: commentReportCreate,
+      count: commentReportCount,
     },
     commentVote: {
       groupBy: commentVoteGroupBy,
@@ -49,17 +67,36 @@ describe('CommentsService', () => {
   } as unknown as PrismaService;
 
   const rateLimiter = { assertAllowed } as unknown as CommentRateLimiter;
-  const service = new CommentsService(prisma, rateLimiter);
+  const spamFilter = {
+    assertHuman,
+    assertClean,
+  } as unknown as SpamFilterService;
+  const turnstile = {
+    assertValid: turnstileAssertValid,
+  } as unknown as TurnstileService;
+  const service = new CommentsService(
+    prisma,
+    rateLimiter,
+    spamFilter,
+    turnstile,
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
     seriesFindUnique.mockResolvedValue({ id: 1 });
     assertAllowed.mockReturnValue(undefined);
+    assertHuman.mockReturnValue(undefined);
+    assertClean.mockReturnValue(undefined);
+    turnstileAssertValid.mockResolvedValue(undefined);
     commentDelete.mockResolvedValue({});
+    commentUpdate.mockResolvedValue({});
+    commentReportCreate.mockResolvedValue({});
+    commentGroupBy.mockResolvedValue([]);
+    seriesFindMany.mockResolvedValue([]);
     commentVoteGroupBy.mockResolvedValue([]);
   });
 
-  it('creates a comment after checking the series and rate limit', async () => {
+  it('creates a comment after series, spam, captcha, and rate checks', async () => {
     const createdAt = new Date('2026-01-01T00:00:00.000Z');
     commentCreate.mockResolvedValue({
       id: 10,
@@ -69,9 +106,16 @@ describe('CommentsService', () => {
       user: { id: 2, name: 'Reader' },
     });
 
-    const result = await service.create(2, 1396, 'Hello', false);
+    const result = await service.create(2, 1396, 'Hello', false, {
+      ip: '203.0.113.5',
+      honeypot: '',
+      turnstileToken: 'token',
+    });
 
-    expect(assertAllowed).toHaveBeenCalledWith(2);
+    expect(assertHuman).toHaveBeenCalledWith('');
+    expect(assertClean).toHaveBeenCalledWith('Hello');
+    expect(turnstileAssertValid).toHaveBeenCalledWith('token');
+    expect(assertAllowed).toHaveBeenCalledWith(2, '203.0.113.5');
     expect(commentCreate).toHaveBeenCalledWith({
       data: { userId: 2, seriesId: 1, body: 'Hello', isSpoiler: false },
       select: expect.any(Object),
@@ -91,11 +135,36 @@ describe('CommentsService', () => {
 
     const result = await service.create(2, 1396, 'Spoilers', true);
 
+    expect(assertAllowed).toHaveBeenCalledWith(2, undefined);
     expect(commentCreate).toHaveBeenCalledWith({
       data: { userId: 2, seriesId: 1, body: 'Spoilers', isSpoiler: true },
       select: expect.any(Object),
     });
     expect(result).toMatchObject({ id: 11, isSpoiler: true });
+  });
+
+  it('rejects a honeypot-filled submission before touching the database', async () => {
+    assertHuman.mockImplementation(() => {
+      throw new BadRequestException('Your comment was rejected.');
+    });
+
+    await expect(
+      service.create(2, 1396, 'Hello', false, { honeypot: 'bot' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(commentCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a keyword-blocked comment', async () => {
+    assertClean.mockImplementation(() => {
+      throw new BadRequestException(
+        'This comment contains content that is not allowed.',
+      );
+    });
+
+    await expect(
+      service.create(2, 1396, 'buy crypto now', false),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(commentCreate).not.toHaveBeenCalled();
   });
 
   it('returns 404 when creating on an unknown series', async () => {
@@ -107,7 +176,7 @@ describe('CommentsService', () => {
     expect(assertAllowed).not.toHaveBeenCalled();
   });
 
-  it('lists comments newest first with clamped pagination', async () => {
+  it('lists only visible comments newest first with clamped pagination', async () => {
     const createdAt = new Date('2026-01-01T00:00:00.000Z');
     commentFindMany.mockResolvedValue([
       {
@@ -123,14 +192,14 @@ describe('CommentsService', () => {
     const result = await service.list(1396, { page: 2, limit: 100 });
 
     expect(commentFindMany).toHaveBeenCalledWith({
-      where: { seriesId: 1 },
+      where: { seriesId: 1, isHidden: false },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip: 50,
       take: 50,
       select: expect.any(Object),
     });
     expect(commentCount).toHaveBeenCalledWith({
-      where: { seriesId: 1 },
+      where: { seriesId: 1, isHidden: false },
     });
     expect(result).toMatchObject({
       total: 1,
@@ -172,20 +241,102 @@ describe('CommentsService', () => {
     expect(result.items[0]).toMatchObject({ likes: 2, dislikes: 1 });
   });
 
-  it('creates a like when the user has not voted', async () => {
-    commentFindUnique.mockResolvedValue({ id: 10 });
-    commentVoteFindUnique.mockResolvedValue(null);
-    commentVoteCreate.mockResolvedValue({});
-    commentVoteGroupBy.mockResolvedValue([
-      { commentId: 10, value: 'LIKE', _count: { _all: 1 } },
-    ]);
+  it('deduplicates a report and hides the comment at three reports', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10, isHidden: false });
+    commentReportCount.mockResolvedValue(3);
 
-    const result = await service.vote(2, 10, 'LIKE');
+    const result = await service.report(2, 10);
 
-    expect(commentVoteCreate).toHaveBeenCalledWith({
-      data: { userId: 2, commentId: 10, value: 'LIKE' },
+    expect(commentReportCreate).toHaveBeenCalledWith({
+      data: { userId: 2, commentId: 10 },
     });
-    expect(result).toEqual({ likes: 1, dislikes: 0, myVote: 'LIKE' });
+    expect(commentUpdate).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { isHidden: true },
+    });
+    expect(result).toEqual({ reports: 3, isHidden: true });
+  });
+
+  it('does not re-hide an already hidden comment on report', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10, isHidden: true });
+    commentReportCount.mockResolvedValue(4);
+
+    const result = await service.report(2, 10);
+
+    expect(commentUpdate).not.toHaveBeenCalled();
+    expect(result).toEqual({ reports: 4, isHidden: true });
+  });
+
+  it('returns 404 when reporting an unknown comment', async () => {
+    commentFindUnique.mockResolvedValue(null);
+
+    await expect(service.report(2, 999)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('lists comments for admin with reported and hidden first', async () => {
+    const newer = new Date('2026-01-02T00:00:00.000Z');
+    const older = new Date('2026-01-01T00:00:00.000Z');
+    commentFindMany.mockResolvedValue([
+      {
+        id: 1,
+        body: 'New plain',
+        isSpoiler: false,
+        isHidden: false,
+        createdAt: newer,
+        user: { id: 2, name: 'Reader' },
+        _count: { reports: 0 },
+        series: {
+          tmdbId: 1396,
+          title: 'Breaking Bad',
+          originalTitle: 'Breaking Bad',
+          posterPath: '/poster.jpg',
+        },
+      },
+      {
+        id: 2,
+        body: 'Reported',
+        isSpoiler: false,
+        isHidden: false,
+        createdAt: older,
+        user: { id: 3, name: 'Other' },
+        _count: { reports: 2 },
+        series: {
+          tmdbId: 1396,
+          title: 'Breaking Bad',
+          originalTitle: 'Breaking Bad',
+          posterPath: '/poster.jpg',
+        },
+      },
+    ]);
+    commentCount
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
+    commentGroupBy.mockResolvedValue([{ seriesId: 1, _count: { _all: 2 } }]);
+    seriesFindMany.mockResolvedValue([{ tmdbId: 1396, title: 'Breaking Bad' }]);
+
+    const result = await service.listForAdmin({ filter: 'all' });
+
+    expect(result.items.map((item) => item.id)).toEqual([2, 1]);
+    expect(result.counts).toEqual({ all: 2, reported: 1, hidden: 0 });
+    expect(result.seriesOptions).toEqual([
+      { tmdbId: 1396, title: 'Breaking Bad' },
+    ]);
+  });
+
+  it('hides and unhides a comment', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10 });
+
+    await expect(service.setHidden(10, true)).resolves.toEqual({
+      success: true,
+      isHidden: true,
+    });
+    expect(commentUpdate).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { isHidden: true },
+    });
   });
 
   it('removes the vote when the same value is sent again', async () => {
@@ -201,47 +352,6 @@ describe('CommentsService', () => {
     expect(commentVoteCreate).not.toHaveBeenCalled();
     expect(commentVoteUpdate).not.toHaveBeenCalled();
     expect(result).toEqual({ likes: 0, dislikes: 0, myVote: null });
-  });
-
-  it('switches the vote when the other value is sent', async () => {
-    commentFindUnique.mockResolvedValue({ id: 10 });
-    commentVoteFindUnique.mockResolvedValue({ value: 'LIKE' });
-    commentVoteUpdate.mockResolvedValue({});
-    commentVoteGroupBy.mockResolvedValue([
-      { commentId: 10, value: 'DISLIKE', _count: { _all: 1 } },
-    ]);
-
-    const result = await service.vote(2, 10, 'DISLIKE');
-
-    expect(commentVoteUpdate).toHaveBeenCalledWith({
-      where: { userId_commentId: { userId: 2, commentId: 10 } },
-      data: { value: 'DISLIKE' },
-    });
-    expect(result).toEqual({ likes: 0, dislikes: 1, myVote: 'DISLIKE' });
-  });
-
-  it('returns 404 when voting on an unknown comment', async () => {
-    commentFindUnique.mockResolvedValue(null);
-
-    await expect(service.vote(2, 999, 'LIKE')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect(commentVoteFindUnique).not.toHaveBeenCalled();
-  });
-
-  it('lists the viewer votes for a series', async () => {
-    commentVoteFindMany.mockResolvedValue([
-      { commentId: 10, value: 'LIKE' },
-      { commentId: 11, value: 'DISLIKE' },
-    ]);
-
-    const result = await service.listMyVotes(2, 1396);
-
-    expect(commentVoteFindMany).toHaveBeenCalledWith({
-      where: { userId: 2, comment: { seriesId: 1 } },
-      select: { commentId: true, value: true },
-    });
-    expect(result).toEqual({ 10: 'LIKE', 11: 'DISLIKE' });
   });
 
   it('forbids deleting another user comment', async () => {

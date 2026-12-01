@@ -1,0 +1,63 @@
+import { apiFetch } from './api-client';
+
+export interface AdminCommentSeries {
+  tmdbId: number;
+  title: string;
+  originalTitle: string;
+  posterPath: string | null;
+}
+
+export interface AdminCommentItem {
+  id: number;
+  body: string;
+  isSpoiler: boolean;
+  isHidden: boolean;
+  createdAt: string;
+  user: { id: number; name: string | null };
+  reports: number;
+  series: AdminCommentSeries;
+}
+
+export interface AdminCommentsResponse {
+  items: AdminCommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  counts: { all: number; reported: number; hidden: number };
+  seriesOptions: { tmdbId: number; title: string }[];
+}
+
+export type AdminCommentFilter = 'all' | 'reported' | 'hidden' | 'series';
+
+export function fetchAdminComments(params: {
+  filter?: AdminCommentFilter;
+  series?: number;
+  page?: number;
+}): Promise<AdminCommentsResponse> {
+  const query = new URLSearchParams();
+
+  if (params.filter) {
+    query.set('filter', params.filter);
+  }
+
+  if (params.series !== undefined) {
+    query.set('series', String(params.series));
+  }
+
+  if (params.page) {
+    query.set('page', String(params.page));
+  }
+
+  return apiFetch<AdminCommentsResponse>(`/admin/comments?${query.toString()}`);
+}
+
+export function setAdminCommentHidden(
+  commentId: number,
+  hidden: boolean,
+): Promise<{ success: true; isHidden: boolean }> {
+  return apiFetch<{ success: true; isHidden: boolean }>(
+    `/admin/comments/${commentId}/${hidden ? 'hide' : 'unhide'}`,
+    { method: 'POST' },
+  );
+}

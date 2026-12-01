@@ -238,6 +238,47 @@ email that already has an account links to that account instead of creating a
 duplicate. OAuth-only accounts have no password, so email login for them
 returns the normal invalid-credentials error.
 
+## Admin comments dashboard
+
+The comment moderation dashboard lives under a secret path segment that is
+never committed and never linked anywhere on the site. Set the same value in
+`backend/.env` and `frontend/.env.local`:
+
+```text
+ADMIN_PATH_SECRET=<a long random string>
+```
+
+The login page is `/<ADMIN_PATH_SECRET>` and the dashboard is
+`/<ADMIN_PATH_SECRET>/comments` (bookmark them). Visiting `/admin` or any other
+wrong segment returns a plain 404. The secret is obscurity only — every admin
+API route also requires a user with the `ADMIN` role.
+
+### Create the admin user
+
+```bash
+cd backend
+npm run create-admin
+```
+
+Prompts for an email and a hidden password. It creates a new `ADMIN` user or
+promotes an existing user with that email (and resets its password). Passwords
+are hashed with the same argon2 setup as registration.
+
+### Optional: Cloudflare Turnstile
+
+Set `TURNSTILE_SECRET_KEY` in `backend/.env` and
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` in `frontend/.env.local` to enforce the
+CAPTCHA on the admin login and the comment form. With no keys the CAPTCHA is
+bypassed, which is the local-development default.
+
+### Anti-spam (server-side)
+
+- Comment posting: 5 per 10 minutes per user, plus a per-IP limit.
+- Hidden honeypot field; filled values are rejected.
+- Link/URL, shortener, keyword, and repetition blocklist (extend with
+  `COMMENT_BLOCKLIST` in `backend/.env`, comma-separated).
+- Reports: 3 reports auto-hide a comment until an admin reviews it.
+
 ## Run the frontend
 
 ```bash

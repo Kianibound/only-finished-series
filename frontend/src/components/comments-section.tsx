@@ -9,6 +9,7 @@ import {
   deleteComment,
   fetchComments,
   fetchMyVotes,
+  reportComment,
   voteComment,
 } from '@/lib/comments-api';
 import type { CommentVoteValue } from '@/lib/comments-api';
@@ -17,6 +18,7 @@ import type {
   PaginatedCommentsResponse,
 } from '@/lib/series-detail-data';
 import { useCurrentUser } from '@/lib/use-current-user';
+import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 
 const PAGE_LIMIT = 20;
 
@@ -31,8 +33,11 @@ interface CommentCardProps {
   deleting: boolean;
   myVote: CommentVoteValue | null;
   voting: boolean;
+  reported: boolean;
+  reporting: boolean;
   onDelete: (commentId: number) => void;
   onVote: (commentId: number, value: CommentVoteValue) => void;
+  onReport: (commentId: number) => void;
 }
 
 function ThumbsUpIcon() {
@@ -84,6 +89,10 @@ function actionErrorMessage(error: unknown): string {
     if (error.status === 404) {
       return 'That comment no longer exists.';
     }
+
+    if (error.status === 400) {
+      return error.message || 'Your comment was rejected.';
+    }
   }
 
   return 'Something went wrong. Please try again.';
@@ -95,8 +104,11 @@ function CommentCard({
   deleting,
   myVote,
   voting,
+  reported,
+  reporting,
   onDelete,
   onVote,
+  onReport,
 }: CommentCardProps) {
   const [revealed, setRevealed] = useState(false);
 
@@ -118,16 +130,26 @@ function CommentCard({
             {formatDate(comment.createdAt)}
           </time>
         </div>
-        {canDelete ? (
+        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => onDelete(comment.id)}
-            disabled={deleting}
-            className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+            onClick={() => onReport(comment.id)}
+            disabled={reported || reporting}
+            className="text-xs text-zinc-500 transition hover:text-amber-300 disabled:cursor-default disabled:opacity-60"
           >
-            {deleting ? 'Deleting…' : 'Delete'}
+            {reported ? 'Reported' : reporting ? 'Reporting…' : 'Report'}
           </button>
-        ) : null}
+          {canDelete ? (
+            <button
+              type="button"
+              onClick={() => onDelete(comment.id)}
+              disabled={deleting}
+              className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+            >
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {comment.isSpoiler ? (
@@ -206,9 +228,14 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const [totalPages, setTotalPages] = useState(initialData.totalPages);
   const [body, setBody] = useState('');
   const [spoilerOn, setSpoilerOn] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [reportedIds, setReportedIds] = useState<Record<number, true>>({});
+  const [reportingId, setReportingId] = useState<number | null>(null);
   const [voteState, setVoteState] = useState<{
     userId: number;
     votes: Record<string, CommentVoteValue>;
@@ -255,17 +282,48 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
     setError(null);
 
     try {
-      const comment = await createComment(tmdbId, trimmed, spoilerOn);
+      const comment = await createComment(tmdbId, trimmed, spoilerOn, {
+        website: honeypot || undefined,
+        turnstileToken: turnstileToken ?? undefined,
+      });
       const nextTotal = total + 1;
       setComments((current) => [comment, ...current]);
       setTotal(nextTotal);
       setTotalPages(Math.max(1, Math.ceil(nextTotal / PAGE_LIMIT)));
       setBody('');
       setSpoilerOn(false);
+      setHoneypot('');
+      setTurnstileToken(null);
+      setTurnstileResetKey((current) => current + 1);
     } catch (error) {
       setError(actionErrorMessage(error));
     } finally {
       setPosting(false);
+    }
+  }
+
+  async function handleReport(commentId: number) {
+    if (!user) {
+      setError('Please log in to report comments.');
+      return;
+    }
+
+    setReportingId(commentId);
+    setError(null);
+
+    try {
+      await reportComment(commentId);
+      setReportedIds((current) => ({ ...current, [commentId]: true }));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setError('Please log in to report comments.');
+      } else if (error instanceof ApiError && error.status === 429) {
+        setError('You are doing that too often. Please wait.');
+      } else {
+        setError(actionErrorMessage(error));
+      }
+    } finally {
+      setReportingId(null);
     }
   }
 
@@ -388,6 +446,29 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
             className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
             placeholder="Share your thoughts…"
           />
+
+          <div
+            className="absolute -left-[9999px] top-auto h-0 w-0 overflow-hidden"
+            aria-hidden="true"
+          >
+            <label>
+              Website
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+              />
+            </label>
+          </div>
+
+          <TurnstileWidget
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-zinc-400">
               <input
@@ -442,8 +523,11 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               deleting={deletingId === comment.id}
               myVote={myVotes[String(comment.id)] ?? null}
               voting={votingId === comment.id}
+              reported={Boolean(reportedIds[comment.id])}
+              reporting={reportingId === comment.id}
               onDelete={handleDelete}
               onVote={handleVote}
+              onReport={handleReport}
             />
           ))
         )}

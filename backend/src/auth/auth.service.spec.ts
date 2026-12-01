@@ -6,6 +6,7 @@ import type { User } from '../generated/prisma/client';
 import type { PrismaService } from '../database/prisma.service';
 import type { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import type { TurnstileService } from '../common/turnstile.service';
 
 describe('AuthService', () => {
   const findForAuth = vi.fn();
@@ -14,6 +15,7 @@ describe('AuthService', () => {
   const refreshTokenFindUnique = vi.fn();
   const refreshTokenUpdate = vi.fn();
   const refreshTokenUpdateMany = vi.fn();
+  const turnstileAssertValid = vi.fn();
 
   const usersService = {
     findForAuth,
@@ -53,10 +55,12 @@ describe('AuthService', () => {
     usersService,
     jwtService,
     configService,
+    { assertValid: turnstileAssertValid } as unknown as TurnstileService,
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
+    turnstileAssertValid.mockResolvedValue(undefined);
   });
 
   it('hashes a password and verifies it', async () => {
@@ -153,5 +157,74 @@ describe('AuthService', () => {
     expect(session.accessToken).toBeTruthy();
     expect(session.refreshToken).toBeTruthy();
     expect(refreshTokenCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('admin login uses a 7-day session when remember me is checked', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      role: 'ADMIN',
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+    refreshTokenCreate.mockResolvedValue({});
+
+    const session = await service.adminLogin({
+      email: user.email,
+      password: 'correct-password',
+      rememberMe: true,
+    });
+
+    expect(turnstileAssertValid).toHaveBeenCalledWith(undefined);
+    expect(session.refreshTokenTtlSeconds).toBe(7 * 24 * 60 * 60);
+  });
+
+  it('admin login uses a one-day session without remember me', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      role: 'ADMIN',
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+    refreshTokenCreate.mockResolvedValue({});
+
+    const session = await service.adminLogin({
+      email: user.email,
+      password: 'correct-password',
+      rememberMe: false,
+    });
+
+    expect(session.refreshTokenTtlSeconds).toBe(24 * 60 * 60);
+  });
+
+  it('admin login rejects non-admin accounts with a generic error', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      role: 'USER',
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+
+    await expect(
+      service.adminLogin({
+        email: user.email,
+        password: 'correct-password',
+      }),
+    ).rejects.toMatchObject({
+      message: 'Invalid email or password',
+    });
+  });
+
+  it('admin login rejects a wrong password with the same generic error', async () => {
+    findForAuth.mockResolvedValue({
+      ...user,
+      role: 'ADMIN',
+      passwordHash: await service.hashPassword('correct-password'),
+    });
+
+    await expect(
+      service.adminLogin({
+        email: user.email,
+        password: 'wrong-password',
+      }),
+    ).rejects.toMatchObject({
+      message: 'Invalid email or password',
+    });
   });
 });
