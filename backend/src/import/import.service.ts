@@ -61,6 +61,98 @@ export class ImportService {
     return this.importDiscovered(discovered);
   }
 
+  /**
+   * One-off exception path (ticket 29c): import a single series by TMDB id,
+   * waiving only the TVmaze `status` mismatch. Every other verification
+   * field still has to agree. The caller is expected to hardcode the id.
+   */
+  async runForcedImport(tmdbId: number): Promise<ImportSummary> {
+    this.logger.log(`Starting forced TMDB import for series ${tmdbId}`);
+
+    const summary: ImportSummary = {
+      discovered: 1,
+      mapped: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+    };
+
+    let details: TmdbSeriesDetailsWithCredits;
+
+    try {
+      details = await this.tmdbClient.fetchSeriesDetailsWithCredits(tmdbId);
+    } catch (error) {
+      summary.failed += 1;
+      this.logger.error(
+        `Failed to fetch TMDB series ${tmdbId}: ${getErrorMessage(error)}`,
+      );
+
+      return summary;
+    }
+
+    const result = mapTmdbSeries(details);
+
+    if (!result.ok) {
+      summary.skipped += 1;
+      this.logger.warn(
+        `Skipping TMDB series ${result.tmdbId}: ${result.reason}`,
+      );
+
+      return summary;
+    }
+
+    summary.mapped = 1;
+
+    const verification = await this.verificationService.verify(result.data);
+    const blockingIssues = verification.ok
+      ? []
+      : verification.issues.filter((issue) => issue.field !== 'status');
+
+    if (blockingIssues.length > 0) {
+      summary.skipped += 1;
+      this.logger.warn(
+        `Skipping forced TMDB series ${tmdbId}: verification failed (${blockingIssues
+          .map((issue) => issue.field)
+          .join(', ')})`,
+      );
+
+      return summary;
+    }
+
+    if (!verification.ok) {
+      this.logger.warn(
+        `Allowing TMDB series ${tmdbId} despite the TVmaze status mismatch ` +
+          '(one-off exception)',
+      );
+    }
+
+    try {
+      const genreIds = await this.ensureGenres(result.data.genres);
+      const networkIds = await this.ensureNetworks(result.data.networks);
+      const record = await this.upsertSeries(result.data, genreIds, networkIds);
+
+      await this.creditsService.upsertCreditsForSeries(
+        record.id,
+        result.data.credits,
+      );
+
+      summary.imported = 1;
+    } catch (error) {
+      summary.failed += 1;
+      this.logger.error(
+        `Failed to import TMDB series ${tmdbId}: ${getErrorMessage(error)}`,
+      );
+    }
+
+    this.logger.log(
+      `Forced import complete for TMDB series ${tmdbId}: ${JSON.stringify(
+        summary,
+      )}`,
+    );
+
+    return summary;
+  }
+
   private async importDiscovered(
     discovered: TmdbDiscoverItem[],
   ): Promise<ImportSummary> {

@@ -194,6 +194,70 @@ describe('ImportService verification gate', () => {
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
   });
 
+  it('force-imports a series when only the status check fails', async () => {
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, 'Fargo')),
+    );
+    verify.mockReset();
+    verify.mockResolvedValue({
+      ok: false,
+      issues: [
+        {
+          field: 'status',
+          tmdbValue: 'ENDED',
+          tvmazeValue: 'To Be Determined',
+        },
+      ],
+      tvmaze: null,
+      omdb,
+    });
+
+    const summary = await service.runForcedImport(60622);
+
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(60622);
+    expect(summary).toEqual({
+      discovered: 1,
+      mapped: 1,
+      imported: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(seriesUpsert).toHaveBeenCalledTimes(1);
+    expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
+      where: { tmdbId: 60622 },
+    });
+  });
+
+  it('aborts a forced import on a non-status mismatch', async () => {
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, 'Fargo')),
+    );
+    verify.mockReset();
+    verify.mockResolvedValue({
+      ok: false,
+      issues: [
+        {
+          field: 'seasonCount',
+          tmdbValue: '5',
+          tvmazeValue: '4',
+        },
+      ],
+      tvmaze: null,
+      omdb,
+    });
+
+    const summary = await service.runForcedImport(60622);
+
+    expect(summary).toEqual({
+      discovered: 1,
+      mapped: 1,
+      imported: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(seriesUpsert).not.toHaveBeenCalled();
+  });
+
   it('persists the official trailer fields on upsert', async () => {
     verify.mockResolvedValue({ ok: true });
     fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
