@@ -5,8 +5,8 @@ import { notFound } from 'next/navigation';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
 import { Rail } from '@/components/rail';
-import { RandomSeriesButton } from '@/components/random-series-button';
 import { SeasonList } from '@/components/season-list';
+import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { WatchlistButton } from '@/components/watchlist-button';
 import {
@@ -170,22 +170,7 @@ export default async function SeriesDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            Finished Series
-          </Link>
-          <nav className="flex items-center gap-3 text-sm">
-            <RandomSeriesButton label="Random series" />
-            <Link
-              href="/"
-              className="text-zinc-400 transition hover:text-zinc-200"
-            >
-              All series
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-4 py-8">
         <Link

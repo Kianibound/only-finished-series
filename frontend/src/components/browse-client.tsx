@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SeriesLinkCard } from '@/components/series-link-card';
+import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { getBrowseCategory, type BrowseCategory } from '@/lib/home-categories';
 import {
@@ -205,19 +206,7 @@ export function BrowseClient() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            Finished Series
-          </Link>
-          <Link
-            href="/"
-            className="text-sm text-zinc-400 transition hover:text-zinc-200"
-          >
-            Home
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
         <section className="max-w-3xl">

@@ -14,6 +14,7 @@ import {
 } from '@/lib/admin-api';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlug } from '@/lib/series-slug';
+import { SiteHeader } from '@/components/site-header';
 
 interface AdminDashboardProps {
   adminPath: string;
@@ -161,8 +162,10 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+      <SiteHeader authRequired />
+
+      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-6 md:grid-cols-[380px_1fr]">
+        <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-2">
           <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
             Comment moderation
           </h1>
@@ -171,9 +174,7 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
             reported · {data?.counts.hidden ?? 0} hidden
           </p>
         </div>
-      </header>
 
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-6 md:grid-cols-[380px_1fr]">
         <section>
           <div className="flex flex-wrap gap-2">
             {(

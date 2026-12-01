@@ -1,29 +1,48 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { apiFetch } from '@/lib/api-client';
 import { SearchBox } from '@/components/search-box';
+import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
 
 interface SiteHeaderProps {
   searchQuery?: string;
+  authRequired?: boolean;
 }
 
-export function SiteHeader({ searchQuery }: SiteHeaderProps) {
+const AUTH_REQUIRED_PATHS = ['/profile', '/watchlist'];
+
+function pathRequiresLogin(pathname: string): boolean {
+  return AUTH_REQUIRED_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
+
+export function SiteHeader({
+  searchQuery,
+  authRequired = false,
+}: SiteHeaderProps) {
   const router = useRouter();
-  const { user, loading } = useCurrentUser();
+  const pathname = usePathname();
+  const { user, loading, refresh } = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
     setLoggingOut(true);
 
     try {
-      await apiFetch<{ success: true }>('/auth/logout', { method: 'POST' });
+      await logout();
+
+      if (authRequired || pathRequiresLogin(pathname)) {
+        router.push('/');
+      } else {
+        refresh();
+        router.refresh();
+      }
     } finally {
-      router.push('/auth/login');
-      router.refresh();
+      setLoggingOut(false);
     }
   }
 
