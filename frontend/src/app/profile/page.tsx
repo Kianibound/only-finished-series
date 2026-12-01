@@ -19,7 +19,7 @@ import {
   fetchMyComments,
   type MyCommentItem,
 } from '@/lib/comments-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 const MY_COMMENT_POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 const MY_COMMENTS_PAGE_LIMIT = 20;
@@ -93,8 +93,9 @@ function ProfileCommentCard({
       ) : null}
 
       <a
-        href={`/series/${buildSeriesSlug(
-          comment.series.originalTitle || comment.series.title,
+        href={`/series/${buildSeriesSlugFromSeries(
+          comment.series.originalTitle,
+          comment.series.title,
           comment.series.tmdbId,
         )}`}
         target="_blank"

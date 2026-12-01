@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { fetchRandomSeries } from '@/lib/series-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface RandomSeriesButtonProps {
   genre?: string;
@@ -40,8 +40,9 @@ export function RandomSeriesButton({
       });
 
       router.push(
-        `/series/${buildSeriesSlug(
-          series.originalTitle || series.title,
+        `/series/${buildSeriesSlugFromSeries(
+          series.originalTitle,
+          series.title,
           series.tmdbId,
         )}`,
       );

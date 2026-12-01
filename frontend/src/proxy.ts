@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { buildSeriesSlug, parseSeriesTmdbId } from '@/lib/series-slug';
+import {
+  buildSeriesSlugFromSeries,
+  parseSeriesTmdbId,
+} from '@/lib/series-slug';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -28,8 +31,9 @@ export async function proxy(request: NextRequest) {
     }
 
     const series = (await response.json()) as SeriesSlugRecord;
-    const canonicalSlug = buildSeriesSlug(
-      series.originalTitle || series.title,
+    const canonicalSlug = buildSeriesSlugFromSeries(
+      series.originalTitle,
+      series.title,
       series.tmdbId,
     );
 

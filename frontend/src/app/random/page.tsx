@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { fetchRandomSeriesServer } from '@/lib/random-server';
 import type { SeriesSummary } from '@/lib/series-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 export const instant = false;
 
@@ -67,8 +67,9 @@ export default async function RandomPage({ searchParams }: RandomPageProps) {
   }
 
   redirect(
-    `/series/${buildSeriesSlug(
-      series.originalTitle || series.title,
+    `/series/${buildSeriesSlugFromSeries(
+      series.originalTitle,
+      series.title,
       series.tmdbId,
     )}`,
   );

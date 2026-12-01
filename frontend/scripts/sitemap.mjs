@@ -14,19 +14,19 @@ const PAGE_SIZE = 50;
 const STATIC_PATHS = ['/', '/watchlist', '/auth/login'];
 
 function slugifyTitle(value) {
-  const slug = value
+  return value
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-
-  return slug || 'series';
 }
 
-function buildSeriesSlug(title, tmdbId) {
-  return `${slugifyTitle(title)}-${tmdbId}`;
+function buildSeriesSlug(originalTitle, title, tmdbId) {
+  const slug = slugifyTitle(originalTitle ?? '') || slugifyTitle(title ?? '');
+
+  return `${slug || 'series'}-${tmdbId}`;
 }
 
 function escapeXml(value) {
@@ -70,7 +70,8 @@ function renderSitemap(series) {
     (item) =>
       `  <url>\n    <loc>${escapeXml(
         `${SITE_URL}/series/${buildSeriesSlug(
-          item.originalTitle || item.title,
+          item.originalTitle,
+          item.title,
           item.tmdbId,
         )}`,
       )}</loc>\n  </url>`,

@@ -13,7 +13,7 @@ import {
   type AdminCommentsResponse,
 } from '@/lib/admin-api';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { BackToHome } from '@/components/back-to-home';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { SiteHeader } from '@/components/site-header';
@@ -358,8 +358,9 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
               </div>
 
               <a
-                href={`/series/${buildSeriesSlug(
-                  selected.series.originalTitle || selected.series.title,
+                href={`/series/${buildSeriesSlugFromSeries(
+                  selected.series.originalTitle,
+                  selected.series.title,
                   selected.series.tmdbId,
                 )}`}
                 target="_blank"

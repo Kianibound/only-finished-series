@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface SearchBoxProps {
   initialQuery?: string;
@@ -115,8 +115,9 @@ export function SearchBox({
   function pickSuggestion(series: SeriesSummary) {
     setOpen(false);
     router.push(
-      `/series/${buildSeriesSlug(
-        series.originalTitle || series.title,
+      `/series/${buildSeriesSlugFromSeries(
+        series.originalTitle,
+        series.title,
         series.tmdbId,
       )}`,
     );

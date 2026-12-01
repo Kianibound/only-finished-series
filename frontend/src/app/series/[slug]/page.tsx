@@ -15,7 +15,10 @@ import {
   fetchSimilarSeries,
   type SeriesDetail,
 } from '@/lib/series-detail-data';
-import { buildSeriesSlug, parseSeriesTmdbId } from '@/lib/series-slug';
+import {
+  buildSeriesSlugFromSeries,
+  parseSeriesTmdbId,
+} from '@/lib/series-slug';
 import { getSiteUrl } from '@/lib/site-url';
 
 export const instant = false;
@@ -70,8 +73,9 @@ export async function generateMetadata({
     return { title: 'Series not found' };
   }
 
-  const canonicalPath = `/series/${buildSeriesSlug(
-    series.originalTitle || series.title,
+  const canonicalPath = `/series/${buildSeriesSlugFromSeries(
+    series.originalTitle,
+    series.title,
     series.tmdbId,
   )}`;
   const title = seriesMetaTitle(series);
@@ -127,8 +131,9 @@ export default async function SeriesDetailPage({
     notFound();
   }
 
-  const canonicalSlug = buildSeriesSlug(
-    series.originalTitle || series.title,
+  const canonicalSlug = buildSeriesSlugFromSeries(
+    series.originalTitle,
+    series.title,
     series.tmdbId,
   );
 

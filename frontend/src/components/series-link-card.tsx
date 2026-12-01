@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { PosterCard } from '@/components/poster-card';
 import type { SeriesSummary } from '@/lib/series-api';
-import { buildSeriesSlug } from '@/lib/series-slug';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface SeriesLinkCardProps {
   series: SeriesSummary;
@@ -12,8 +12,9 @@ export function SeriesLinkCard({
   series,
   className = '',
 }: SeriesLinkCardProps) {
-  const href = `/series/${buildSeriesSlug(
-    series.originalTitle || series.title,
+  const href = `/series/${buildSeriesSlugFromSeries(
+    series.originalTitle,
+    series.title,
     series.tmdbId,
   )}`;
 
