@@ -378,7 +378,7 @@ export default function ProfilePage() {
       <SiteHeader />
       <main className="relative flex flex-1 items-center justify-center px-6 py-12">
         <AuthBackground />
-        <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
+        <section className="w-full max-w-4xl rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold">Profile</h1>
@@ -466,7 +466,7 @@ export default function ProfilePage() {
                 Loading your watchlist…
               </p>
             ) : watchlist.length > 0 ? (
-              <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {watchlist.map((item) => (
                   <div key={item.tmdbId} className="space-y-2">
                     <SeriesLinkCard series={item} />
