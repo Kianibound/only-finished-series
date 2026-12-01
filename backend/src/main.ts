@@ -6,6 +6,23 @@ import { AppModule } from './app.module';
 import { LoggingInterceptor } from './common/logging.interceptor';
 import { initSentry, setupSentryErrorHandler } from './common/sentry';
 
+function resolveCorsOrigins(): string[] {
+  const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (allowedOrigins.length > 0) {
+    return allowedOrigins;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CORS_ORIGINS must be set in production');
+  }
+
+  return ['http://localhost:3001'];
+}
+
 async function bootstrap() {
   const sentryEnabled = initSentry();
   const app = await NestFactory.create(AppModule);
@@ -14,12 +31,8 @@ async function bootstrap() {
   app.use(cookieParser());
   app.useGlobalInterceptors(new LoggingInterceptor());
 
-  const allowedOrigins = process.env.CORS_ORIGINS?.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
   app.enableCors({
-    origin: allowedOrigins,
+    origin: resolveCorsOrigins(),
     credentials: true,
   });
 
