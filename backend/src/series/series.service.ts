@@ -297,7 +297,7 @@ export class SeriesService {
       where: {
         series: {
           some: {
-            status: 'ENDED',
+            status: { in: ['ENDED', 'CANCELED'] },
           },
         },
       },
@@ -315,7 +315,7 @@ export class SeriesService {
       where: {
         series: {
           some: {
-            status: 'ENDED',
+            status: { in: ['ENDED', 'CANCELED'] },
           },
         },
       },

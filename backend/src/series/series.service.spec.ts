@@ -56,14 +56,16 @@ describe('SeriesService', () => {
           { id: 'asc' },
         ],
         where: expect.objectContaining({
-          status: 'ENDED',
+          status: { in: ['ENDED', 'CANCELED'] },
           voteAverage: { gte: 8 },
           genres: { some: { slug: { in: ['drama'] } } },
         }),
       }),
     );
     expect(count).toHaveBeenCalledWith({
-      where: expect.objectContaining({ status: 'ENDED' }),
+      where: expect.objectContaining({
+        status: { in: ['ENDED', 'CANCELED'] },
+      }),
     });
     expect(result).toEqual({
       items: [],
@@ -236,7 +238,7 @@ describe('SeriesService', () => {
 
     expect(count).toHaveBeenCalledWith({
       where: expect.objectContaining({
-        status: 'ENDED',
+        status: { in: ['ENDED', 'CANCELED'] },
         type: 'SERIES',
         voteAverage: { gte: 8 },
         genres: { some: { slug: { in: ['drama'] } } },
@@ -245,7 +247,7 @@ describe('SeriesService', () => {
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          status: 'ENDED',
+          status: { in: ['ENDED', 'CANCELED'] },
           type: 'SERIES',
           voteAverage: { gte: 8 },
           genres: { some: { slug: { in: ['drama'] } } },
@@ -269,7 +271,7 @@ describe('SeriesService', () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it('queries only genres and networks attached to ended series', async () => {
+  it('queries only genres and networks attached to ended or canceled series', async () => {
     genreFindMany.mockResolvedValue([]);
     networkFindMany.mockResolvedValue([]);
 
@@ -277,12 +279,16 @@ describe('SeriesService', () => {
     await service.listNetworks();
 
     expect(genreFindMany).toHaveBeenCalledWith({
-      where: { series: { some: { status: 'ENDED' } } },
+      where: {
+        series: { some: { status: { in: ['ENDED', 'CANCELED'] } } },
+      },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, slug: true },
     });
     expect(networkFindMany).toHaveBeenCalledWith({
-      where: { series: { some: { status: 'ENDED' } } },
+      where: {
+        series: { some: { status: { in: ['ENDED', 'CANCELED'] } } },
+      },
       orderBy: { name: 'asc' },
       select: {
         id: true,

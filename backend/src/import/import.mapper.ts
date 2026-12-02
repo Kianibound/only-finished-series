@@ -202,6 +202,20 @@ export function pickOfficialTrailer(videos: TmdbVideo[]): ImportTrailer | null {
   };
 }
 
+export function mapTmdbStatus(
+  status: string | null | undefined,
+): 'ENDED' | 'CANCELED' | null {
+  if (status === 'Ended') {
+    return 'ENDED';
+  }
+
+  if (status === 'Canceled') {
+    return 'CANCELED';
+  }
+
+  return null;
+}
+
 export function mapTmdbSeries(
   details: TmdbSeriesDetailsWithCredits,
 ): SeriesMappingResult {
@@ -215,7 +229,9 @@ export function mapTmdbSeries(
     };
   }
 
-  if (details.status !== 'Ended') {
+  const status = mapTmdbStatus(details.status);
+
+  if (!status) {
     return {
       ok: false,
       tmdbId: details.id,
@@ -254,7 +270,7 @@ export function mapTmdbSeries(
       overview: details.overview.trim(),
       overviewFa: null,
       type,
-      status: 'ENDED',
+      status,
       firstAirYear: parseYear(details.first_air_date),
       lastAirYear: parseYear(details.last_air_date),
       seasonCount: details.number_of_seasons ?? 0,

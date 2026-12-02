@@ -50,7 +50,7 @@ export interface SeriesImportData {
   overview: string;
   overviewFa: null;
   type: SeriesType;
-  status: 'ENDED';
+  status: 'ENDED' | 'CANCELED';
   firstAirYear: number | null;
   lastAirYear: number | null;
   seasonCount: number;

@@ -118,6 +118,16 @@ describe('mapTmdbSeries', () => {
     ]);
   });
 
+  it('maps a canceled series and keeps its status distinct', () => {
+    const result = mapTmdbSeries({ ...baseDetails, status: 'Canceled' });
+
+    if (!result.ok) {
+      throw new Error(`Expected a mapped series, got ${result.reason}`);
+    }
+
+    expect(result.data.status).toBe('CANCELED');
+  });
+
   it('maps miniseries and skips season 0 specials', () => {
     const result = mapTmdbSeries({ ...baseDetails, type: 'Miniseries' });
 

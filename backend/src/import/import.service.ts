@@ -62,6 +62,37 @@ export class ImportService {
     return this.importDiscovered(discovered);
   }
 
+  async probeCanceledStatusValue(): Promise<{
+    ok: boolean;
+    checked: number;
+    statuses: string[];
+  }> {
+    const probe = await this.tmdbClient.verifyCanceledStatusValue();
+    this.logger.log(
+      `Canceled status probe (with_status=4): checked=${probe.checked} statuses=${JSON.stringify(
+        probe.statuses,
+      )}`,
+    );
+
+    return probe;
+  }
+
+  async runCanceled(): Promise<ImportSummary> {
+    const limit = this.getImportLimit();
+    this.logger.log(`Starting TMDB canceled import (limit: ${limit})`);
+
+    const discovered = await this.tmdbClient.fetchCanceledSeries(limit);
+    return this.importDiscovered(discovered);
+  }
+
+  async runCanceledRated(): Promise<ImportSummary> {
+    const limit = this.getRatingImportLimit();
+    this.logger.log(`Starting TMDB canceled rating import (limit: ${limit})`);
+
+    const discovered = await this.tmdbClient.fetchCanceledSeriesByRating(limit);
+    return this.importDiscovered(discovered);
+  }
+
   /**
    * One-off exception path (ticket 29c): import a single series by TMDB id,
    * waiving only the listed TVmaze fields. Used for Fargo (status) and

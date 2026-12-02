@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { buildSeriesOrderBy, buildSeriesWhere } from './series.query';
 
 describe('buildSeriesWhere', () => {
-  it('always restricts results to ended series', () => {
-    expect(buildSeriesWhere({})).toEqual({ status: 'ENDED' });
+  it('always restricts results to ended or canceled series', () => {
+    expect(buildSeriesWhere({})).toEqual({
+      status: { in: ['ENDED', 'CANCELED'] },
+    });
   });
 
   it('maps search and all filters', () => {
@@ -17,7 +19,7 @@ describe('buildSeriesWhere', () => {
     });
 
     expect(where).toMatchObject({
-      status: 'ENDED',
+      status: { in: ['ENDED', 'CANCELED'] },
       type: 'SERIES',
       firstAirYear: 2008,
       voteAverage: { gte: 8.5 },

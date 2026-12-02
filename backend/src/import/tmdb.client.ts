@@ -61,6 +61,62 @@ export class TmdbClient {
     );
   }
 
+  async fetchCanceledSeries(limit: number): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 4,
+        sort_by: 'popularity.desc',
+      },
+      'canceled-popularity',
+    );
+  }
+
+  async fetchCanceledSeriesByRating(
+    limit: number,
+  ): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 4,
+        sort_by: 'vote_average.desc',
+        'vote_count.gte': 500,
+      },
+      'canceled-rating',
+    );
+  }
+
+  /**
+   * TMDB does not label the numeric `with_status` values in its docs. Probe
+   * value 4 and assert every sampled result's detail status is `Canceled`
+   * before any canceled import trusts it.
+   */
+  async verifyCanceledStatusValue(): Promise<{
+    ok: boolean;
+    checked: number;
+    statuses: string[];
+  }> {
+    const page = await this.request<TmdbDiscoverResponse>('/discover/tv', {
+      with_status: 4,
+      sort_by: 'popularity.desc',
+      language: 'en-US',
+      page: 1,
+    });
+    const sample = page.results.slice(0, 5);
+    const details = await Promise.all(
+      sample.map((item) => this.fetchSeriesDetails(item.id)),
+    );
+    const statuses = details.map((detail) => detail.status);
+
+    return {
+      ok:
+        statuses.length > 0 &&
+        statuses.every((status) => status === 'Canceled'),
+      checked: statuses.length,
+      statuses,
+    };
+  }
+
   private async fetchDiscover(
     limit: number,
     filters: Record<string, string | number>,

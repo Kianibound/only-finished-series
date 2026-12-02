@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import { mapTmdbSeries } from './import.mapper';
+import { mapTmdbStatus, mapTmdbSeries } from './import.mapper';
 import { ImportService } from './import.service';
 import {
   applyImdbTiebreak,
@@ -391,7 +391,7 @@ export class ReverifyService {
           const { assessment } = await this.verificationService.assess({
             tmdbId: row.tmdbId,
             title: details.name,
-            status: details.status === 'Ended' ? 'ENDED' : details.status,
+            status: mapTmdbStatus(details.status) ?? details.status,
             seasonCount: details.number_of_seasons ?? row.seasonCount,
             episodeCount: details.number_of_episodes ?? row.episodeCount,
             firstAirYear: parseYear(details.first_air_date),
