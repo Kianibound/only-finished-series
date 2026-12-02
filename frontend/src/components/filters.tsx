@@ -1,6 +1,7 @@
 'use client';
 
-import type { Genre, Network } from '@/lib/series-api';
+import type { Genre } from '@/lib/series-api';
+import { TOP_NETWORKS } from '@/lib/top-networks';
 
 interface FiltersProps {
   genre: string;
@@ -10,7 +11,6 @@ interface FiltersProps {
   minRating: string;
   sort: string;
   genres: Genre[];
-  networks: Network[];
   onGenreChange: (value: string) => void;
   onNetworkChange: (value: string) => void;
   onTypeChange: (value: string) => void;
@@ -32,7 +32,6 @@ export function Filters({
   minRating,
   sort,
   genres,
-  networks,
   onGenreChange,
   onNetworkChange,
   onTypeChange,
@@ -75,7 +74,7 @@ export function Filters({
             className={selectClass}
           >
             <option value="">All networks</option>
-            {networks.map((item) => (
+            {TOP_NETWORKS.map((item) => (
               <option key={item.slug} value={item.slug}>
                 {item.name}
               </option>

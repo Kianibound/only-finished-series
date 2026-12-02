@@ -12,10 +12,8 @@ import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
-  fetchNetworks,
   fetchSeries,
   type Genre,
-  type Network,
   type SeriesSummary,
 } from '@/lib/series-api';
 
@@ -43,7 +41,6 @@ export function HomeClient() {
   const loadingMoreRef = useRef(false);
 
   const [genres, setGenres] = useState<Genre[]>([]);
-  const [networks, setNetworks] = useState<Network[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -61,17 +58,15 @@ export function HomeClient() {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([fetchGenres(), fetchNetworks()])
-      .then(([genreList, networkList]) => {
+    fetchGenres()
+      .then((genreList) => {
         if (!cancelled) {
           setGenres(genreList);
-          setNetworks(networkList);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setGenres([]);
-          setNetworks([]);
         }
       });
 
@@ -326,7 +321,6 @@ export function HomeClient() {
             minRating={textParam(searchParams.get('minRating'))}
             sort={textParam(searchParams.get('sort')) || 'popular'}
             genres={genres}
-            networks={networks}
             onGenreChange={(value) =>
               updateParams({ genre: value || undefined })
             }
