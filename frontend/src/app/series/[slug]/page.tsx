@@ -203,9 +203,20 @@ export default async function SeriesDetailPage({
           <div>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-medium tracking-wide text-emerald-400">
-                  {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium tracking-wide text-emerald-400">
+                    {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
+                  </p>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold text-white ${
+                      series.status === 'CANCELED'
+                        ? 'bg-orange-600'
+                        : 'bg-emerald-600'
+                    }`}
+                  >
+                    {series.status === 'CANCELED' ? 'Canceled' : 'Ended'}
+                  </span>
+                </div>
                 <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
                   {series.title}
                 </h1>
