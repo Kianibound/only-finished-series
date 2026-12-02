@@ -15,6 +15,7 @@ import type {
   TmdbDiscoverItem,
   TmdbSeriesDetailsWithCredits,
 } from './tmdb.types';
+import type { VerificationIssue } from './verification.types';
 
 const DEFAULT_IMPORT_LIMIT = 200;
 const MAX_IMPORT_LIMIT = 2000;
@@ -63,10 +64,15 @@ export class ImportService {
 
   /**
    * One-off exception path (ticket 29c): import a single series by TMDB id,
-   * waiving only the TVmaze `status` mismatch. Every other verification
-   * field still has to agree. The caller is expected to hardcode the id.
+   * waiving only the listed TVmaze fields. Used for Fargo (status) and
+   * Attack on Titan (episodeCount — TMDB 87 vs TVmaze 89, which counts two
+   * specials; all other fields agree). The caller is expected to hardcode
+   * the id and the waived fields.
    */
-  async runForcedImport(tmdbId: number): Promise<ImportSummary> {
+  async runForcedImport(
+    tmdbId: number,
+    waivedFields: VerificationIssue['field'][] = ['status'],
+  ): Promise<ImportSummary> {
     this.logger.log(`Starting forced TMDB import for series ${tmdbId}`);
 
     const summary: ImportSummary = {
@@ -106,7 +112,9 @@ export class ImportService {
     const verification = await this.verificationService.verify(result.data);
     const blockingIssues = verification.ok
       ? []
-      : verification.issues.filter((issue) => issue.field !== 'status');
+      : verification.issues.filter(
+          (issue) => !waivedFields.includes(issue.field),
+        );
 
     if (blockingIssues.length > 0) {
       summary.skipped += 1;
@@ -121,8 +129,9 @@ export class ImportService {
 
     if (!verification.ok) {
       this.logger.warn(
-        `Allowing TMDB series ${tmdbId} despite the TVmaze status mismatch ` +
-          '(one-off exception)',
+        `Allowing TMDB series ${tmdbId} despite the TVmaze ${waivedFields.join(
+          ', ',
+        )} mismatch (one-off exception)`,
       );
     }
 
@@ -153,6 +162,49 @@ export class ImportService {
     return summary;
   }
 
+  async importByIds(tmdbIds: number[]): Promise<ImportSummary> {
+    this.logger.log(
+      `Starting targeted TMDB import for ${tmdbIds.length} series`,
+    );
+
+    const summary: ImportSummary = {
+      discovered: tmdbIds.length,
+      mapped: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+    };
+
+    const details: TmdbSeriesDetailsWithCredits[] = [];
+
+    for (let offset = 0; offset < tmdbIds.length; offset += DETAIL_BATCH_SIZE) {
+      const batch = tmdbIds.slice(offset, offset + DETAIL_BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map((id) => this.tmdbClient.fetchSeriesDetailsWithCredits(id)),
+      );
+
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          details.push(result.value);
+          return;
+        }
+
+        summary.failed += 1;
+        this.logger.warn(
+          `Failed to fetch TMDB series ${batch[index]}: ${getErrorMessage(
+            result.reason,
+          )}`,
+        );
+      });
+
+      if (offset + DETAIL_BATCH_SIZE < tmdbIds.length) {
+        await delay(BATCH_DELAY_MS);
+      }
+    }
+
+    return this.importDetails(details, summary);
+  }
+
   private async importDiscovered(
     discovered: TmdbDiscoverItem[],
   ): Promise<ImportSummary> {
@@ -165,6 +217,14 @@ export class ImportService {
     };
 
     const details = await this.fetchDetails(discovered, summary);
+
+    return this.importDetails(details, summary);
+  }
+
+  private async importDetails(
+    details: TmdbSeriesDetailsWithCredits[],
+    summary: ImportSummary,
+  ): Promise<ImportSummary> {
     const mapped: SeriesImportData[] = [];
 
     for (const detail of details) {

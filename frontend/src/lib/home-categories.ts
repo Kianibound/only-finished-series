@@ -25,6 +25,14 @@ export const BROWSE_CATEGORIES: BrowseCategory[] = [
     showOnHome: true,
   },
   {
+    key: 'anime',
+    title: 'Anime',
+    description:
+      'Japanese animation only — the highest-rated finished anime with at least 500 votes.',
+    params: { genre: 'anime', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
+  {
     key: 'rating-8',
     title: 'Rating 8+',
     description: 'Finished series rated highly by the TMDB community.',
