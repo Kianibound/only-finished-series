@@ -5,9 +5,15 @@ import { OmdbClient } from './omdb.client';
 import { TvmazeClient } from './tvmaze.client';
 import type { TvmazeVerificationData } from './tvmaze.types';
 import type {
+  DataWarning,
+  EndedVerdict,
+  VerificationAssessment,
   VerificationIssue,
+  VerificationMatchType,
   VerificationResult,
 } from './verification.types';
+
+const FINISHED_STATUSES = new Set(['ended', 'canceled', 'cancelled']);
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -17,33 +23,18 @@ function normalizeStatus(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
 }
 
-function compare(
-  series: SeriesImportData,
+function buildWarnings(
+  series: AssessableSeries,
   tvmaze: TvmazeVerificationData | null,
-  lookupError: string | null,
-): VerificationIssue[] {
+): DataWarning[] {
   if (!tvmaze) {
-    return [
-      {
-        field: 'tvmaze',
-        tmdbValue: 'found',
-        tvmazeValue: lookupError ?? 'not found',
-      },
-    ];
+    return [];
   }
 
-  const issues: VerificationIssue[] = [];
-
-  if (normalizeStatus(series.status) !== normalizeStatus(tvmaze.status)) {
-    issues.push({
-      field: 'status',
-      tmdbValue: series.status,
-      tvmazeValue: tvmaze.status,
-    });
-  }
+  const warnings: DataWarning[] = [];
 
   if (tvmaze.seasonCount !== series.seasonCount) {
-    issues.push({
+    warnings.push({
       field: 'seasonCount',
       tmdbValue: String(series.seasonCount),
       tvmazeValue: String(tvmaze.seasonCount),
@@ -51,7 +42,7 @@ function compare(
   }
 
   if (tvmaze.episodeCount !== series.episodeCount) {
-    issues.push({
+    warnings.push({
       field: 'episodeCount',
       tmdbValue: String(series.episodeCount),
       tvmazeValue: String(tvmaze.episodeCount),
@@ -59,15 +50,100 @@ function compare(
   }
 
   if (tvmaze.firstAirYear !== series.firstAirYear) {
-    issues.push({
+    warnings.push({
       field: 'firstAirYear',
-      tmdbValue: String(series.firstAirYear),
-      tvmazeValue: String(tvmaze.firstAirYear),
+      tmdbValue: String(series.firstAirYear ?? 'n/a'),
+      tvmazeValue: String(tvmaze.firstAirYear ?? 'n/a'),
+    });
+  }
+
+  return warnings;
+}
+
+function decideVerdict(
+  tvmaze: TvmazeVerificationData | null,
+  matchType: VerificationMatchType,
+): EndedVerdict {
+  if (!tvmaze || matchType !== 'exact-id') {
+    return 'unknown';
+  }
+
+  return FINISHED_STATUSES.has(normalizeStatus(tvmaze.status))
+    ? 'confirmed-finished'
+    : 'running';
+}
+
+/**
+ * IMDb end-year tiebreaker: a year present and already in the past confirms
+ * the show is finished (TMDB + IMDb vs a TVmaze "Running"/"TBD" verdict).
+ */
+export function applyImdbTiebreak(
+  assessment: VerificationAssessment,
+  imdbEndYear: number | null,
+  now: Date = new Date(),
+): VerificationAssessment {
+  if (
+    assessment.endedVerdict !== 'running' ||
+    imdbEndYear === null ||
+    imdbEndYear > now.getFullYear()
+  ) {
+    return assessment;
+  }
+
+  return {
+    ...assessment,
+    endedVerdict: 'confirmed-finished',
+    sources: ['tmdb', 'imdb'],
+  };
+}
+
+function buildIssues(
+  series: AssessableSeries,
+  tvmaze: TvmazeVerificationData | null,
+  matchType: VerificationMatchType,
+  lookupError: string | null,
+  warnings: DataWarning[],
+): VerificationIssue[] {
+  const issues: VerificationIssue[] = [];
+
+  if (!tvmaze) {
+    issues.push({
+      field: 'tvmaze',
+      tmdbValue: 'found',
+      tvmazeValue: lookupError ?? 'not found',
+    });
+  } else if (matchType === 'title-only') {
+    issues.push({
+      field: 'status',
+      tmdbValue: 'title-only match',
+      tvmazeValue: tvmaze.status,
+    });
+  } else if (!FINISHED_STATUSES.has(normalizeStatus(tvmaze.status))) {
+    issues.push({
+      field: 'status',
+      tmdbValue: series.status,
+      tvmazeValue: tvmaze.status,
+    });
+  }
+
+  for (const warning of warnings) {
+    issues.push({
+      field: warning.field,
+      tmdbValue: warning.tmdbValue,
+      tvmazeValue: warning.tvmazeValue,
     });
   }
 
   return issues;
 }
+
+export type AssessableSeries = Pick<
+  SeriesImportData,
+  'tmdbId' | 'title' | 'seasonCount' | 'episodeCount' | 'firstAirYear'
+> & {
+  status: string;
+  externalIds?: { imdbId: string | null; tvdbId: string | null };
+};
 
 @Injectable()
 export class ImportVerificationService {
@@ -79,15 +155,37 @@ export class ImportVerificationService {
     private readonly reviewService: ImportReviewService,
   ) {}
 
-  async verify(series: SeriesImportData): Promise<VerificationResult> {
+  async assess(series: AssessableSeries): Promise<{
+    assessment: VerificationAssessment;
+    lookupError: string | null;
+  }> {
     let tvmaze: TvmazeVerificationData | null = null;
+    let matchType: VerificationMatchType = 'none';
     let lookupError: string | null = null;
 
+    const externalIds = series.externalIds;
+
     try {
-      tvmaze = await this.tvmazeClient.lookupByTitle(
-        series.title,
-        series.firstAirYear,
-      );
+      if (externalIds?.tvdbId || externalIds?.imdbId) {
+        tvmaze = await this.tvmazeClient.lookupByExternalId({
+          tvdbId: externalIds?.tvdbId ?? null,
+          imdbId: externalIds?.imdbId ?? null,
+        });
+      }
+
+      if (tvmaze) {
+        matchType = 'exact-id';
+      } else {
+        const byTitle = await this.tvmazeClient.lookupByTitle(
+          series.title,
+          series.firstAirYear,
+        );
+
+        if (byTitle) {
+          tvmaze = byTitle;
+          matchType = 'title-only';
+        }
+      }
     } catch (error) {
       lookupError = getErrorMessage(error);
       this.logger.warn(
@@ -95,16 +193,50 @@ export class ImportVerificationService {
       );
     }
 
-    const issues = compare(series, tvmaze, lookupError);
+    const warnings = buildWarnings(series, tvmaze);
+    const assessment: VerificationAssessment = {
+      endedVerdict: decideVerdict(tvmaze, matchType),
+      matchType,
+      tvmaze,
+      warnings,
+      sources:
+        tvmaze && matchType === 'exact-id' ? ['tmdb', 'tvmaze'] : ['tmdb'],
+    };
 
-    if (issues.length === 0) {
-      return { ok: true };
+    if (assessment.endedVerdict !== 'confirmed-finished' && lookupError) {
+      assessment.tvmaze = tvmaze;
     }
+
+    return { assessment, lookupError };
+  }
+
+  async verify(series: SeriesImportData): Promise<VerificationResult> {
+    const { assessment, lookupError } = await this.assess(series);
+
+    if (assessment.endedVerdict === 'confirmed-finished') {
+      if (assessment.warnings.length > 0) {
+        this.logger.log(
+          `Data warnings for "${series.title}" (TMDB ${series.tmdbId}): ${assessment.warnings
+            .map((warning) => warning.field)
+            .join(', ')}`,
+        );
+      }
+
+      return { ok: true, assessment };
+    }
+
+    const issues = buildIssues(
+      series,
+      assessment.tvmaze,
+      assessment.matchType,
+      lookupError,
+      assessment.warnings,
+    );
 
     const omdb = await this.omdbClient.lookup(series.title);
     const added = await this.reviewService.record({
       series,
-      tvmaze,
+      tvmaze: assessment.tvmaze,
       issues,
       omdb,
     });
@@ -119,6 +251,12 @@ export class ImportVerificationService {
       );
     }
 
-    return { ok: false, issues, tvmaze, omdb };
+    return {
+      ok: false,
+      issues,
+      tvmaze: assessment.tvmaze,
+      omdb,
+      assessment,
+    };
   }
 }

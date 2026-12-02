@@ -108,6 +108,7 @@ export class TmdbClient {
   async fetchSeriesDetails(tmdbId: number): Promise<TmdbTvDetails> {
     return this.request<TmdbTvDetails>(`/tv/${tmdbId}`, {
       language: 'en-US',
+      append_to_response: 'external_ids',
     });
   }
 

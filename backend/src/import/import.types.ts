@@ -35,11 +35,17 @@ export interface ImportTrailer {
   type: string;
 }
 
+export interface SeriesExternalIds {
+  imdbId: string | null;
+  tvdbId: string | null;
+}
+
 export interface SeriesImportData {
   tmdbId: number;
   title: string;
   originalTitle: string;
   originalLanguage: string | null;
+  externalIds?: SeriesExternalIds;
   persianTitle: null;
   overview: string;
   overviewFa: null;

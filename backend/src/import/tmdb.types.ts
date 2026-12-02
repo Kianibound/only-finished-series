@@ -78,11 +78,19 @@ export interface TmdbVideosResponse {
   results: TmdbVideo[];
 }
 
+export interface TmdbExternalIds {
+  imdb_id?: string | null;
+  tvdb_id?: number | null;
+  tvrage_id?: number | null;
+  wikidata_id?: string | null;
+}
+
 export interface TmdbTvDetails {
   id: number;
   name: string;
   original_name: string;
   original_language?: string;
+  external_ids?: TmdbExternalIds;
   overview: string;
   status: string;
   type?: number | string;

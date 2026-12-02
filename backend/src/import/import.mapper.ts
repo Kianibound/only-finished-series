@@ -242,6 +242,14 @@ export function mapTmdbSeries(
       title,
       originalTitle,
       originalLanguage: details.original_language?.trim() || null,
+      externalIds: {
+        imdbId: details.external_ids?.imdb_id?.trim() || null,
+        tvdbId:
+          details.external_ids?.tvdb_id !== undefined &&
+          details.external_ids?.tvdb_id !== null
+            ? String(details.external_ids.tvdb_id)
+            : null,
+      },
       persianTitle: null,
       overview: details.overview.trim(),
       overviewFa: null,

@@ -1,17 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeriesImportData } from './import.types';
-import { ImportVerificationService } from './import.verification.service';
+import {
+  applyImdbTiebreak,
+  ImportVerificationService,
+} from './import.verification.service';
 import type { ImportReviewService } from './import-review.service';
 import type { OmdbTiebreaker } from './omdb.types';
 import type { OmdbClient } from './omdb.client';
 import type { TvmazeClient } from './tvmaze.client';
 import type { TvmazeVerificationData } from './tvmaze.types';
+import type { VerificationAssessment } from './verification.types';
+
+const externalIds = { imdbId: 'tt0903747', tvdbId: '81189' };
 
 const series: SeriesImportData = {
   tmdbId: 1396,
   title: 'Breaking Bad',
   originalTitle: 'Breaking Bad',
   originalLanguage: 'en',
+  externalIds,
   persianTitle: null,
   overview: 'A chemistry teacher turns to crime.',
   overviewFa: null,
@@ -51,11 +58,15 @@ const omdbResult: OmdbTiebreaker = {
 };
 
 describe('ImportVerificationService', () => {
+  const lookupByExternalId = vi.fn();
   const lookupByTitle = vi.fn();
   const omdbLookup = vi.fn();
   const record = vi.fn();
 
-  const tvmazeClient = { lookupByTitle } as unknown as TvmazeClient;
+  const tvmazeClient = {
+    lookupByExternalId,
+    lookupByTitle,
+  } as unknown as TvmazeClient;
   const omdbClient = { lookup: omdbLookup } as unknown as OmdbClient;
   const reviewService = { record } as unknown as ImportReviewService;
 
@@ -70,37 +81,65 @@ describe('ImportVerificationService', () => {
     record.mockResolvedValue(true);
   });
 
-  it('accepts an agreeing series without calling OMDb or the review list', async () => {
-    lookupByTitle.mockResolvedValue(tvmazeMatch);
+  it('accepts an exact-ID match with no disagreements', async () => {
+    lookupByExternalId.mockResolvedValue(tvmazeMatch);
 
     const result = await service.verify(series);
 
     expect(result.ok).toBe(true);
+    expect(result.assessment.matchType).toBe('exact-id');
+    expect(result.assessment.endedVerdict).toBe('confirmed-finished');
     expect(omdbLookup).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('treats status casing as equal', async () => {
-    lookupByTitle.mockResolvedValue({
+  it('accepts a TVmaze Canceled status as finished', async () => {
+    lookupByExternalId.mockResolvedValue({
       ...tvmazeMatch,
-      status: 'ended',
+      status: 'Canceled',
     });
 
-    const result = await service.verify({
-      ...series,
-      status: 'ENDED',
-    });
+    const result = await service.verify(series);
 
     expect(result.ok).toBe(true);
-    expect(omdbLookup).not.toHaveBeenCalled();
-    expect(record).not.toHaveBeenCalled();
+    expect(result.assessment.sources).toEqual(['tmdb', 'tvmaze']);
   });
 
-  it('rejects a mismatched series, calls OMDb once, and lists it', async () => {
-    lookupByTitle.mockResolvedValue({
+  it('keeps count/year disagreements as warnings, not blockers', async () => {
+    lookupByExternalId.mockResolvedValue({
       ...tvmazeMatch,
       seasonCount: 4,
       episodeCount: 50,
+    });
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(true);
+    expect(result.assessment.warnings.map((warning) => warning.field)).toEqual([
+      'seasonCount',
+      'episodeCount',
+    ]);
+    expect(omdbLookup).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('never auto-imports a title-only match', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue(tvmazeMatch);
+    omdbLookup.mockResolvedValue(omdbResult);
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(false);
+    expect(result.assessment.matchType).toBe('title-only');
+    expect(result.assessment.endedVerdict).toBe('unknown');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a series when TVmaze says it is still running', async () => {
+    lookupByExternalId.mockResolvedValue({
+      ...tvmazeMatch,
+      status: 'Running',
     });
     omdbLookup.mockResolvedValue(omdbResult);
 
@@ -108,16 +147,13 @@ describe('ImportVerificationService', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.issues.map((issue) => issue.field)).toEqual([
-        'seasonCount',
-        'episodeCount',
-      ]);
+      expect(result.issues[0]?.field).toBe('status');
     }
-    expect(omdbLookup).toHaveBeenCalledTimes(1);
     expect(record).toHaveBeenCalledTimes(1);
   });
 
   it('lists a series when TVmaze has no matching record', async () => {
+    lookupByExternalId.mockResolvedValue(null);
     lookupByTitle.mockResolvedValue(null);
     omdbLookup.mockResolvedValue({
       ...omdbResult,
@@ -135,7 +171,7 @@ describe('ImportVerificationService', () => {
   });
 
   it('lists a series when the TVmaze lookup fails', async () => {
-    lookupByTitle.mockRejectedValue(new Error('TVmaze request failed'));
+    lookupByExternalId.mockRejectedValue(new Error('TVmaze request failed'));
     omdbLookup.mockResolvedValue(omdbResult);
 
     const result = await service.verify(series);
@@ -145,5 +181,38 @@ describe('ImportVerificationService', () => {
       expect(result.issues[0]?.tvmazeValue).toBe('TVmaze request failed');
     }
     expect(record).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('applyImdbTiebreak', () => {
+  const running: VerificationAssessment = {
+    endedVerdict: 'running',
+    matchType: 'exact-id',
+    tvmaze: {
+      id: 1,
+      name: 'Example',
+      status: 'Running',
+      seasonCount: 1,
+      episodeCount: 10,
+      firstAirYear: 2010,
+    },
+    warnings: [],
+    sources: ['tmdb'],
+  };
+
+  it('confirms a running verdict when IMDb has a past end year', () => {
+    const result = applyImdbTiebreak(running, 2015, new Date('2026-01-01'));
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tmdb', 'imdb']);
+  });
+
+  it('keeps the running verdict when the end year is missing or in the future', () => {
+    expect(
+      applyImdbTiebreak(running, null, new Date('2026-01-01')).endedVerdict,
+    ).toBe('running');
+    expect(
+      applyImdbTiebreak(running, 2027, new Date('2026-01-01')).endedVerdict,
+    ).toBe('running');
   });
 });

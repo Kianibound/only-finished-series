@@ -38,6 +38,21 @@ function parseSeasonCount(value: string | undefined): number | null {
   return Number.isInteger(count) && count > 0 ? count : null;
 }
 
+function parseEndYear(value: string | undefined): number | null {
+  if (!value) {
+    return null;
+  }
+
+  const match = /^(\d{4})\s*[–-]\s*(\d{4})$/.exec(value.trim());
+  return match ? Number(match[2]) : null;
+}
+
+export interface OmdbEndYearLookup {
+  configured: boolean;
+  found: boolean;
+  endYear: number | null;
+}
+
 @Injectable()
 export class OmdbClient {
   private readonly apiKey: string | null;
@@ -48,6 +63,44 @@ export class OmdbClient {
 
   get isConfigured(): boolean {
     return this.apiKey !== null;
+  }
+
+  async lookupByImdbId(imdbId: string): Promise<OmdbEndYearLookup> {
+    if (!this.apiKey) {
+      return { configured: false, found: false, endYear: null };
+    }
+
+    const params = new URLSearchParams({
+      apikey: this.apiKey,
+      i: imdbId,
+      type: 'series',
+    });
+
+    try {
+      const response = await fetch(`${OMDB_BASE_URL}?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        return { configured: true, found: false, endYear: null };
+      }
+
+      const data: unknown = await response.json();
+      const parsed = parseResponse(data);
+
+      if (!parsed || parsed.Response !== 'True') {
+        return { configured: true, found: false, endYear: null };
+      }
+
+      return {
+        configured: true,
+        found: true,
+        endYear: parseEndYear(parsed.Year),
+      };
+    } catch {
+      return { configured: true, found: false, endYear: null };
+    }
   }
 
   async lookup(title: string): Promise<OmdbTiebreaker> {

@@ -6,8 +6,10 @@ import { CreditsService } from './credits.service';
 import { ImportReviewService } from './import-review.service';
 import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
+import { ImdbDatasetsService } from './imdb-datasets.service';
 import { LanguageBackfillService } from './language-backfill.service';
 import { OmdbClient } from './omdb.client';
+import { ReverifyService } from './reverify.service';
 import { TmdbClient } from './tmdb.client';
 import { TrailerBackfillService } from './trailer-backfill.service';
 import { TvmazeClient } from './tvmaze.client';
@@ -28,7 +30,9 @@ import { TvmazeClient } from './tvmaze.client';
     ImportReviewService,
     ImportVerificationService,
     ImportService,
+    ImdbDatasetsService,
     LanguageBackfillService,
+    ReverifyService,
     TrailerBackfillService,
   ],
 })

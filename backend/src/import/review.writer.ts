@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { SeriesImportData } from './import.types';
 import type { OmdbTiebreaker } from './omdb.types';
@@ -77,6 +77,52 @@ TVmaze match: ${tvmazeMatch}
 - OMDb: ${formatOmdb(omdb)}
 ${reviewMarker(series.tmdbId)}
 `;
+}
+
+export interface ParsedReviewEntry {
+  tmdbId: number;
+  title: string;
+  raw: string;
+}
+
+const MARKER_PATTERN = /<!-- tmdb:(\d+) -->/;
+const TITLE_PATTERN = /^## (.*) \(TMDB \d+\)/m;
+
+export function parseReviewEntries(text: string): ParsedReviewEntry[] {
+  const entries: ParsedReviewEntry[] = [];
+
+  for (const chunk of text.split(/\n(?=## )/)) {
+    const marker = MARKER_PATTERN.exec(chunk);
+
+    if (!marker) {
+      continue;
+    }
+
+    const title = TITLE_PATTERN.exec(chunk)?.[1]?.trim();
+
+    entries.push({
+      tmdbId: Number(marker[1]),
+      title: title ?? `TMDB ${marker[1]}`,
+      raw: chunk.trim(),
+    });
+  }
+
+  return entries;
+}
+
+/** Only the re-verify script writes this file back (unresolved entries only). */
+export async function rewriteReviewFile(
+  filePath: string,
+  entries: string[],
+): Promise<void> {
+  await mkdir(dirname(filePath), { recursive: true });
+
+  const content =
+    entries.length > 0
+      ? `${REVIEW_HEADER}${entries.join('\n\n')}\n`
+      : REVIEW_HEADER;
+
+  await writeFile(filePath, content, 'utf8');
 }
 
 export async function appendReviewEntry(

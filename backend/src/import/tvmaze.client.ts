@@ -59,6 +59,34 @@ export class TvmazeClient {
   private readonly logger = new Logger(TvmazeClient.name);
   private lastRequestAt = 0;
 
+  async lookupByExternalId(ids: {
+    tvdbId?: string | null;
+    imdbId?: string | null;
+  }): Promise<TvmazeVerificationData | null> {
+    const tvdbId = ids.tvdbId?.trim();
+    const imdbId = ids.imdbId?.trim();
+
+    if (tvdbId) {
+      const show = await this.lookupShow(
+        new URLSearchParams({ thetvdb: tvdbId }),
+      );
+
+      if (show) {
+        return this.toVerificationData(show);
+      }
+    }
+
+    if (imdbId) {
+      const show = await this.lookupShow(new URLSearchParams({ imdb: imdbId }));
+
+      if (show) {
+        return this.toVerificationData(show);
+      }
+    }
+
+    return null;
+  }
+
   async lookupByTitle(
     title: string,
     firstAirYear: number | null,
@@ -80,11 +108,9 @@ export class TvmazeClient {
       return null;
     }
 
-    const params = new URLSearchParams();
-    params.append('embed[]', 'episodes');
     const show = await this.request<TvmazeShowResponse>(
       `/shows/${selected.id}`,
-      params,
+      new URLSearchParams(),
       true,
     );
 
@@ -92,10 +118,41 @@ export class TvmazeClient {
       return null;
     }
 
+    return this.toVerificationData(show);
+  }
+
+  private async lookupShow(
+    params: URLSearchParams,
+  ): Promise<TvmazeShowResponse | null> {
+    try {
+      return await this.request<TvmazeShowResponse>(
+        '/lookup/shows',
+        params,
+        true,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private async toVerificationData(
+    show: TvmazeShowResponse,
+  ): Promise<TvmazeVerificationData> {
+    const params = new URLSearchParams();
+    params.append('embed[]', 'episodes');
+    const detailed =
+      show._embedded?.episodes !== undefined
+        ? show
+        : ((await this.request<TvmazeShowResponse>(
+            `/shows/${show.id}`,
+            params,
+            true,
+          )) ?? show);
+
     const episodes =
-      show._embedded?.episodes ??
+      detailed._embedded?.episodes ??
       (await this.request<TvmazeEpisode[]>(
-        `/shows/${show.id}/episodes`,
+        `/shows/${detailed.id}/episodes`,
         new URLSearchParams(),
         true,
       )) ??
@@ -105,12 +162,12 @@ export class TvmazeClient {
     const seasons = new Set(regularEpisodes.map((episode) => episode.season));
 
     return {
-      id: show.id,
-      name: show.name,
-      status: show.status,
+      id: detailed.id,
+      name: detailed.name,
+      status: detailed.status,
       seasonCount: seasons.size,
       episodeCount: regularEpisodes.length,
-      firstAirYear: parseYear(show.premiered),
+      firstAirYear: parseYear(detailed.premiered),
     };
   }
 

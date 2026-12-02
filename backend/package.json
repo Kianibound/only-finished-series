@@ -20,6 +20,8 @@
     "import:rated": "nest build && node dist/import/rating-import.script.js",
     "import:fargo": "nest build && node dist/import/fargo-import.script.js",
     "create-admin": "nest build && node dist/auth/create-admin.script.js",
+    "reverify": "nest build && node dist/import/reverify.script.js",
+    "reverify:indb": "nest build && node dist/import/reverify.script.js --in-db",
     "import:anime": "nest build && node dist/import/anime-import.script.js",
     "import:credits": "nest build && node dist/import/credits-backfill.script.js",
     "import:languages": "nest build && node dist/import/language-backfill.script.js",

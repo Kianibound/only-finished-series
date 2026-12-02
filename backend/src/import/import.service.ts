@@ -205,6 +205,35 @@ export class ImportService {
     return this.importDetails(details, summary);
   }
 
+  /**
+   * Import a series that has already passed verification (used by the
+   * re-verify batch script). Upserts by tmdbId, so it is idempotent.
+   */
+  async importVerified(
+    series: SeriesImportData,
+  ): Promise<{ imported: boolean; id: number | null }> {
+    try {
+      const genreIds = await this.ensureGenres(series.genres);
+      const networkIds = await this.ensureNetworks(series.networks);
+      const record = await this.upsertSeries(series, genreIds, networkIds);
+
+      await this.creditsService.upsertCreditsForSeries(
+        record.id,
+        series.credits,
+      );
+
+      return { imported: true, id: record.id };
+    } catch (error) {
+      this.logger.error(
+        `Failed to import TMDB series ${series.tmdbId}: ${getErrorMessage(
+          error,
+        )}`,
+      );
+
+      return { imported: false, id: null };
+    }
+  }
+
   private async importDiscovered(
     discovered: TmdbDiscoverItem[],
   ): Promise<ImportSummary> {
