@@ -7,6 +7,7 @@ import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
+import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
@@ -29,6 +30,7 @@ export default function RegisterPage() {
         method: 'POST',
         body: JSON.stringify({ name, email, password }),
       });
+      invalidateAuthCache();
       router.push('/profile');
       router.refresh();
     } catch (error) {

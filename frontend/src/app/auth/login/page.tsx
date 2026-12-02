@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
+import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
@@ -45,6 +46,7 @@ function LoginContent() {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      invalidateAuthCache();
       router.push(safeNext);
       router.refresh();
     } catch (error) {

@@ -1,14 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ApiError } from '@/lib/api-client';
+import { useState } from 'react';
 import { useCurrentUser } from '@/lib/use-current-user';
-import {
-  addToWatchlist,
-  fetchWatchlist,
-  removeFromWatchlist,
-} from '@/lib/watchlist-api';
+import { useWatchlistState } from '@/lib/watchlist-state';
 
 interface WatchlistButtonProps {
   tmdbId: number;
@@ -16,65 +11,19 @@ interface WatchlistButtonProps {
 
 export function WatchlistButton({ tmdbId }: WatchlistButtonProps) {
   const { user, loading } = useCurrentUser();
-  const [saved, setSaved] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const { isSaved, toggle } = useWatchlistState(user?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!user) {
-      return;
-    }
-
-    let cancelled = false;
-
-    async function checkSaved() {
-      setChecking(true);
-
-      try {
-        const result = await fetchWatchlist();
-
-        if (!cancelled) {
-          setSaved(result.items.some((item) => item.tmdbId === tmdbId));
-        }
-      } catch {
-        if (!cancelled) {
-          setSaved(false);
-        }
-      } finally {
-        if (!cancelled) {
-          setChecking(false);
-        }
-      }
-    }
-
-    void checkSaved();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, tmdbId]);
+  const saved = user ? isSaved(tmdbId) : false;
 
   async function handleToggle() {
     setBusy(true);
     setError(null);
 
     try {
-      if (saved) {
-        await removeFromWatchlist(tmdbId);
-        setSaved(false);
-      } else {
-        await addToWatchlist(tmdbId);
-        setSaved(true);
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        setSaved(true);
-      } else if (error instanceof ApiError && error.status === 404) {
-        setSaved(false);
-      } else {
-        setError('Could not update the watchlist. Please try again.');
-      }
+      await toggle(tmdbId);
+    } catch {
+      setError('Could not update the watchlist. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -104,7 +53,7 @@ export function WatchlistButton({ tmdbId }: WatchlistButtonProps) {
       <button
         type="button"
         onClick={handleToggle}
-        disabled={busy || checking}
+        disabled={busy}
         aria-pressed={saved}
         className={
           saved
@@ -112,13 +61,7 @@ export function WatchlistButton({ tmdbId }: WatchlistButtonProps) {
             : 'rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60'
         }
       >
-        {busy
-          ? 'Saving…'
-          : checking
-            ? 'Checking…'
-            : saved
-              ? 'Saved ✓'
-              : 'Add to watchlist'}
+        {busy ? 'Saving…' : saved ? 'Saved ✓' : 'Add to watchlist'}
       </button>
       {error ? (
         <p className="text-xs text-red-300" role="alert">

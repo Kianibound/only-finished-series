@@ -2,6 +2,7 @@
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { BackToHome } from '@/components/back-to-home';
+import { BookmarkButton } from '@/components/bookmark-button';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
 import { Rail } from '@/components/rail';
@@ -227,7 +228,10 @@ export default async function SeriesDetailPage({
                 ) : null}
               </div>
 
-              <WatchlistButton tmdbId={series.tmdbId} />
+              <div className="flex items-center gap-2">
+                <WatchlistButton tmdbId={series.tmdbId} />
+                <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
+              </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400">

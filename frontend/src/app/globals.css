@@ -15,3 +15,21 @@
     transform-origin: center;
   }
 }
+
+@keyframes bookmark-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bookmark-pop {
+    animation: bookmark-pop 320ms ease-out;
+  }
+}
