@@ -1,12 +1,15 @@
 import { apiFetch } from './api-client';
 import type { PaginatedWatchlistResponse } from './series-detail-data';
 
+export type WatchlistSort = 'recent' | 'rating' | 'rating-asc';
+
 export function fetchWatchlist(
   page = 1,
   limit = 50,
+  sort: WatchlistSort = 'recent',
 ): Promise<PaginatedWatchlistResponse> {
   return apiFetch<PaginatedWatchlistResponse>(
-    `/watchlist?page=${page}&limit=${limit}`,
+    `/watchlist?page=${page}&limit=${limit}&sort=${sort}`,
   );
 }
 

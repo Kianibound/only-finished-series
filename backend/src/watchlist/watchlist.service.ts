@@ -7,6 +7,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { AddWatchlistItemDto } from './dto/add-watchlist-item.dto';
 import type { ListWatchlistQueryDto } from './dto/list-watchlist-query.dto';
+import type { WatchlistSort } from './dto/list-watchlist-query.dto';
 import type {
   AddWatchlistResponse,
   PaginatedWatchlistResponse,
@@ -34,6 +35,28 @@ const WATCHLIST_SERIES_SELECT = {
   posterPath: true,
   backdropPath: true,
 } satisfies Prisma.SeriesSelect;
+
+function buildOrderBy(
+  sort: WatchlistSort | undefined,
+): Prisma.WatchlistItemOrderByWithRelationInput[] {
+  switch (sort) {
+    case 'rating':
+      return [
+        { series: { voteAverage: 'desc' } },
+        { series: { voteCount: 'desc' } },
+        { id: 'asc' },
+      ];
+    case 'rating-asc':
+      return [
+        { series: { voteAverage: 'asc' } },
+        { series: { voteCount: 'desc' } },
+        { id: 'asc' },
+      ];
+    case 'recent':
+    default:
+      return [{ createdAt: 'desc' }, { id: 'desc' }];
+  }
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -89,7 +112,7 @@ export class WatchlistService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.watchlistItem.findMany({
         where: { userId },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: buildOrderBy(query.sort),
         skip: (page - 1) * limit,
         take: limit,
         select: {

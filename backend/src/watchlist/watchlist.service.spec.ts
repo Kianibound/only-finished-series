@@ -87,6 +87,40 @@ describe('WatchlistService', () => {
     });
   });
 
+  it('sorts by rating in both directions with stable tie-breakers', async () => {
+    watchlistFindMany.mockResolvedValue([]);
+    watchlistCount.mockResolvedValue(0);
+
+    await service.list(7, { sort: 'rating' });
+    expect(watchlistFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { series: { voteAverage: 'desc' } },
+          { series: { voteCount: 'desc' } },
+          { id: 'asc' },
+        ],
+      }),
+    );
+
+    await service.list(7, { sort: 'rating-asc' });
+    expect(watchlistFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { series: { voteAverage: 'asc' } },
+          { series: { voteCount: 'desc' } },
+          { id: 'asc' },
+        ],
+      }),
+    );
+
+    await service.list(7, { sort: 'recent' });
+    expect(watchlistFindMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+  });
+
   it('removes only the caller own item', async () => {
     watchlistDeleteMany.mockResolvedValue({ count: 1 });
 

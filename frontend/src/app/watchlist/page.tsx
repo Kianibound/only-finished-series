@@ -10,9 +10,19 @@ import { WatchlistCard } from '@/components/watchlist-card';
 import { ApiError } from '@/lib/api-client';
 import type { SeriesSummary } from '@/lib/series-api';
 import { useCurrentUser } from '@/lib/use-current-user';
-import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
+import {
+  fetchWatchlist,
+  removeFromWatchlist,
+  type WatchlistSort,
+} from '@/lib/watchlist-api';
 
 const PAGE_LIMIT = 20;
+
+const SORT_OPTIONS: Array<{ value: WatchlistSort; label: string }> = [
+  { value: 'rating', label: 'Highest rating' },
+  { value: 'rating-asc', label: 'Lowest rating' },
+  { value: 'recent', label: 'Recently added' },
+];
 
 export default function WatchlistPage() {
   const router = useRouter();
@@ -29,6 +39,7 @@ export default function WatchlistPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<WatchlistSort>('recent');
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -55,7 +66,7 @@ export default function WatchlistPage() {
       setTotalPages(0);
 
       try {
-        const result = await fetchWatchlist(1, PAGE_LIMIT);
+        const result = await fetchWatchlist(1, PAGE_LIMIT, sort);
 
         if (token !== requestTokenRef.current) {
           return;
@@ -84,7 +95,7 @@ export default function WatchlistPage() {
     }
 
     void loadInitialPage();
-  }, [router, user]);
+  }, [router, sort, user]);
 
   const loadMore = useCallback(async () => {
     if (
@@ -103,7 +114,7 @@ export default function WatchlistPage() {
     setError(null);
 
     try {
-      const result = await fetchWatchlist(page + 1, PAGE_LIMIT);
+      const result = await fetchWatchlist(page + 1, PAGE_LIMIT, sort);
 
       if (token !== requestTokenRef.current) {
         return;
@@ -147,7 +158,7 @@ export default function WatchlistPage() {
         setLoadingMore(false);
       }
     }
-  }, [loading, page, router, series.length, totalPages, user]);
+  }, [loading, page, router, series.length, sort, totalPages, user]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -233,9 +244,32 @@ export default function WatchlistPage() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Saved for later
           </h1>
-          <p className="mt-2 text-sm text-zinc-400">
-            {total.toLocaleString()} series saved.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-zinc-400">
+              {total.toLocaleString()} series in your watchlist
+            </p>
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Sort watchlist"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setSort(option.value)}
+                  aria-pressed={sort === option.value}
+                  className={
+                    sort === option.value
+                      ? 'rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white'
+                      : 'rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-emerald-500'
+                  }
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         {error ? (
@@ -248,21 +282,22 @@ export default function WatchlistPage() {
         ) : null}
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }, (_, index) => (
               <div
                 key={index}
-                className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900"
+                className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900 sm:h-auto sm:aspect-[2/3]"
               />
             ))}
           </div>
         ) : series.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {series.map((item) => (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              {series.map((item, index) => (
                 <WatchlistCard
                   key={item.tmdbId}
                   series={item}
+                  number={index + 1}
                   removing={removingId === item.tmdbId}
                   onRemove={handleRemove}
                 />

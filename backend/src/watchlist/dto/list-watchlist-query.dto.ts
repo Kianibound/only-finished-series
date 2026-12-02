@@ -1,6 +1,10 @@
 import { Transform, Type } from 'class-transformer';
 import type { TransformFnParams } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+
+export const WATCHLIST_SORTS = ['recent', 'rating', 'rating-asc'] as const;
+
+export type WatchlistSort = (typeof WATCHLIST_SORTS)[number];
 
 export class ListWatchlistQueryDto {
   @IsOptional()
@@ -27,4 +31,8 @@ export class ListWatchlistQueryDto {
   @Min(1)
   @Max(50)
   limit?: number;
+
+  @IsOptional()
+  @IsIn(WATCHLIST_SORTS)
+  sort?: WatchlistSort;
 }
