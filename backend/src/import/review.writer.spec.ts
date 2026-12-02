@@ -12,6 +12,7 @@ const series: SeriesImportData = {
   tmdbId: 1396,
   title: 'Breaking Bad',
   originalTitle: 'Breaking Bad',
+  originalLanguage: 'en',
   persianTitle: null,
   overview: 'A chemistry teacher turns to crime.',
   overviewFa: null,

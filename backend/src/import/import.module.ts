@@ -6,6 +6,7 @@ import { CreditsService } from './credits.service';
 import { ImportReviewService } from './import-review.service';
 import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
+import { LanguageBackfillService } from './language-backfill.service';
 import { OmdbClient } from './omdb.client';
 import { TmdbClient } from './tmdb.client';
 import { TrailerBackfillService } from './trailer-backfill.service';
@@ -27,6 +28,7 @@ import { TvmazeClient } from './tvmaze.client';
     ImportReviewService,
     ImportVerificationService,
     ImportService,
+    LanguageBackfillService,
     TrailerBackfillService,
   ],
 })

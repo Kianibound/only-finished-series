@@ -46,6 +46,13 @@ describe('ListSeriesQueryDto', () => {
     expect(dto.sort).toBe('rating-asc');
   });
 
+  it('accepts the virtual anime genre slug', async () => {
+    const { dto, errors } = await parseQuery({ genre: 'anime' });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.genre).toEqual(['anime']);
+  });
+
   it('accepts repeatable slugs', async () => {
     const { dto, errors } = await parseQuery({
       genre: ['drama', 'crime'],

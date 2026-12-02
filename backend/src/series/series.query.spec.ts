@@ -59,6 +59,46 @@ describe('buildSeriesWhere', () => {
     expect(where.genres).toBeUndefined();
     expect(where.networks).toBeUndefined();
   });
+
+  it('filters anime as Japanese animation', () => {
+    const where = buildSeriesWhere({ genre: ['anime'] });
+
+    expect(where.AND).toEqual([
+      { genres: { some: { slug: 'animation' } } },
+      { originalLanguage: 'ja' },
+    ]);
+    expect(where.genres).toBeUndefined();
+  });
+
+  it('filters Animation as non-Japanese or unknown-language animation', () => {
+    const where = buildSeriesWhere({ genre: ['animation'] });
+
+    expect(where.AND).toEqual([
+      { genres: { some: { slug: 'animation' } } },
+      {
+        OR: [{ originalLanguage: { not: 'ja' } }, { originalLanguage: null }],
+      },
+    ]);
+  });
+
+  it('lets anime win when both anime and animation are requested', () => {
+    const where = buildSeriesWhere({ genre: ['anime', 'animation'] });
+
+    expect(where.AND).toEqual([
+      { genres: { some: { slug: 'animation' } } },
+      { originalLanguage: 'ja' },
+    ]);
+  });
+
+  it('combines anime with other genres', () => {
+    const where = buildSeriesWhere({ genre: ['anime', 'drama'] });
+
+    expect(where.AND).toEqual([
+      { genres: { some: { slug: { in: ['drama'] } } } },
+      { genres: { some: { slug: 'animation' } } },
+      { originalLanguage: 'ja' },
+    ]);
+  });
 });
 
 describe('buildSeriesOrderBy', () => {

@@ -39,11 +39,39 @@ export function buildSeriesWhere(
   }
 
   if (query.genre && query.genre.length > 0) {
-    where.genres = {
-      some: {
-        slug: { in: query.genre },
-      },
-    };
+    const hasAnime = query.genre.includes('anime');
+    const hasAnimation = query.genre.includes('animation');
+
+    if (!hasAnime && !hasAnimation) {
+      where.genres = {
+        some: {
+          slug: { in: query.genre },
+        },
+      };
+    } else {
+      const otherGenres = query.genre.filter(
+        (slug) => slug !== 'anime' && slug !== 'animation',
+      );
+      const genreFilters: Prisma.SeriesWhereInput[] = [];
+
+      if (otherGenres.length > 0) {
+        genreFilters.push({
+          genres: { some: { slug: { in: otherGenres } } },
+        });
+      }
+
+      if (hasAnime) {
+        genreFilters.push({ genres: { some: { slug: 'animation' } } });
+        genreFilters.push({ originalLanguage: 'ja' });
+      } else {
+        genreFilters.push({ genres: { some: { slug: 'animation' } } });
+        genreFilters.push({
+          OR: [{ originalLanguage: { not: 'ja' } }, { originalLanguage: null }],
+        });
+      }
+
+      where.AND = genreFilters;
+    }
   }
 
   if (query.network && query.network.length > 0) {

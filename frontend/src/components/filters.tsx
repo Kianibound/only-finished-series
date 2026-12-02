@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import type { Genre } from '@/lib/series-api';
 import { TOP_NETWORKS } from '@/lib/top-networks';
 
@@ -58,11 +59,21 @@ export function Filters({
             className={selectClass}
           >
             <option value="">All genres</option>
-            {genres.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
+            {genres.map((item) =>
+              item.slug === 'animation' ? (
+                <Fragment key="anime-animation">
+                  <option value="anime">Anime</option>
+                  <option value={item.slug}>{item.name}</option>
+                </Fragment>
+              ) : (
+                <option key={item.slug} value={item.slug}>
+                  {item.name}
+                </option>
+              ),
+            )}
+            {genres.some((item) => item.slug === 'animation') ? null : (
+              <option value="anime">Anime</option>
+            )}
           </select>
         </label>
 

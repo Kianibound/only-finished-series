@@ -39,6 +39,7 @@ export interface SeriesImportData {
   tmdbId: number;
   title: string;
   originalTitle: string;
+  originalLanguage: string | null;
   persianTitle: null;
   overview: string;
   overviewFa: null;

@@ -421,6 +421,7 @@ export class ImportService {
     const data = {
       title: series.title,
       originalTitle: series.originalTitle,
+      originalLanguage: series.originalLanguage,
       persianTitle: series.persianTitle,
       overview: series.overview,
       overviewFa: series.overviewFa,

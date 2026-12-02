@@ -241,6 +241,7 @@ export function mapTmdbSeries(
       tmdbId: details.id,
       title,
       originalTitle,
+      originalLanguage: details.original_language?.trim() || null,
       persianTitle: null,
       overview: details.overview.trim(),
       overviewFa: null,
