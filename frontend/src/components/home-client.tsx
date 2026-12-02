@@ -293,6 +293,15 @@ export function HomeClient() {
     router.replace('/', { scroll: false });
   }
 
+  function handleFind() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('q');
+    params.delete('page');
+    const query = params.toString();
+
+    router.push(query ? `/browse?${query}` : '/browse');
+  }
+
   return (
     <div className="min-h-screen">
       <SiteHeader searchQuery={urlQ} />
@@ -306,6 +315,35 @@ export function HomeClient() {
       <main className="mx-auto max-w-7xl px-4 py-8">
         <div className="mb-6 max-w-2xl">
           <SearchBox key={urlQ} initialQuery={urlQ} onSearch={handleSearch} />
+        </div>
+
+        <div className="mb-8">
+          <Filters
+            genre={textParam(searchParams.get('genre'))}
+            network={textParam(searchParams.get('network'))}
+            type={textParam(searchParams.get('type'))}
+            year={textParam(searchParams.get('year'))}
+            minRating={textParam(searchParams.get('minRating'))}
+            sort={textParam(searchParams.get('sort')) || 'popular'}
+            genres={genres}
+            networks={networks}
+            onGenreChange={(value) =>
+              updateParams({ genre: value || undefined })
+            }
+            onNetworkChange={(value) =>
+              updateParams({ network: value || undefined })
+            }
+            onTypeChange={(value) => updateParams({ type: value || undefined })}
+            onYearChange={(value) => updateParams({ year: value || undefined })}
+            onMinRatingChange={(value) =>
+              updateParams({ minRating: value || undefined })
+            }
+            onSortChange={(value) =>
+              updateParams({ sort: value === 'popular' ? undefined : value })
+            }
+            onReset={handleReset}
+            onFind={handleFind}
+          />
         </div>
 
         {urlQ ? (
@@ -358,34 +396,6 @@ export function HomeClient() {
         ) : null}
 
         <HomeRails />
-
-        <div className="mt-12">
-          <Filters
-            genre={textParam(searchParams.get('genre'))}
-            network={textParam(searchParams.get('network'))}
-            type={textParam(searchParams.get('type'))}
-            year={textParam(searchParams.get('year'))}
-            minRating={textParam(searchParams.get('minRating'))}
-            sort={textParam(searchParams.get('sort')) || 'popular'}
-            genres={genres}
-            networks={networks}
-            onGenreChange={(value) =>
-              updateParams({ genre: value || undefined })
-            }
-            onNetworkChange={(value) =>
-              updateParams({ network: value || undefined })
-            }
-            onTypeChange={(value) => updateParams({ type: value || undefined })}
-            onYearChange={(value) => updateParams({ year: value || undefined })}
-            onMinRatingChange={(value) =>
-              updateParams({ minRating: value || undefined })
-            }
-            onSortChange={(value) =>
-              updateParams({ sort: value === 'popular' ? undefined : value })
-            }
-            onReset={handleReset}
-          />
-        </div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-sm text-zinc-400">

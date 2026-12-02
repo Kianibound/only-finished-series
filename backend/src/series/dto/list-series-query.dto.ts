@@ -12,7 +12,13 @@ import {
   Min,
 } from 'class-validator';
 
-export const SERIES_SORTS = ['popular', 'rating', 'newest', 'oldest'] as const;
+export const SERIES_SORTS = [
+  'popular',
+  'rating',
+  'rating-asc',
+  'newest',
+  'oldest',
+] as const;
 
 export type SeriesSort = (typeof SERIES_SORTS)[number];
 

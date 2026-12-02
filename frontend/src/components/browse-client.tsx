@@ -4,17 +4,35 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BackToHome } from '@/components/back-to-home';
+import { Filters } from '@/components/filters';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { getBrowseCategory, type BrowseCategory } from '@/lib/home-categories';
 import {
+  fetchGenres,
+  fetchNetworks,
   fetchSeries,
+  type Genre,
+  type Network,
   type SeriesListParams,
   type SeriesSummary,
 } from '@/lib/series-api';
 
 const PAGE_LIMIT = 20;
+
+interface FilterOverrides {
+  genre?: string;
+  network?: string;
+  type?: string;
+  year?: string;
+  minRating?: string;
+  sort?: string;
+}
+
+function textParam(value: string | null): string {
+  return value ?? '';
+}
 
 function categoryParams(
   category: BrowseCategory,
@@ -23,6 +41,26 @@ function categoryParams(
   return category.ratingChips
     ? { ...category.params, minRating: threshold }
     : category.params;
+}
+
+function buildParams(
+  category: BrowseCategory,
+  threshold: number,
+  overrides: FilterOverrides,
+): SeriesListParams {
+  const base = categoryParams(category, threshold);
+
+  return {
+    ...base,
+    genre: overrides.genre || base.genre,
+    network: overrides.network || base.network,
+    type: overrides.type || base.type,
+    year: overrides.year ? Number(overrides.year) : base.year,
+    minRating: overrides.minRating
+      ? Number(overrides.minRating)
+      : base.minRating,
+    sort: overrides.sort || base.sort,
+  };
 }
 
 export function BrowseClient() {
@@ -36,10 +74,19 @@ export function BrowseClient() {
     : (category.params.minRating ?? 8);
   const title = category.ratingChips ? `Rating ${threshold}+` : category.title;
 
+  const genreFilter = textParam(searchParams.get('genre'));
+  const networkFilter = textParam(searchParams.get('network'));
+  const typeFilter = textParam(searchParams.get('type'));
+  const yearFilter = textParam(searchParams.get('year'));
+  const minRatingFilter = textParam(searchParams.get('minRating'));
+  const sortFilter = textParam(searchParams.get('sort'));
+
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const requestTokenRef = useRef(0);
   const loadingMoreRef = useRef(false);
 
+  const [genres, setGenres] = useState<Genre[]>([]);
+  const [networks, setNetworks] = useState<Network[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -47,6 +94,28 @@ export function BrowseClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([fetchGenres(), fetchNetworks()])
+      .then(([genreList, networkList]) => {
+        if (!cancelled) {
+          setGenres(genreList);
+          setNetworks(networkList);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGenres([]);
+          setNetworks([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const token = requestTokenRef.current + 1;
@@ -71,7 +140,14 @@ export function BrowseClient() {
 
       try {
         const result = await fetchSeries({
-          ...categoryParams(activeCategory, activeThreshold),
+          ...buildParams(activeCategory, activeThreshold, {
+            genre: genreFilter,
+            network: networkFilter,
+            type: typeFilter,
+            year: yearFilter,
+            minRating: minRatingFilter,
+            sort: sortFilter,
+          }),
           page: 1,
           limit: PAGE_LIMIT,
         });
@@ -96,7 +172,16 @@ export function BrowseClient() {
     }
 
     void loadInitialPage();
-  }, [categoryKey, requestedThreshold]);
+  }, [
+    categoryKey,
+    requestedThreshold,
+    genreFilter,
+    networkFilter,
+    typeFilter,
+    yearFilter,
+    minRatingFilter,
+    sortFilter,
+  ]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -132,7 +217,14 @@ export function BrowseClient() {
 
       try {
         const result = await fetchSeries({
-          ...categoryParams(activeCategory, activeThreshold),
+          ...buildParams(activeCategory, activeThreshold, {
+            genre: genreFilter,
+            network: networkFilter,
+            type: typeFilter,
+            year: yearFilter,
+            minRating: minRatingFilter,
+            sort: sortFilter,
+          }),
           page: page + 1,
           limit: PAGE_LIMIT,
         });
@@ -196,13 +288,50 @@ export function BrowseClient() {
     requestedThreshold,
     series.length,
     totalPages,
+    genreFilter,
+    networkFilter,
+    typeFilter,
+    yearFilter,
+    minRatingFilter,
+    sortFilter,
   ]);
 
-  function selectThreshold(value: number) {
+  function updateParams(updates: Record<string, string | undefined>) {
     const params = new URLSearchParams(searchParams.toString());
-    params.set('category', category.key);
-    params.set('minRating', String(value));
-    router.replace(`/browse?${params.toString()}`, { scroll: false });
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined || value === '') {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+
+    params.delete('page');
+
+    const query = params.toString();
+    router.replace(query ? `/browse?${query}` : '/browse', { scroll: false });
+  }
+
+  function selectThreshold(value: number) {
+    updateParams({ minRating: String(value) });
+  }
+
+  function resetFilters() {
+    updateParams({
+      genre: undefined,
+      network: undefined,
+      type: undefined,
+      year: undefined,
+      minRating: undefined,
+      sort: undefined,
+    });
+  }
+
+  function handleFind() {
+    document
+      .getElementById('browse-results')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   return (
@@ -243,7 +372,39 @@ export function BrowseClient() {
           </div>
         ) : null}
 
-        <div className="mt-6 flex items-center justify-between gap-3">
+        <div className="mt-5">
+          <Filters
+            genre={genreFilter}
+            network={networkFilter}
+            type={typeFilter}
+            year={yearFilter}
+            minRating={minRatingFilter}
+            sort={sortFilter || 'popular'}
+            genres={genres}
+            networks={networks}
+            onGenreChange={(value) =>
+              updateParams({ genre: value || undefined })
+            }
+            onNetworkChange={(value) =>
+              updateParams({ network: value || undefined })
+            }
+            onTypeChange={(value) => updateParams({ type: value || undefined })}
+            onYearChange={(value) => updateParams({ year: value || undefined })}
+            onMinRatingChange={(value) =>
+              updateParams({ minRating: value || undefined })
+            }
+            onSortChange={(value) =>
+              updateParams({ sort: value === 'popular' ? undefined : value })
+            }
+            onReset={resetFilters}
+            onFind={handleFind}
+          />
+        </div>
+
+        <div
+          id="browse-results"
+          className="mt-6 flex items-center justify-between gap-3"
+        >
           <p className="text-sm text-zinc-400">
             {loading ? 'Loading series…' : `${total.toLocaleString()} series`}
           </p>
@@ -293,7 +454,7 @@ export function BrowseClient() {
           <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
             <h2 className="text-lg font-semibold">No series found</h2>
             <p className="mt-2 text-sm text-zinc-400">
-              There are no series in this category.
+              There are no series matching these filters.
             </p>
             <Link
               href="/"

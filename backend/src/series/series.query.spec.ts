@@ -78,6 +78,14 @@ describe('buildSeriesOrderBy', () => {
     ]);
   });
 
+  it('sorts by rating ascending', () => {
+    expect(buildSeriesOrderBy('rating-asc')).toEqual([
+      { voteAverage: 'asc' },
+      { voteCount: 'desc' },
+      { id: 'asc' },
+    ]);
+  });
+
   it('sorts newest and oldest by first air year with nulls last', () => {
     expect(buildSeriesOrderBy('newest')).toEqual([
       { firstAirYear: { sort: 'desc', nulls: 'last' } },

@@ -18,6 +18,7 @@ interface FiltersProps {
   onMinRatingChange: (value: string) => void;
   onSortChange: (value: string) => void;
   onReset: () => void;
+  onFind?: () => void;
 }
 
 const selectClass =
@@ -39,6 +40,7 @@ export function Filters({
   onMinRatingChange,
   onSortChange,
   onReset,
+  onFind,
 }: FiltersProps) {
   const currentYear = new Date().getFullYear();
   const years = Array.from(
@@ -137,13 +139,25 @@ export function Filters({
           >
             <option value="popular">Most popular</option>
             <option value="rating">Highest rated</option>
+            <option value="rating-asc">Lowest rated</option>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
           </select>
         </label>
       </div>
 
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        {onFind ? (
+          <button
+            type="button"
+            onClick={onFind}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+          >
+            Find series
+          </button>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={onReset}

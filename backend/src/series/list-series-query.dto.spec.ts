@@ -39,6 +39,13 @@ describe('ListSeriesQueryDto', () => {
     expect(dto.maxVotes).toBe(499);
   });
 
+  it('accepts the ascending rating sort', async () => {
+    const { dto, errors } = await parseQuery({ sort: 'rating-asc' });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.sort).toBe('rating-asc');
+  });
+
   it('accepts repeatable slugs', async () => {
     const { dto, errors } = await parseQuery({
       genre: ['drama', 'crime'],

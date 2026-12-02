@@ -63,6 +63,8 @@ export function buildSeriesOrderBy(
   switch (sort) {
     case 'rating':
       return [{ voteAverage: 'desc' }, { voteCount: 'desc' }, { id: 'asc' }];
+    case 'rating-asc':
+      return [{ voteAverage: 'asc' }, { voteCount: 'desc' }, { id: 'asc' }];
     case 'newest':
       return [
         { firstAirYear: { sort: 'desc', nulls: 'last' } },
