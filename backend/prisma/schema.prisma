@@ -67,6 +67,8 @@ model Series {
   comments         Comment[]
   credits          Credit[]
   puzzles          Puzzle[]
+  dailyPicks       DailyPick[]
+  previousDailyPicks DailyPick[] @relation("DailyPickPreviousSeries")
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 }
@@ -134,6 +136,7 @@ model User {
   oauthAccounts  OAuthAccount[]
   shareEvents    ShareEvent[]
   puzzleAttempts PuzzleAttempt[]
+  dailyPicks     DailyPick[]
 }
 
 model OAuthAccount {
@@ -178,6 +181,24 @@ model WatchlistItem {
   createdAt DateTime @default(now())
 
   @@unique([userId, seriesId])
+}
+
+model DailyPick {
+  id               Int       @id @default(autoincrement())
+  userId           Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dayKey           String
+  seriesId         Int
+  series           Series    @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  previousSeriesId Int?
+  previousSeries   Series?   @relation("DailyPickPreviousSeries", fields: [previousSeriesId], references: [id], onDelete: SetNull)
+  acceptedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([userId, dayKey])
+  @@index([userId])
+  @@map("daily_picks")
 }
 
 model WatchedSeries {

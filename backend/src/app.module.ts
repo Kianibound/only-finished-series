@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { PicksModule } from './picks/picks.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
 import { SeriesModule } from './series/series.module';
 import { UsersModule } from './users/users.module';
@@ -47,6 +48,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     VerdictsModule,
     CommentsModule,
     PuzzlesModule,
+    PicksModule,
   ],
   providers: [
     {

@@ -13,6 +13,7 @@ import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
+import { DailyPickCard } from '@/components/daily-pick-card';
 import { PuzzleGame } from '@/components/puzzle-game';
 import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
@@ -804,7 +805,12 @@ function ProfileContent() {
               aria-labelledby="profile-tab-watchlist"
               className="mt-6"
             >
-              <div className="flex items-baseline justify-between gap-3">
+              <DailyPickCard
+                watchlistTotal={watchlistTotal}
+                watchlistLoading={watchlistLoading}
+              />
+
+              <div className="mt-6 flex items-baseline justify-between gap-3">
                 <h2 className="text-lg font-semibold">Your watchlist</h2>
                 <span className="text-xs text-zinc-400">
                   {watchlistTotal} saved
