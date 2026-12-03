@@ -20,6 +20,7 @@ import type {
 } from '@/lib/series-detail-data';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
+import { UserAvatar } from '@/components/user-avatar';
 
 const PAGE_LIMIT = 20;
 const COMMENT_MAX_LENGTH = 5000;
@@ -168,6 +169,7 @@ function CommentCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
+            <UserAvatar userId={comment.user.id} size="xs" />
             <p className="text-sm font-medium text-zinc-200">
               {comment.user.name ?? 'Reader'}
             </p>

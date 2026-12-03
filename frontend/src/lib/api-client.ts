@@ -1,8 +1,16 @@
+export interface UserAvatar {
+  source: 'starter' | 'upload' | 'provider' | string;
+  starter: string | null;
+  providerUrl: string | null;
+  version: string;
+}
+
 export interface UserProfile {
   id: number;
   email: string;
   name: string | null;
   createdAt: string;
+  avatar?: UserAvatar;
 }
 
 export class ApiError extends Error {
@@ -16,6 +24,8 @@ export class ApiError extends Error {
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+
+export const API_BASE_URL = API_URL;
 
 function readErrorMessage(data: unknown): string {
   if (typeof data === 'object' && data !== null && 'message' in data) {
@@ -41,7 +51,7 @@ async function sendRequest(
 ): Promise<Response> {
   const headers = new Headers(init.headers);
 
-  if (!headers.has('Content-Type')) {
+  if (!headers.has('Content-Type') && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 

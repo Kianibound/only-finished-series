@@ -32,3 +32,6 @@ frontend/AGENTS.md
 
 # Generated importer review list
 backend/data/
+
+# Local avatar uploads
+backend/uploads/

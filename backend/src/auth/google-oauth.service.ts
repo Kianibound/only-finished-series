@@ -25,6 +25,7 @@ interface GoogleUserInfo {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  picture?: string | null;
 }
 
 @Injectable()
@@ -97,6 +98,7 @@ export class GoogleOAuthService implements OAuthProviderService {
         email: profile.email?.trim().toLowerCase() ?? null,
         emailVerified: profile.email_verified === true,
         name: profile.name?.trim() || null,
+        photoUrl: profile.picture?.trim() || null,
       };
     } catch (error) {
       if (error instanceof HttpException) {

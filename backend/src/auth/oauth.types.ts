@@ -3,6 +3,7 @@ export interface OAuthProfile {
   email: string | null;
   emailVerified: boolean;
   name: string | null;
+  photoUrl: string | null;
 }
 
 export interface OAuthProviderConfig {

@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { OAuthProvider } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { randomStarterAvatar } from '../users/avatar.constants';
 import type { UserProfile } from '../users/users.types';
 import { AuthService } from './auth.service';
 import type { AuthSession } from './auth.types';
@@ -105,7 +106,19 @@ export class OAuthService {
     );
 
     if (existingAccount) {
-      return existingAccount;
+      if (existingAccount.photoUrl !== profile.photoUrl) {
+        await this.prisma.oAuthAccount.update({
+          where: {
+            provider_providerAccountId: {
+              provider,
+              providerAccountId: profile.providerAccountId,
+            },
+          },
+          data: { photoUrl: profile.photoUrl },
+        });
+      }
+
+      return existingAccount.user;
     }
 
     const existingUser = await this.prisma.user.findUnique({
@@ -118,6 +131,7 @@ export class OAuthService {
         provider,
         profile.providerAccountId,
         existingUser.id,
+        profile.photoUrl,
       );
 
       return existingUser;
@@ -129,10 +143,13 @@ export class OAuthService {
           email,
           passwordHash: null,
           name: profile.name ?? 'Reader',
+          avatarSource: 'starter',
+          avatarStarter: randomStarterAvatar(),
           oauthAccounts: {
             create: {
               provider,
               providerAccountId: profile.providerAccountId,
+              photoUrl: profile.photoUrl,
             },
           },
         },
@@ -149,7 +166,7 @@ export class OAuthService {
       );
 
       if (account) {
-        return account;
+        return account.user;
       }
 
       const user = await this.prisma.user.findUnique({
@@ -168,34 +185,47 @@ export class OAuthService {
   private async findAccount(
     provider: OAuthProvider,
     providerAccountId: string,
-  ): Promise<UserProfile | null> {
+  ): Promise<{ user: UserProfile; photoUrl: string | null } | null> {
     const account = await this.prisma.oAuthAccount.findUnique({
       where: {
         provider_providerAccountId: { provider, providerAccountId },
       },
       select: {
+        photoUrl: true,
         user: {
           select: { id: true, email: true, name: true, createdAt: true },
         },
       },
     });
 
-    return account?.user ?? null;
+    if (!account) {
+      return null;
+    }
+
+    return { user: account.user, photoUrl: account.photoUrl };
   }
 
   private async linkAccount(
     provider: OAuthProvider,
     providerAccountId: string,
     userId: number,
+    photoUrl: string | null,
   ): Promise<void> {
     try {
       await this.prisma.oAuthAccount.create({
-        data: { provider, providerAccountId, userId },
+        data: { provider, providerAccountId, userId, photoUrl },
       });
     } catch (error) {
       if (!isUniqueConstraintError(error)) {
         throw error;
       }
+
+      await this.prisma.oAuthAccount.update({
+        where: {
+          provider_providerAccountId: { provider, providerAccountId },
+        },
+        data: { photoUrl },
+      });
     }
   }
 }

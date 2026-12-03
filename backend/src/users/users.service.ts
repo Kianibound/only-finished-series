@@ -1,13 +1,27 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { User } from '../generated/prisma/client';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import {
+  ANONYMOUS_AVATAR,
+  AVATAR_MIME_TYPES,
+  isStarterAvatar,
+  MAX_AVATAR_BYTES,
+  randomStarterAvatar,
+} from './avatar.constants';
 import type {
   ContributionFamily,
   ContributionFamilyKey,
   ContributionTier,
   ContributionsResponse,
   UserProfile,
+  UserProfileWithAvatar,
 } from './users.types';
 
 const USER_PROFILE_SELECT = {
@@ -15,7 +29,23 @@ const USER_PROFILE_SELECT = {
   email: true,
   name: true,
   createdAt: true,
+  avatarSource: true,
+  avatarStarter: true,
+  updatedAt: true,
 } satisfies Prisma.UserSelect;
+
+interface ProfileRow extends UserProfile {
+  avatarSource: string;
+  avatarStarter: string | null;
+  updatedAt: Date;
+}
+
+export interface UploadedAvatarFile {
+  buffer: Buffer;
+  mimetype: string;
+  size: number;
+  originalname: string;
+}
 
 interface TierRule {
   tier: ContributionTier;
@@ -42,6 +72,21 @@ const PARTICIPATION_TIERS: TierRule[] = [
   { tier: 'Gold', at: 25 },
   { tier: 'Platinum', at: 50 },
 ];
+
+function uploadRoot(): string {
+  return process.env.UPLOAD_DIR?.trim() || join(process.cwd(), 'uploads');
+}
+
+function webBaseUrl(): string {
+  return (process.env.WEB_BASE_URL?.trim() || 'http://localhost:3001').replace(
+    /\/+$/,
+    '',
+  );
+}
+
+function avatarFilePath(userId: number): string {
+  return join(uploadRoot(), 'avatars', String(userId));
+}
 
 function buildFamily(
   key: ContributionFamilyKey,
@@ -83,12 +128,16 @@ export class UsersService {
     name: string;
   }): Promise<UserProfile> {
     return this.prisma.user.create({
-      data,
+      data: {
+        ...data,
+        avatarSource: 'starter',
+        avatarStarter: randomStarterAvatar(),
+      },
       select: USER_PROFILE_SELECT,
     });
   }
 
-  async getProfile(userId: number): Promise<UserProfile> {
+  async getProfile(userId: number): Promise<UserProfileWithAvatar> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: USER_PROFILE_SELECT,
@@ -98,15 +147,131 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    return user;
+    return this.withAvatar(user);
   }
 
-  async updateName(userId: number, name: string): Promise<UserProfile> {
-    return this.prisma.user.update({
+  async updateName(
+    userId: number,
+    name: string,
+  ): Promise<UserProfileWithAvatar> {
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: { name },
       select: USER_PROFILE_SELECT,
     });
+
+    return this.withAvatar(user);
+  }
+
+  async setAvatar(
+    userId: number,
+    source: 'starter' | 'provider',
+    starter?: string,
+  ): Promise<UserProfileWithAvatar> {
+    if (source === 'starter') {
+      if (!starter || !isStarterAvatar(starter)) {
+        throw new BadRequestException('Unknown starter avatar');
+      }
+
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { avatarSource: 'starter', avatarStarter: starter },
+      });
+    } else {
+      const providerPhoto = await this.findProviderPhoto(userId);
+
+      if (!providerPhoto) {
+        throw new BadRequestException('No provider photo available');
+      }
+
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { avatarSource: 'provider' },
+      });
+    }
+
+    return this.getProfile(userId);
+  }
+
+  async uploadAvatar(
+    userId: number,
+    file: UploadedAvatarFile | undefined,
+  ): Promise<UserProfileWithAvatar> {
+    if (!file || file.size === 0) {
+      throw new BadRequestException('No image uploaded');
+    }
+
+    if (!(AVATAR_MIME_TYPES as readonly string[]).includes(file.mimetype)) {
+      throw new BadRequestException('Unsupported image type');
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
+      throw new BadRequestException('Image is too large');
+    }
+
+    const directory = join(uploadRoot(), 'avatars');
+    await mkdir(directory, { recursive: true });
+    await writeFile(avatarFilePath(userId), file.buffer);
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        avatarSource: 'upload',
+        avatarUploadMime: file.mimetype,
+      },
+    });
+
+    return this.getProfile(userId);
+  }
+
+  async resolveAvatar(
+    userId: number,
+  ): Promise<{ redirectUrl: string } | { buffer: Buffer; mime: string }> {
+    const anonymousUrl = `${webBaseUrl()}/avatars/${ANONYMOUS_AVATAR}`;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        avatarSource: true,
+        avatarStarter: true,
+        avatarUploadMime: true,
+      },
+    });
+
+    if (!user) {
+      return { redirectUrl: anonymousUrl };
+    }
+
+    if (user.avatarSource === 'upload') {
+      try {
+        return {
+          buffer: await readFile(avatarFilePath(userId)),
+          mime: user.avatarUploadMime ?? 'application/octet-stream',
+        };
+      } catch {
+        return { redirectUrl: anonymousUrl };
+      }
+    }
+
+    if (
+      user.avatarSource === 'starter' &&
+      user.avatarStarter &&
+      isStarterAvatar(user.avatarStarter)
+    ) {
+      return {
+        redirectUrl: `${webBaseUrl()}/avatars/${user.avatarStarter}`,
+      };
+    }
+
+    if (user.avatarSource === 'provider') {
+      const providerPhoto = await this.findProviderPhoto(userId);
+
+      if (providerPhoto) {
+        return { redirectUrl: providerPhoto };
+      }
+    }
+
+    return { redirectUrl: anonymousUrl };
   }
 
   async getContributions(userId: number): Promise<ContributionsResponse> {
@@ -123,6 +288,33 @@ export class UsersService {
         buildFamily('puzzles', 0, PARTICIPATION_TIERS),
         buildFamily('shares', shares, PARTICIPATION_TIERS),
       ],
+    };
+  }
+
+  private async findProviderPhoto(userId: number): Promise<string | null> {
+    const account = await this.prisma.oAuthAccount.findFirst({
+      where: { userId, photoUrl: { not: null } },
+      orderBy: { id: 'desc' },
+      select: { photoUrl: true },
+    });
+
+    return account?.photoUrl ?? null;
+  }
+
+  private async withAvatar(user: ProfileRow): Promise<UserProfileWithAvatar> {
+    const providerUrl = await this.findProviderPhoto(user.id);
+
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      createdAt: user.createdAt,
+      avatar: {
+        source: user.avatarSource,
+        starter: user.avatarStarter,
+        providerUrl,
+        version: user.updatedAt.toISOString(),
+      },
     };
   }
 }

@@ -47,7 +47,11 @@ describe('AuthService', () => {
     passwordHash: 'hash',
     name: 'Reader',
     role: 'USER',
+    avatarSource: 'starter',
+    avatarStarter: 'dark-raincoat.webp',
+    avatarUploadMime: null,
     createdAt: new Date(),
+    updatedAt: new Date(),
   };
 
   const service = new AuthService(

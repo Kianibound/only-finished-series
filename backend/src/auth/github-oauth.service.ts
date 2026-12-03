@@ -26,6 +26,7 @@ interface GitHubUser {
   login?: string;
   name?: string | null;
   email?: string | null;
+  avatar_url?: string | null;
 }
 
 interface GitHubEmail {
@@ -110,6 +111,7 @@ export class GitHubOAuthService implements OAuthProviderService {
         email: verifiedEmail?.email?.trim().toLowerCase() ?? null,
         emailVerified: Boolean(verifiedEmail?.email),
         name: user.name?.trim() || user.login?.trim() || null,
+        photoUrl: user.avatar_url?.trim() || null,
       };
     } catch (error) {
       if (error instanceof HttpException) {

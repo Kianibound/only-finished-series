@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SearchBox } from '@/components/search-box';
+import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
 
@@ -69,6 +70,18 @@ export function SiteHeader({
           <nav aria-hidden="true" className="flex items-center gap-3 text-sm" />
         ) : user ? (
           <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
+            <Link
+              href="/profile"
+              aria-label="Your profile"
+              className="rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <UserAvatar
+                userId={user.id}
+                version={user.avatar?.version}
+                size="sm"
+                alt="Your avatar"
+              />
+            </Link>
             <Link
               href="/profile"
               className="rounded-lg bg-zinc-100 px-3 py-2 font-medium text-zinc-900 transition hover:bg-white"

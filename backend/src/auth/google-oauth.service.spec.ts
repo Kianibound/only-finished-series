@@ -49,6 +49,7 @@ describe('GoogleOAuthService', () => {
             email: 'Reader@Example.com',
             email_verified: true,
             name: 'Reader',
+            picture: 'https://google.example/photo.jpg',
           }),
           { status: 200 },
         ),
@@ -63,6 +64,7 @@ describe('GoogleOAuthService', () => {
       email: 'reader@example.com',
       emailVerified: true,
       name: 'Reader',
+      photoUrl: 'https://google.example/photo.jpg',
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

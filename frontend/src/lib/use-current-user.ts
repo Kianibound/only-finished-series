@@ -47,6 +47,11 @@ export function invalidateAuthCache(): void {
   cache = null;
 }
 
+export function refreshCurrentUser(): void {
+  cache = null;
+  void loadAuth(true);
+}
+
 export function useCurrentUser() {
   const [user, setUser] = useState<UserProfile | null>(cache?.user ?? null);
   const [loading, setLoading] = useState(cache === null);

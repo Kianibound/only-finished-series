@@ -16,6 +16,7 @@ const profile: OAuthProfile = {
   email: 'Reader@Example.com',
   emailVerified: true,
   name: 'Reader',
+  photoUrl: 'https://provider.example/photo.jpg',
 };
 
 const user = {
@@ -40,6 +41,7 @@ describe('OAuthService', () => {
   const stateDeleteMany = vi.fn();
   const accountFindUnique = vi.fn();
   const accountCreate = vi.fn();
+  const accountUpdate = vi.fn();
   const userFindUnique = vi.fn();
   const userCreate = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
@@ -72,6 +74,7 @@ describe('OAuthService', () => {
     oAuthAccount: {
       findUnique: accountFindUnique,
       create: accountCreate,
+      update: accountUpdate,
     },
     user: {
       findUnique: userFindUnique,
@@ -146,7 +149,10 @@ describe('OAuthService', () => {
   it('reuses the user for an existing OAuth account', async () => {
     storedState();
     google.exchangeCode.mockResolvedValue(profile);
-    accountFindUnique.mockResolvedValue({ user });
+    accountFindUnique.mockResolvedValue({
+      user,
+      photoUrl: profile.photoUrl,
+    });
 
     const result = await service.handleCallback('GOOGLE', 'code', 'state');
 
@@ -155,6 +161,28 @@ describe('OAuthService', () => {
     expect(createSessionForUser).toHaveBeenCalledWith(user);
     expect(userCreate).not.toHaveBeenCalled();
     expect(accountCreate).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the stored provider photo on login', async () => {
+    storedState();
+    google.exchangeCode.mockResolvedValue(profile);
+    accountFindUnique.mockResolvedValue({
+      user,
+      photoUrl: 'https://old.example/photo.jpg',
+    });
+    accountUpdate.mockResolvedValue({});
+
+    await service.handleCallback('GOOGLE', 'code', 'state');
+
+    expect(accountUpdate).toHaveBeenCalledWith({
+      where: {
+        provider_providerAccountId: {
+          provider: 'GOOGLE',
+          providerAccountId: 'provider-1',
+        },
+      },
+      data: { photoUrl: profile.photoUrl },
+    });
   });
 
   it('links the OAuth account to an existing email user', async () => {
@@ -171,6 +199,7 @@ describe('OAuthService', () => {
         provider: 'GOOGLE',
         providerAccountId: 'provider-1',
         userId: user.id,
+        photoUrl: profile.photoUrl,
       },
     });
     expect(userCreate).not.toHaveBeenCalled();
@@ -191,10 +220,13 @@ describe('OAuthService', () => {
         email: 'reader@example.com',
         passwordHash: null,
         name: 'Reader',
+        avatarSource: 'starter',
+        avatarStarter: expect.any(String),
         oauthAccounts: {
           create: {
             provider: 'GOOGLE',
             providerAccountId: 'provider-1',
+            photoUrl: profile.photoUrl,
           },
         },
       },

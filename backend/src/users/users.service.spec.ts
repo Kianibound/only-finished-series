@@ -1,13 +1,36 @@
+import { BadRequestException } from '@nestjs/common';
+import { readFile, writeFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import { UsersService } from './users.service';
 
-describe('UsersService contributions', () => {
+vi.mock('node:fs/promises', () => ({
+  mkdir: vi.fn(),
+  writeFile: vi.fn(),
+  readFile: vi.fn(),
+}));
+
+const baseUser = {
+  id: 7,
+  email: 'reader@example.com',
+  name: 'Reader',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  avatarSource: 'starter',
+  avatarStarter: 'dark-raincoat.webp',
+  updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+};
+
+describe('UsersService', () => {
+  const userFindUnique = vi.fn();
+  const userUpdate = vi.fn();
+  const oauthFindFirst = vi.fn();
   const commentCount = vi.fn();
   const verdictCount = vi.fn();
   const shareCount = vi.fn();
 
   const prisma = {
+    user: { findUnique: userFindUnique, update: userUpdate },
+    oAuthAccount: { findFirst: oauthFindFirst },
     comment: { count: commentCount },
     seriesVerdict: { count: verdictCount },
     shareEvent: { count: shareCount },
@@ -17,12 +40,159 @@ describe('UsersService contributions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    userFindUnique.mockResolvedValue(baseUser);
+    userUpdate.mockResolvedValue(baseUser);
+    oauthFindFirst.mockResolvedValue(null);
     commentCount.mockResolvedValue(0);
     verdictCount.mockResolvedValue(0);
     shareCount.mockResolvedValue(0);
+    vi.mocked(writeFile).mockResolvedValue(undefined);
+    vi.mocked(readFile).mockRejectedValue(new Error('missing'));
   });
 
-  it('returns all four families locked for a brand-new account', async () => {
+  it('adds the avatar payload to the profile', async () => {
+    oauthFindFirst.mockResolvedValue({
+      photoUrl: 'https://provider.example/photo.jpg',
+    });
+
+    const result = await service.getProfile(7);
+
+    expect(result.avatar).toEqual({
+      source: 'starter',
+      starter: 'dark-raincoat.webp',
+      providerUrl: 'https://provider.example/photo.jpg',
+      version: baseUser.updatedAt.toISOString(),
+    });
+  });
+
+  it('rejects an unknown starter avatar', async () => {
+    await expect(
+      service.setAvatar(7, 'starter', 'not-a-real-avatar.webp'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it('saves a known starter avatar', async () => {
+    const result = await service.setAvatar(
+      7,
+      'starter',
+      'friends-guitarist.webp',
+    );
+
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: {
+        avatarSource: 'starter',
+        avatarStarter: 'friends-guitarist.webp',
+      },
+    });
+    expect(result.id).toBe(7);
+  });
+
+  it('rejects provider avatars when no provider photo exists', async () => {
+    await expect(service.setAvatar(7, 'provider')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it('accepts provider avatars when a photo is linked', async () => {
+    oauthFindFirst.mockResolvedValue({
+      photoUrl: 'https://provider.example/photo.jpg',
+    });
+
+    await service.setAvatar(7, 'provider');
+
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { avatarSource: 'provider' },
+    });
+  });
+
+  it('rejects uploads with an unsupported type', async () => {
+    await expect(
+      service.uploadAvatar(7, {
+        buffer: Buffer.from('x'),
+        mimetype: 'image/gif',
+        size: 10,
+        originalname: 'a.gif',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('stores a valid upload and marks the source', async () => {
+    const result = await service.uploadAvatar(7, {
+      buffer: Buffer.from('x'),
+      mimetype: 'image/png',
+      size: 1024,
+      originalname: 'avatar.png',
+    });
+
+    expect(writeFile).toHaveBeenCalledWith(
+      expect.stringContaining('avatars'),
+      expect.any(Buffer),
+    );
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { avatarSource: 'upload', avatarUploadMime: 'image/png' },
+    });
+    expect(result.avatar.source).toBe('starter');
+  });
+
+  it('redirects starter avatars to the web avatar file', async () => {
+    await expect(service.resolveAvatar(7)).resolves.toEqual({
+      redirectUrl: 'http://localhost:3001/avatars/dark-raincoat.webp',
+    });
+  });
+
+  it('falls back to the anonymous avatar when an upload is missing', async () => {
+    userFindUnique.mockResolvedValue({
+      id: 7,
+      avatarSource: 'upload',
+      avatarStarter: null,
+      avatarUploadMime: 'image/png',
+    });
+
+    await expect(service.resolveAvatar(7)).resolves.toEqual({
+      redirectUrl: 'http://localhost:3001/avatars/anonymous.webp',
+    });
+  });
+
+  it('serves the stored upload bytes when present', async () => {
+    userFindUnique.mockResolvedValue({
+      id: 7,
+      avatarSource: 'upload',
+      avatarStarter: null,
+      avatarUploadMime: 'image/webp',
+    });
+    vi.mocked(readFile).mockResolvedValue(Buffer.from('bytes'));
+
+    const result = await service.resolveAvatar(7);
+
+    expect(result).toEqual({
+      buffer: Buffer.from('bytes'),
+      mime: 'image/webp',
+    });
+  });
+
+  it('redirects provider avatars to the provider photo', async () => {
+    userFindUnique.mockResolvedValue({
+      id: 7,
+      avatarSource: 'provider',
+      avatarStarter: null,
+      avatarUploadMime: null,
+    });
+    oauthFindFirst.mockResolvedValue({
+      photoUrl: 'https://provider.example/photo.jpg',
+    });
+
+    await expect(service.resolveAvatar(7)).resolves.toEqual({
+      redirectUrl: 'https://provider.example/photo.jpg',
+    });
+  });
+
+  it('returns all four contribution families locked for a new account', async () => {
     const result = await service.getContributions(7);
 
     expect(result.families).toEqual([

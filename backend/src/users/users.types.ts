@@ -5,6 +5,17 @@ export interface UserProfile {
   createdAt: Date;
 }
 
+export interface UserAvatar {
+  source: string;
+  starter: string | null;
+  providerUrl: string | null;
+  version: string;
+}
+
+export interface UserProfileWithAvatar extends UserProfile {
+  avatar: UserAvatar;
+}
+
 export type ContributionTier = 'Bronze' | 'Silver' | 'Gold' | 'Platinum';
 
 export type ContributionFamilyKey =

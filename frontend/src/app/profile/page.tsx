@@ -8,15 +8,18 @@ import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
+import { AvatarPicker } from '@/components/avatar-picker';
 import { BackToHome } from '@/components/back-to-home';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
+import { UserAvatar } from '@/components/user-avatar';
 import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
 import { logout } from '@/lib/logout';
 import { formatMembershipDuration } from '@/lib/membership';
+import { refreshCurrentUser } from '@/lib/use-current-user';
 import {
   fetchWatchedSeries,
   fetchWatchedStats,
@@ -243,6 +246,7 @@ function ProfileContent() {
     null,
   );
   const [watchedStatsError, setWatchedStatsError] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   function selectTab(tab: ProfileTab): void {
@@ -309,6 +313,13 @@ function ProfileContent() {
     await logout();
     router.push('/');
     router.refresh();
+  }
+
+  function handleAvatarSaved(updated: UserProfile) {
+    setUser(updated);
+    setName(updated.name ?? '');
+    setAvatarPickerOpen(false);
+    refreshCurrentUser();
   }
 
   useEffect(() => {
@@ -571,14 +582,45 @@ function ProfileContent() {
       <main className="relative flex flex-1 items-center justify-center px-6 py-12">
         <AuthBackground />
         <section className="w-full max-w-4xl rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 shadow-xl sm:p-8">
-          <header className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold">
-                {user.name ?? 'Your profile'}
-              </h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                Member for {formatMembershipDuration(user.createdAt)}
-              </p>
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setAvatarPickerOpen(true)}
+                aria-label="Change avatar"
+                className="group relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                <UserAvatar
+                  userId={user.id}
+                  version={user.avatar?.version}
+                  size="xl"
+                  alt="Your avatar"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-0.5 -right-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-zinc-900 bg-amber-500 text-zinc-950 transition group-hover:bg-amber-400"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                  </svg>
+                </span>
+              </button>
+              <div>
+                <h1 className="text-2xl font-bold">
+                  {user.name ?? 'Your profile'}
+                </h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Member for {formatMembershipDuration(user.createdAt)}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -971,6 +1013,13 @@ function ProfileContent() {
           }
         }}
         onCancel={() => setPendingDeleteCommentId(null)}
+      />
+
+      <AvatarPicker
+        open={avatarPickerOpen}
+        user={user}
+        onClose={() => setAvatarPickerOpen(false)}
+        onSaved={handleAvatarSaved}
       />
     </div>
   );

@@ -43,7 +43,12 @@ describe('GitHubOAuthService', () => {
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ id: 42, login: 'reader', name: 'Reader' }),
+          JSON.stringify({
+            id: 42,
+            login: 'reader',
+            name: 'Reader',
+            avatar_url: 'https://github.example/photo.png',
+          }),
           { status: 200 },
         ),
       )
@@ -70,6 +75,7 @@ describe('GitHubOAuthService', () => {
       email: 'reader@example.com',
       emailVerified: true,
       name: 'Reader',
+      photoUrl: 'https://github.example/photo.png',
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });

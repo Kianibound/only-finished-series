@@ -1,0 +1,182 @@
+[
+  {
+    "file": "game-of-thrones-dragon-queen.webp",
+    "series": "game-of-thrones",
+    "name": "dragon-queen",
+    "sheet": "a",
+    "col": 0,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "game-of-thrones-swordsman.webp",
+    "series": "game-of-thrones",
+    "name": "swordsman",
+    "sheet": "a",
+    "col": 1,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "breaking-bad-teacher.webp",
+    "series": "breaking-bad",
+    "name": "teacher",
+    "sheet": "a",
+    "col": 2,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "breaking-bad-man-in-the-hat.webp",
+    "series": "breaking-bad",
+    "name": "man-in-the-hat",
+    "sheet": "a",
+    "col": 0,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "stranger-things-flashlight-kid.webp",
+    "series": "stranger-things",
+    "name": "flashlight-kid",
+    "sheet": "a",
+    "col": 1,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "stranger-things-girl-with-powers.webp",
+    "series": "stranger-things",
+    "name": "girl-with-powers",
+    "sheet": "a",
+    "col": 2,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "friends-coffee-lover.webp",
+    "series": "friends",
+    "name": "coffee-lover",
+    "sheet": "b",
+    "col": 0,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "friends-guitarist.webp",
+    "series": "friends",
+    "name": "guitarist",
+    "sheet": "b",
+    "col": 1,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "the-office-boss.webp",
+    "series": "the-office",
+    "name": "boss",
+    "sheet": "b",
+    "col": 2,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "the-office-receptionist.webp",
+    "series": "the-office",
+    "name": "receptionist",
+    "sheet": "b",
+    "col": 0,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "dark-raincoat.webp",
+    "series": "dark",
+    "name": "raincoat",
+    "sheet": "b",
+    "col": 1,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "dark-lantern-keeper.webp",
+    "series": "dark",
+    "name": "lantern-keeper",
+    "sheet": "b",
+    "col": 2,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "peaky-blinders-flat-cap.webp",
+    "series": "peaky-blinders",
+    "name": "flat-cap",
+    "sheet": "c",
+    "col": 0,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "peaky-blinders-lady-in-pearls.webp",
+    "series": "peaky-blinders",
+    "name": "lady-in-pearls",
+    "sheet": "c",
+    "col": 1,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "chernobyl-official.webp",
+    "series": "chernobyl",
+    "name": "official",
+    "sheet": "c",
+    "col": 2,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "chernobyl-scientist.webp",
+    "series": "chernobyl",
+    "name": "scientist",
+    "sheet": "c",
+    "col": 0,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "true-detective-badge.webp",
+    "series": "true-detective",
+    "name": "badge",
+    "sheet": "c",
+    "col": 1,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "true-detective-notebook.webp",
+    "series": "true-detective",
+    "name": "notebook",
+    "sheet": "c",
+    "col": 2,
+    "row": 1,
+    "size": [640, 640]
+  },
+  {
+    "file": "better-call-saul-colorful-lawyer.webp",
+    "series": "better-call-saul",
+    "name": "colorful-lawyer",
+    "sheet": "d",
+    "col": 0,
+    "row": 0,
+    "size": [640, 640]
+  },
+  {
+    "file": "better-call-saul-partner.webp",
+    "series": "better-call-saul",
+    "name": "partner",
+    "sheet": "d",
+    "col": 1,
+    "row": 0,
+    "size": [640, 640]
+  }
+]
