@@ -55,6 +55,7 @@ export interface SeriesImportData {
   lastAirYear: number | null;
   seasonCount: number;
   episodeCount: number;
+  episodeRuntime: number | null;
   voteAverage: number;
   voteCount: number;
   posterPath: string | null;

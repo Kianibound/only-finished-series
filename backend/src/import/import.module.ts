@@ -10,6 +10,7 @@ import { ImdbDatasetsService } from './imdb-datasets.service';
 import { LanguageBackfillService } from './language-backfill.service';
 import { OmdbClient } from './omdb.client';
 import { ReverifyService } from './reverify.service';
+import { RuntimeBackfillService } from './runtime-backfill.service';
 import { TmdbClient } from './tmdb.client';
 import { TrailerBackfillService } from './trailer-backfill.service';
 import { TvmazeClient } from './tvmaze.client';
@@ -33,6 +34,7 @@ import { TvmazeClient } from './tvmaze.client';
     ImdbDatasetsService,
     LanguageBackfillService,
     ReverifyService,
+    RuntimeBackfillService,
     TrailerBackfillService,
   ],
 })

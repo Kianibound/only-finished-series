@@ -11,7 +11,11 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AccessTokenPayload } from '../auth/auth.types';
 import { WatchedService } from './watched.service';
-import type { AddWatchedResponse, WatchedListResponse } from './watched.types';
+import type {
+  AddWatchedResponse,
+  WatchedListResponse,
+  WatchedStatsResponse,
+} from './watched.types';
 
 @Controller('watched')
 @UseGuards(JwtAuthGuard)
@@ -24,6 +28,13 @@ export class WatchedController {
     @Param('tmdbId', ParseIntPipe) tmdbId: number,
   ): Promise<AddWatchedResponse> {
     return this.watchedService.add(user.sub, tmdbId);
+  }
+
+  @Get('stats')
+  stats(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<WatchedStatsResponse> {
+    return this.watchedService.stats(user.sub);
   }
 
   @Get()

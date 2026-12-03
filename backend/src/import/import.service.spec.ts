@@ -32,6 +32,7 @@ function makeDetails(id: number, name: string): TmdbSeriesDetailsWithCredits {
     last_air_date: '2013-09-29',
     number_of_seasons: 5,
     number_of_episodes: 62,
+    episode_run_time: [47],
     vote_average: 8.9,
     vote_count: 14000,
     poster_path: '/poster.jpg',
@@ -294,6 +295,19 @@ describe('ImportService verification gate', () => {
           trailerKey: 'trailer-key',
           trailerType: 'Trailer',
         }),
+      }),
+    );
+  });
+
+  it('persists the episode runtime on upsert', async () => {
+    verify.mockResolvedValue({ ok: true });
+
+    await service.run();
+
+    expect(seriesUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ episodeRuntime: 47 }),
+        update: expect.objectContaining({ episodeRuntime: 47 }),
       }),
     );
   });

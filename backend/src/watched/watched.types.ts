@@ -6,3 +6,8 @@ export interface WatchedListResponse {
 export interface AddWatchedResponse {
   tmdbId: number;
 }
+
+export interface WatchedStatsResponse {
+  watchedCount: number;
+  totalMinutes: number;
+}

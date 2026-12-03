@@ -28,6 +28,7 @@ const series: SeriesImportData = {
   lastAirYear: 2013,
   seasonCount: 5,
   episodeCount: 62,
+  episodeRuntime: 47,
   voteAverage: 8.9,
   voteCount: 14000,
   posterPath: '/poster.jpg',

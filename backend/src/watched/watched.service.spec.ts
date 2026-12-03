@@ -101,4 +101,39 @@ describe('WatchedService', () => {
       NotFoundException,
     );
   });
+
+  it('counts every watched series but sums minutes only for known runtimes', async () => {
+    watchedFindMany.mockResolvedValue([
+      { series: { episodeCount: 62, episodeRuntime: 47 } },
+      { series: { episodeCount: 10, episodeRuntime: null } },
+      { series: { episodeCount: 8, episodeRuntime: 30 } },
+    ]);
+
+    const result = await service.stats(7);
+
+    expect(watchedFindMany).toHaveBeenCalledWith({
+      where: { userId: 7 },
+      select: {
+        series: {
+          select: {
+            episodeCount: true,
+            episodeRuntime: true,
+          },
+        },
+      },
+    });
+    expect(result).toEqual({
+      watchedCount: 3,
+      totalMinutes: 62 * 47 + 8 * 30,
+    });
+  });
+
+  it('returns zero stats when nothing is watched', async () => {
+    watchedFindMany.mockResolvedValue([]);
+
+    await expect(service.stats(7)).resolves.toEqual({
+      watchedCount: 0,
+      totalMinutes: 0,
+    });
+  });
 });

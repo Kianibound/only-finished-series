@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mapEpisodeRuntime,
   mapTmdbCredits,
   mapTmdbSeries,
   mapTmdbType,
@@ -79,6 +80,27 @@ describe('slugifyName', () => {
   it('creates stable slugs from English names', () => {
     expect(slugifyName('Sci-Fi & Fantasy')).toBe('sci-fi-and-fantasy');
     expect(slugifyName('  AMC  ')).toBe('amc');
+  });
+});
+
+describe('mapEpisodeRuntime', () => {
+  it('keeps a single runtime value', () => {
+    expect(mapEpisodeRuntime([47])).toBe(47);
+  });
+
+  it('averages several runtime values and rounds to the nearest minute', () => {
+    expect(mapEpisodeRuntime([30, 45, 60])).toBe(45);
+    expect(mapEpisodeRuntime([42, 47])).toBe(45);
+  });
+
+  it('returns null when the list is empty or has no positive values', () => {
+    expect(mapEpisodeRuntime([])).toBeNull();
+    expect(mapEpisodeRuntime(undefined)).toBeNull();
+    expect(mapEpisodeRuntime([0, -5, Number.NaN])).toBeNull();
+  });
+
+  it('ignores non-positive values when averaging', () => {
+    expect(mapEpisodeRuntime([0, 40, 50])).toBe(45);
   });
 });
 

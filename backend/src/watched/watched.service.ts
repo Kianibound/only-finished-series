@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import type { AddWatchedResponse, WatchedListResponse } from './watched.types';
+import type {
+  AddWatchedResponse,
+  WatchedListResponse,
+  WatchedStatsResponse,
+} from './watched.types';
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -84,5 +88,31 @@ export class WatchedService {
     }
 
     return { success: true };
+  }
+
+  async stats(userId: number): Promise<WatchedStatsResponse> {
+    const items = await this.prisma.watchedSeries.findMany({
+      where: { userId },
+      select: {
+        series: {
+          select: {
+            episodeCount: true,
+            episodeRuntime: true,
+          },
+        },
+      },
+    });
+
+    let totalMinutes = 0;
+
+    for (const item of items) {
+      const { episodeCount, episodeRuntime } = item.series;
+
+      if (episodeRuntime !== null) {
+        totalMinutes += episodeCount * episodeRuntime;
+      }
+    }
+
+    return { watchedCount: items.length, totalMinutes };
   }
 }

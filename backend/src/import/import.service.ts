@@ -551,6 +551,7 @@ export class ImportService {
       lastAirYear: series.lastAirYear,
       seasonCount: series.seasonCount,
       episodeCount: series.episodeCount,
+      episodeRuntime: series.episodeRuntime,
       voteAverage: series.voteAverage,
       voteCount: series.voteCount,
       posterPath: series.posterPath,

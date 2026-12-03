@@ -5,8 +5,17 @@ export interface WatchedListResponse {
   total: number;
 }
 
+export interface WatchedStatsResponse {
+  watchedCount: number;
+  totalMinutes: number;
+}
+
 export function fetchWatched(): Promise<WatchedListResponse> {
   return apiFetch<WatchedListResponse>('/watched');
+}
+
+export function fetchWatchedStats(): Promise<WatchedStatsResponse> {
+  return apiFetch<WatchedStatsResponse>('/watched/stats');
 }
 
 export function markWatched(tmdbId: number): Promise<{ tmdbId: number }> {

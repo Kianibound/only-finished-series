@@ -69,6 +69,25 @@ function parseDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export function mapEpisodeRuntime(
+  runtimes: number[] | null | undefined,
+): number | null {
+  const values = (runtimes ?? [])
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value) && value > 0);
+
+  if (values.length === 0) {
+    return null;
+  }
+
+  if (values.length === 1) {
+    return Math.round(values[0] as number);
+  }
+
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Math.round(average);
+}
+
 function mapGenres(genres: TmdbTvDetails['genres']): ImportGenre[] {
   const byName = new Map<string, ImportGenre>();
 
@@ -275,6 +294,7 @@ export function mapTmdbSeries(
       lastAirYear: parseYear(details.last_air_date),
       seasonCount: details.number_of_seasons ?? 0,
       episodeCount: details.number_of_episodes ?? 0,
+      episodeRuntime: mapEpisodeRuntime(details.episode_run_time),
       voteAverage: Number.isFinite(details.vote_average)
         ? details.vote_average
         : 0,

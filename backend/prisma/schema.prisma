@@ -49,6 +49,7 @@ model Series {
   lastAirYear      Int?
   seasonCount      Int
   episodeCount     Int
+  episodeRuntime   Int?
   voteAverage      Float
   voteCount        Int
   posterPath       String?

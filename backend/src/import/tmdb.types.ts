@@ -98,6 +98,7 @@ export interface TmdbTvDetails {
   last_air_date: string | null;
   number_of_seasons: number;
   number_of_episodes: number;
+  episode_run_time?: number[];
   vote_average: number;
   vote_count: number;
   poster_path: string | null;

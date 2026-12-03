@@ -14,6 +14,10 @@ import { SiteHeader } from '@/components/site-header';
 import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
 import { logout } from '@/lib/logout';
+import {
+  fetchWatchedStats,
+  type WatchedStatsResponse,
+} from '@/lib/watched-api';
 import { useWatchedState } from '@/lib/watched-state';
 import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
 import {
@@ -31,6 +35,18 @@ function formatCommentDate(value: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'UTC',
+  });
+}
+
+function formatWatchedHours(totalMinutes: number): string {
+  return Math.round(totalMinutes / 60).toLocaleString('en-US');
+}
+
+function formatWatchedDays(totalMinutes: number): string {
+  const days = totalMinutes / 60 / 24;
+
+  return days.toLocaleString('en-US', {
+    maximumFractionDigits: days < 100 ? 1 : 0,
   });
 }
 
@@ -143,6 +159,10 @@ export default function ProfilePage() {
     null,
   );
   const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [watchedStats, setWatchedStats] = useState<WatchedStatsResponse | null>(
+    null,
+  );
+  const [watchedStatsError, setWatchedStatsError] = useState(false);
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   useEffect(() => {
@@ -237,6 +257,30 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let cancelled = false;
+
+    fetchWatchedStats()
+      .then((stats) => {
+        if (!cancelled) {
+          setWatchedStats(stats);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWatchedStatsError(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, watchedTotal]);
 
   useEffect(() => {
     if (!user) {
@@ -397,6 +441,46 @@ export default function ProfilePage() {
             </button>
           </div>
 
+          <section
+            className="mt-6 rounded-2xl border border-emerald-800/60 bg-gradient-to-br from-emerald-950/70 via-zinc-900 to-zinc-900 p-5"
+            aria-labelledby="watched-stats-heading"
+          >
+            <h2
+              id="watched-stats-heading"
+              className="text-xs font-medium uppercase tracking-wide text-emerald-400"
+            >
+              Your watch time
+            </h2>
+
+            {watchedStats ? (
+              <>
+                <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+                  {watchedStats.watchedCount.toLocaleString('en-US')} series
+                  <span className="mx-2 text-zinc-600">·</span>
+                  <span className="text-emerald-300">
+                    ≈ {formatWatchedHours(watchedStats.totalMinutes)} hours
+                  </span>
+                </p>
+                <p className="mt-1 text-sm text-emerald-200/80">
+                  ≈ {formatWatchedDays(watchedStats.totalMinutes)} days of
+                  non-stop watching
+                </p>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Estimated from episode runtimes — series without runtime data
+                  are excluded from hours.
+                </p>
+              </>
+            ) : watchedStatsError ? (
+              <p className="mt-2 text-sm text-zinc-400">
+                Your watch-time estimate is unavailable right now.
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-zinc-400">
+                Loading your watch time…
+              </p>
+            )}
+          </section>
+
           <dl className="mt-6 space-y-3 text-sm">
             <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
               <dt className="text-zinc-400">ID</dt>
@@ -406,15 +490,9 @@ export default function ProfilePage() {
               <dt className="text-zinc-400">Email</dt>
               <dd className="text-zinc-200">{user.email}</dd>
             </div>
-            <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
+            <div className="flex justify-between gap-4">
               <dt className="text-zinc-400">Name</dt>
               <dd className="text-zinc-200">{user.name ?? 'No name'}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-zinc-400">Watched</dt>
-              <dd className="text-zinc-200">
-                {watchedTotal.toLocaleString()} series watched
-              </dd>
             </div>
           </dl>
 
