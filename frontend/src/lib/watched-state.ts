@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from './api-client';
-import { fetchWatched, markWatched, unmarkWatched } from './watched-api';
+import {
+  fetchWatched,
+  markWatched,
+  setWatchedFresh,
+  unmarkWatched,
+} from './watched-api';
 
 interface WatchedCache {
   userId: number;
   ids: Set<number>;
+  fresh: Map<number, boolean | null>;
   total: number;
 }
 
@@ -26,9 +32,18 @@ async function loadWatched(userId: number): Promise<WatchedCache> {
   if (!inflight) {
     inflight = fetchWatched()
       .then((result) => {
+        const ids = new Set<number>();
+        const fresh = new Map<number, boolean | null>();
+
+        for (const item of result.items) {
+          ids.add(item.tmdbId);
+          fresh.set(item.tmdbId, item.fresh);
+        }
+
         const next: WatchedCache = {
           userId,
-          ids: new Set(result.items),
+          ids,
+          fresh,
           total: result.total,
         };
         cache = next;
@@ -38,6 +53,7 @@ async function loadWatched(userId: number): Promise<WatchedCache> {
         const next: WatchedCache = {
           userId,
           ids: new Set<number>(),
+          fresh: new Map<number, boolean | null>(),
           total: 0,
         };
         cache = next;
@@ -52,29 +68,54 @@ async function loadWatched(userId: number): Promise<WatchedCache> {
   return inflight;
 }
 
-function update(userId: number, tmdbId: number, watched: boolean): void {
+function update(
+  userId: number,
+  tmdbId: number,
+  watched: boolean,
+  fresh: boolean = true,
+): void {
   const base =
-    cache?.userId === userId ? cache : { ids: new Set<number>(), total: 0 };
+    cache?.userId === userId
+      ? cache
+      : {
+          ids: new Set<number>(),
+          fresh: new Map<number, boolean | null>(),
+          total: 0,
+        };
   const had = base.ids.has(tmdbId);
   const ids = new Set(base.ids);
+  const freshMap = new Map(base.fresh);
 
   let total = base.total;
 
   if (watched) {
     ids.add(tmdbId);
+    freshMap.set(tmdbId, fresh);
 
     if (!had) {
       total += 1;
     }
   } else {
     ids.delete(tmdbId);
+    freshMap.delete(tmdbId);
 
     if (had) {
       total = Math.max(0, total - 1);
     }
   }
 
-  cache = { userId, ids, total };
+  cache = { userId, ids, fresh: freshMap, total };
+  emit();
+}
+
+function updateFresh(userId: number, tmdbId: number, fresh: boolean): void {
+  if (cache?.userId !== userId || !cache.ids.has(tmdbId)) {
+    return;
+  }
+
+  const freshMap = new Map(cache.fresh);
+  freshMap.set(tmdbId, fresh);
+  cache = { ...cache, fresh: freshMap };
   emit();
 }
 
@@ -86,6 +127,11 @@ export function useWatchedState(userId: number | null) {
   );
   const [total, setTotal] = useState<number>(() =>
     userId !== null && cache?.userId === userId ? cache.total : 0,
+  );
+  const [fresh, setFresh] = useState<Map<number, boolean | null>>(() =>
+    userId !== null && cache?.userId === userId
+      ? new Map(cache.fresh)
+      : new Map<number, boolean | null>(),
   );
 
   useEffect(() => {
@@ -99,6 +145,7 @@ export function useWatchedState(userId: number | null) {
       if (!cancelled && cache?.userId === userId) {
         setIds(new Set(cache.ids));
         setTotal(cache.total);
+        setFresh(new Map(cache.fresh));
       }
     };
 
@@ -108,6 +155,7 @@ export function useWatchedState(userId: number | null) {
       if (!cancelled) {
         setIds(new Set(next.ids));
         setTotal(next.total);
+        setFresh(new Map(next.fresh));
       }
     });
 
@@ -118,7 +166,7 @@ export function useWatchedState(userId: number | null) {
   }, [userId]);
 
   const toggle = useCallback(
-    async (tmdbId: number): Promise<boolean> => {
+    async (tmdbId: number, markFresh: boolean = true): Promise<boolean> => {
       if (userId === null) {
         return false;
       }
@@ -130,14 +178,14 @@ export function useWatchedState(userId: number | null) {
         if (watched) {
           await unmarkWatched(tmdbId);
         } else {
-          await markWatched(tmdbId);
+          await markWatched(tmdbId, markFresh);
         }
 
-        update(userId, tmdbId, !watched);
+        update(userId, tmdbId, !watched, markFresh);
         return !watched;
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
-          update(userId, tmdbId, true);
+          update(userId, tmdbId, true, markFresh);
           return true;
         }
 
@@ -152,7 +200,40 @@ export function useWatchedState(userId: number | null) {
     [ids, userId],
   );
 
-  const isWatched = useCallback((tmdbId: number) => ids.has(tmdbId), [ids]);
+  const setFreshFlag = useCallback(
+    async (tmdbId: number, value: boolean): Promise<boolean> => {
+      if (userId === null) {
+        return false;
+      }
 
-  return { ids, total, isWatched, toggle };
+      try {
+        await setWatchedFresh(tmdbId, value);
+        updateFresh(userId, tmdbId, value);
+        return true;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          update(userId, tmdbId, false);
+          return false;
+        }
+
+        throw error;
+      }
+    },
+    [userId],
+  );
+
+  const isWatched = useCallback((tmdbId: number) => ids.has(tmdbId), [ids]);
+  const isFresh = useCallback(
+    (tmdbId: number): boolean | null => fresh.get(tmdbId) ?? null,
+    [fresh],
+  );
+
+  return {
+    ids,
+    total,
+    isWatched,
+    isFresh,
+    toggle,
+    setFresh: setFreshFlag,
+  };
 }

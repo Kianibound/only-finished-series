@@ -176,6 +176,7 @@ model WatchedSeries {
   seriesId  Int
   series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
   watchedAt DateTime @default(now())
+  fresh     Boolean?
 
   @@unique([userId, seriesId])
   @@index([userId])

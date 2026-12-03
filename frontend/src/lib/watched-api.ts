@@ -1,7 +1,12 @@
 import { apiFetch } from './api-client';
 
+export interface WatchedListItem {
+  tmdbId: number;
+  fresh: boolean | null;
+}
+
 export interface WatchedListResponse {
-  items: number[];
+  items: WatchedListItem[];
   total: number;
 }
 
@@ -18,9 +23,23 @@ export function fetchWatchedStats(): Promise<WatchedStatsResponse> {
   return apiFetch<WatchedStatsResponse>('/watched/stats');
 }
 
-export function markWatched(tmdbId: number): Promise<{ tmdbId: number }> {
+export function markWatched(
+  tmdbId: number,
+  fresh = true,
+): Promise<{ tmdbId: number }> {
   return apiFetch<{ tmdbId: number }>(`/watched/${tmdbId}`, {
     method: 'POST',
+    body: JSON.stringify({ fresh }),
+  });
+}
+
+export function setWatchedFresh(
+  tmdbId: number,
+  fresh: boolean,
+): Promise<{ success: true }> {
+  return apiFetch<{ success: true }>(`/watched/${tmdbId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ fresh }),
   });
 }
 

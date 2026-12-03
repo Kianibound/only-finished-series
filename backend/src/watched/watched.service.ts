@@ -23,7 +23,11 @@ function isUniqueConstraintError(error: unknown): boolean {
 export class WatchedService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async add(userId: number, tmdbId: number): Promise<AddWatchedResponse> {
+  async add(
+    userId: number,
+    tmdbId: number,
+    fresh: boolean = true,
+  ): Promise<AddWatchedResponse> {
     const series = await this.prisma.series.findUnique({
       where: { tmdbId },
       select: { id: true },
@@ -38,6 +42,7 @@ export class WatchedService {
         data: {
           userId,
           seriesId: series.id,
+          fresh,
         },
       });
     } catch (error) {
@@ -57,6 +62,7 @@ export class WatchedService {
         where: { userId },
         orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
         select: {
+          fresh: true,
           series: {
             select: { tmdbId: true },
           },
@@ -68,7 +74,10 @@ export class WatchedService {
     ]);
 
     return {
-      items: items.map((item) => item.series.tmdbId),
+      items: items.map((item) => ({
+        tmdbId: item.series.tmdbId,
+        fresh: item.fresh,
+      })),
       total,
     };
   }
@@ -81,6 +90,28 @@ export class WatchedService {
           is: { tmdbId },
         },
       },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Watched series not found');
+    }
+
+    return { success: true };
+  }
+
+  async setFresh(
+    userId: number,
+    tmdbId: number,
+    fresh: boolean,
+  ): Promise<{ success: true }> {
+    const result = await this.prisma.watchedSeries.updateMany({
+      where: {
+        userId,
+        series: {
+          is: { tmdbId },
+        },
+      },
+      data: { fresh },
     });
 
     if (result.count === 0) {

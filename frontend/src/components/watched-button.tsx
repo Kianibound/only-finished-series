@@ -13,6 +13,11 @@ interface WatchedButtonProps {
   variant?: WatchedVariant;
 }
 
+function stop(event: MouseEvent<HTMLButtonElement>): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 function CheckCircleIcon({ filled }: { filled: boolean }) {
   return (
     <svg
@@ -62,13 +67,17 @@ export function WatchedButton({
   variant = 'card',
 }: WatchedButtonProps) {
   const { user, loading } = useCurrentUser();
-  const { isWatched, toggle } = useWatchedState(user?.id ?? null);
+  const { isWatched, isFresh, toggle, setFresh } = useWatchedState(
+    user?.id ?? null,
+  );
   const [busy, setBusy] = useState(false);
   const [pop, setPop] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const watched = user ? isWatched(tmdbId) : false;
+  const fresh = user ? isFresh(tmdbId) : null;
 
   const position =
     variant === 'card'
@@ -90,10 +99,10 @@ export function WatchedButton({
 
   const label = watched ? 'Remove from watched' : 'Mark as watched';
   const showsText = variant === 'detail' || variant === 'chip';
+  const isFreshWatched = fresh === true;
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    event.stopPropagation();
+    stop(event);
 
     if (loading || busy) {
       return;
@@ -118,6 +127,12 @@ export function WatchedButton({
           setCelebrate(true);
           window.setTimeout(() => setCelebrate(false), 520);
         }
+
+        if (variant !== 'compact') {
+          setPromptOpen(true);
+        }
+      } else {
+        setPromptOpen(false);
       }
     } catch {
       // The shared store keeps the previous state; nothing else to do here.
@@ -126,28 +141,158 @@ export function WatchedButton({
     }
   }
 
+  async function chooseFresh(
+    event: MouseEvent<HTMLButtonElement>,
+    value: boolean,
+  ) {
+    stop(event);
+
+    if (busy) {
+      return;
+    }
+
+    if (value) {
+      setPromptOpen(false);
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await setFresh(tmdbId, false);
+      setPromptOpen(false);
+    } catch {
+      // Keep the prompt open so the user can retry or dismiss.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function dismissPrompt(event: MouseEvent<HTMLButtonElement>) {
+    stop(event);
+    setPromptOpen(false);
+  }
+
+  async function flipFresh(event: MouseEvent<HTMLButtonElement>) {
+    stop(event);
+
+    if (busy) {
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      await setFresh(tmdbId, !isFreshWatched);
+    } catch {
+      // Keep the current flag.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const button = (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={busy}
+      aria-pressed={watched}
+      aria-label={label}
+      title={label}
+      className={`${position} ${tone} disabled:cursor-wait`}
+    >
+      <span
+        className={
+          pop && variant !== 'card'
+            ? 'watched-icon-pop inline-flex'
+            : 'inline-flex'
+        }
+      >
+        <CheckCircleIcon filled={watched} />
+      </span>
+      {showsText ? <span>Watched</span> : null}
+    </button>
+  );
+
+  const popover = (
+    <div
+      role="group"
+      aria-label="When did you watch it?"
+      className="absolute left-0 top-full z-30 mt-2 w-56 rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl backdrop-blur-sm"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-zinc-300">
+          When did you watch it?
+        </p>
+        <button
+          type="button"
+          onClick={dismissPrompt}
+          aria-label="Dismiss"
+          className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="h-3 w-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <div className="mt-2 flex gap-1.5">
+        <button
+          type="button"
+          onClick={(event) => chooseFresh(event, true)}
+          className="flex-1 rounded bg-emerald-600 px-2 py-1.5 text-[11px] font-medium text-white transition hover:bg-emerald-500"
+        >
+          Just watched
+        </button>
+        <button
+          type="button"
+          onClick={(event) => chooseFresh(event, false)}
+          className="flex-1 rounded border border-zinc-600 px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-amber-500 hover:text-amber-300"
+        >
+          Watched before
+        </button>
+      </div>
+    </div>
+  );
+
+  const flagChip = watched ? (
+    <button
+      type="button"
+      onClick={flipFresh}
+      disabled={busy}
+      title="Change when you watched it"
+      aria-label={`Watched flag: ${isFreshWatched ? 'just watched' : 'watched before'}. Change it.`}
+      className={`inline-flex items-center justify-center rounded-full border px-2 py-1 text-[11px] font-medium transition disabled:cursor-wait ${
+        isFreshWatched
+          ? 'border-emerald-700/60 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
+          : 'border-amber-700/60 bg-amber-950/40 text-amber-300 hover:bg-amber-900/40'
+      }`}
+    >
+      {isFreshWatched ? 'Just watched' : 'Watched before'}
+    </button>
+  ) : null;
+
   return (
     <>
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={busy}
-        aria-pressed={watched}
-        aria-label={label}
-        title={label}
-        className={`${position} ${tone} disabled:cursor-wait`}
-      >
-        <span
-          className={
-            pop && variant !== 'card'
-              ? 'watched-icon-pop inline-flex'
-              : 'inline-flex'
-          }
-        >
-          <CheckCircleIcon filled={watched} />
-        </span>
-        {showsText ? <span>Watched</span> : null}
-      </button>
+      {variant === 'detail' || variant === 'chip' ? (
+        <>
+          <div className="relative inline-flex">
+            {button}
+            {promptOpen ? popover : null}
+          </div>
+          {flagChip}
+        </>
+      ) : (
+        button
+      )}
 
       {celebrate && variant === 'card' ? (
         <span
@@ -158,6 +303,55 @@ export function WatchedButton({
             <BigCheck />
           </span>
         </span>
+      ) : null}
+
+      {promptOpen && variant === 'card' ? (
+        <div
+          role="group"
+          aria-label="When did you watch it?"
+          className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/85 p-2 backdrop-blur-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-200">
+              When did you watch it?
+            </p>
+            <button
+              type="button"
+              onClick={dismissPrompt}
+              aria-label="Dismiss"
+              className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-3 w-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+          <div className="mt-2 flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={(event) => chooseFresh(event, true)}
+              className="rounded bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-emerald-500"
+            >
+              Just watched
+            </button>
+            <button
+              type="button"
+              onClick={(event) => chooseFresh(event, false)}
+              className="rounded border border-zinc-600 px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-amber-500 hover:text-amber-300"
+            >
+              Watched before
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {modalMounted ? (

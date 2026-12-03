@@ -9,6 +9,7 @@ describe('WatchedService', () => {
   const watchedFindMany = vi.fn();
   const watchedCount = vi.fn();
   const watchedDeleteMany = vi.fn();
+  const watchedUpdateMany = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
   );
@@ -23,6 +24,7 @@ describe('WatchedService', () => {
       findMany: watchedFindMany,
       count: watchedCount,
       deleteMany: watchedDeleteMany,
+      updateMany: watchedUpdateMany,
     },
   } as unknown as PrismaService;
 
@@ -39,9 +41,20 @@ describe('WatchedService', () => {
       select: { id: true },
     });
     expect(watchedCreate).toHaveBeenCalledWith({
-      data: { userId: 7, seriesId: 42 },
+      data: { userId: 7, seriesId: 42, fresh: true },
     });
     expect(result).toEqual({ tmdbId: 1396 });
+  });
+
+  it('stores an explicit watched-before flag', async () => {
+    seriesFindUnique.mockResolvedValue({ id: 42 });
+    watchedCreate.mockResolvedValue({});
+
+    await service.add(7, 1396, false);
+
+    expect(watchedCreate).toHaveBeenCalledWith({
+      data: { userId: 7, seriesId: 42, fresh: false },
+    });
   });
 
   it('returns 409 when the series is already watched', async () => {
@@ -61,12 +74,13 @@ describe('WatchedService', () => {
     );
   });
 
-  it('lists the caller watched tmdbIds and total', async () => {
+  it('lists the caller watched flags and total', async () => {
     watchedFindMany.mockResolvedValue([
-      { series: { tmdbId: 1396 } },
-      { series: { tmdbId: 1668 } },
+      { series: { tmdbId: 1396 }, fresh: true },
+      { series: { tmdbId: 1668 }, fresh: null },
+      { series: { tmdbId: 1399 }, fresh: false },
     ]);
-    watchedCount.mockResolvedValue(2);
+    watchedCount.mockResolvedValue(3);
 
     const result = await service.list(7);
 
@@ -77,7 +91,14 @@ describe('WatchedService', () => {
       }),
     );
     expect(watchedCount).toHaveBeenCalledWith({ where: { userId: 7 } });
-    expect(result).toEqual({ items: [1396, 1668], total: 2 });
+    expect(result).toEqual({
+      items: [
+        { tmdbId: 1396, fresh: true },
+        { tmdbId: 1668, fresh: null },
+        { tmdbId: 1399, fresh: false },
+      ],
+      total: 3,
+    });
   });
 
   it('removes only the caller own mark', async () => {
@@ -98,6 +119,29 @@ describe('WatchedService', () => {
     watchedDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('updates the fresh flag for the caller own mark', async () => {
+    watchedUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.setFresh(7, 1396, false);
+
+    expect(watchedUpdateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        series: { is: { tmdbId: 1396 } },
+      },
+      data: { fresh: false },
+    });
+    expect(result).toEqual({ success: true });
+  });
+
+  it('returns 404 when editing a series not marked as watched', async () => {
+    watchedUpdateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.setFresh(7, 1396, true)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

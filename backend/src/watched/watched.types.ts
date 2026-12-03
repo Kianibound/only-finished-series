@@ -1,5 +1,10 @@
+export interface WatchedListItem {
+  tmdbId: number;
+  fresh: boolean | null;
+}
+
 export interface WatchedListResponse {
-  items: number[];
+  items: WatchedListItem[];
   total: number;
 }
 
