@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackToHome } from '@/components/back-to-home';
+import { BackToTop } from '@/components/back-to-top';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { SiteHeader } from '@/components/site-header';
 import { WatchlistCard } from '@/components/watchlist-card';
@@ -312,7 +313,7 @@ export default function WatchlistPage() {
         ) : null}
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {Array.from({ length: 10 }, (_, index) => (
               <div
                 key={index}
@@ -322,7 +323,7 @@ export default function WatchlistPage() {
           </div>
         ) : series.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {series.map((item, index) => (
                 <WatchlistCard
                   key={item.tmdbId}
@@ -365,6 +366,7 @@ export default function WatchlistPage() {
       </main>
 
       <TmdbAttribution />
+      <BackToTop />
     </div>
   );
 }

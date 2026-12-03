@@ -11,6 +11,8 @@ type WatchedVariant = 'card' | 'detail' | 'chip' | 'compact';
 interface WatchedButtonProps {
   tmdbId: number;
   variant?: WatchedVariant;
+  fullWidth?: boolean;
+  showFlag?: boolean;
 }
 
 function stop(event: MouseEvent<HTMLButtonElement>): void {
@@ -50,7 +52,7 @@ function BigCheck() {
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="h-9 w-9"
+      className="h-11 w-11 sm:h-12 sm:w-12"
       fill="none"
       stroke="currentColor"
       strokeWidth={3}
@@ -65,6 +67,8 @@ function BigCheck() {
 export function WatchedButton({
   tmdbId,
   variant = 'card',
+  fullWidth = false,
+  showFlag = true,
 }: WatchedButtonProps) {
   const { user, loading } = useCurrentUser();
   const { isWatched, isFresh, toggle, setFresh } = useWatchedState(
@@ -121,11 +125,11 @@ export function WatchedButton({
 
       if (next) {
         setPop(true);
-        window.setTimeout(() => setPop(false), 400);
+        window.setTimeout(() => setPop(false), 600);
 
         if (variant === 'card') {
           setCelebrate(true);
-          window.setTimeout(() => setCelebrate(false), 520);
+          window.setTimeout(() => setCelebrate(false), 720);
         }
 
         if (variant !== 'compact') {
@@ -199,7 +203,7 @@ export function WatchedButton({
       aria-pressed={watched}
       aria-label={label}
       title={label}
-      className={`${position} ${tone} disabled:cursor-wait`}
+      className={`${position} ${tone} ${fullWidth ? 'w-full' : ''} disabled:cursor-wait`}
     >
       <span
         className={
@@ -284,11 +288,11 @@ export function WatchedButton({
     <>
       {variant === 'detail' || variant === 'chip' ? (
         <>
-          <div className="relative inline-flex">
+          <div className={`relative inline-flex ${fullWidth ? 'flex-1' : ''}`}>
             {button}
             {promptOpen ? popover : null}
           </div>
-          {flagChip}
+          {showFlag ? flagChip : null}
         </>
       ) : (
         button
@@ -299,7 +303,7 @@ export function WatchedButton({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center motion-reduce:hidden"
         >
-          <span className="watched-pop inline-flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-950/60 ring-4 ring-emerald-400/30">
+          <span className="watched-pop inline-flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-2xl shadow-emerald-950/70 ring-4 ring-emerald-400/40 sm:h-24 sm:w-24">
             <BigCheck />
           </span>
         </span>

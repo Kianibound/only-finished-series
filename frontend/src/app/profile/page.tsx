@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { BackToHome } from '@/components/back-to-home';
+import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { SeriesLinkCard } from '@/components/series-link-card';
@@ -229,6 +230,8 @@ function ProfileContent() {
   const [watchedTotalPages, setWatchedTotalPages] = useState(0);
   const [watchedSeriesLoading, setWatchedSeriesLoading] = useState(true);
   const [loadingMoreWatched, setLoadingMoreWatched] = useState(false);
+  const watchedSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreWatchedRef = useRef(false);
   const [myComments, setMyComments] = useState<MyCommentItem[]>([]);
   const [myCommentsTotal, setMyCommentsTotal] = useState(0);
   const [myCommentsPage, setMyCommentsPage] = useState(1);
@@ -443,7 +446,16 @@ function ProfileContent() {
     };
   }, [user]);
 
-  async function handleLoadMoreWatched() {
+  const loadMoreWatched = useCallback(async () => {
+    if (
+      loadingMoreWatchedRef.current ||
+      watchedSeriesLoading ||
+      watchedPage >= watchedTotalPages
+    ) {
+      return;
+    }
+
+    loadingMoreWatchedRef.current = true;
     setLoadingMoreWatched(true);
 
     try {
@@ -468,9 +480,46 @@ function ProfileContent() {
     } catch {
       setError('Could not load more watched series.');
     } finally {
+      loadingMoreWatchedRef.current = false;
       setLoadingMoreWatched(false);
     }
-  }
+  }, [watchedPage, watchedSeriesLoading, watchedTotalPages]);
+
+  useEffect(() => {
+    const sentinel = watchedSentinelRef.current;
+
+    if (
+      !sentinel ||
+      watchedSeriesLoading ||
+      loadingMoreWatched ||
+      watchedSeries.length === 0 ||
+      watchedPage >= watchedTotalPages
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreWatched();
+        }
+      },
+      { rootMargin: '500px 0px' },
+    );
+
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    loadMoreWatched,
+    loadingMoreWatched,
+    watchedPage,
+    watchedSeries.length,
+    watchedSeriesLoading,
+    watchedTotalPages,
+  ]);
 
   async function handleLoadMoreComments() {
     setLoadingMoreComments(true);
@@ -751,17 +800,25 @@ function ProfileContent() {
                   Loading your watchlist…
                 </p>
               ) : watchlist.length > 0 ? (
-                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {watchlist.map((item) => (
-                    <div key={item.tmdbId} className="space-y-2">
+                    <div
+                      key={item.tmdbId}
+                      className="flex h-full flex-col gap-2"
+                    >
                       <SeriesLinkCard series={item} />
-                      <div className="flex items-center gap-2">
-                        <WatchedButton tmdbId={item.tmdbId} variant="chip" />
+                      <div className="mt-auto grid grid-cols-2 items-stretch gap-2">
+                        <WatchedButton
+                          tmdbId={item.tmdbId}
+                          variant="chip"
+                          fullWidth
+                          showFlag={false}
+                        />
                         <button
                           type="button"
                           onClick={() => handleRemove(item.tmdbId)}
                           disabled={removingId === item.tmdbId}
-                          className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {removingId === item.tmdbId ? 'Removing…' : 'Remove'}
                         </button>
@@ -798,21 +855,30 @@ function ProfileContent() {
                 </p>
               ) : watchedSeries.length > 0 ? (
                 <>
-                  <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {watchedSeries.map((item) => (
                       <SeriesLinkCard key={item.tmdbId} series={item} />
                     ))}
                   </div>
 
-                  {watchedPage < watchedTotalPages ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleLoadMoreWatched()}
-                      disabled={loadingMoreWatched}
-                      className="mt-4 w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
-                    >
-                      {loadingMoreWatched ? 'Loading…' : 'Load more'}
-                    </button>
+                  <div
+                    ref={watchedSentinelRef}
+                    aria-hidden="true"
+                    className="h-1"
+                  />
+
+                  {loadingMoreWatched ? (
+                    <p className="mt-6 text-center text-sm text-zinc-400">
+                      Loading more watched series…
+                    </p>
+                  ) : null}
+
+                  {!loadingMoreWatched &&
+                  watchedPage >= watchedTotalPages &&
+                  watchedTotalPages > 0 ? (
+                    <p className="mt-6 text-center text-sm text-zinc-500">
+                      You have reached the end.
+                    </p>
                   ) : null}
                 </>
               ) : (
@@ -1021,6 +1087,8 @@ function ProfileContent() {
         onClose={() => setAvatarPickerOpen(false)}
         onSaved={handleAvatarSaved}
       />
+
+      <BackToTop />
     </div>
   );
 }
