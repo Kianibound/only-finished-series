@@ -40,6 +40,7 @@ model Series {
   title            String
   originalTitle    String
   originalLanguage String?
+  originCountry    String?
   persianTitle     String?
   overview         String          @db.Text
   overviewFa       String?         @db.Text
@@ -65,6 +66,7 @@ model Series {
   verdicts         SeriesVerdict[]
   comments         Comment[]
   credits          Credit[]
+  puzzles          Puzzle[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 }
@@ -131,6 +133,7 @@ model User {
   refreshTokens  RefreshToken[]
   oauthAccounts  OAuthAccount[]
   shareEvents    ShareEvent[]
+  puzzleAttempts PuzzleAttempt[]
 }
 
 model OAuthAccount {
@@ -211,6 +214,41 @@ model ShareEvent {
   kind      String
   createdAt DateTime @default(now())
 
+  @@index([userId])
+}
+
+model Puzzle {
+  id        Int             @id @default(autoincrement())
+  number    Int             @unique
+  seriesId  Int
+  series    Series          @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  clues     String[]
+  publishAt DateTime        @unique
+  closesAt  DateTime
+  createdAt DateTime        @default(now())
+  attempts  PuzzleAttempt[]
+
+  @@index([publishAt])
+}
+
+model PuzzleAttempt {
+  id          Int       @id @default(autoincrement())
+  puzzleId    Int
+  puzzle      Puzzle    @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  userId      Int?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestToken  String?
+  turnsUsed   Int       @default(0)
+  hintsOpened Int       @default(0)
+  solved      Boolean   @default(false)
+  points      Int       @default(0)
+  guessLog    Json?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([puzzleId, userId])
+  @@unique([puzzleId, guestToken])
   @@index([userId])
 }
 

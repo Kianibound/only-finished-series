@@ -79,6 +79,31 @@
   }
 }
 
+@keyframes miss-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.08);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .miss-pop {
+    animation: miss-pop 1000ms ease-out;
+  }
+}
+
 @keyframes verdict-pop {
   0% {
     transform: scale(0.4);

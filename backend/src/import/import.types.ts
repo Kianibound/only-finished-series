@@ -45,6 +45,7 @@ export interface SeriesImportData {
   title: string;
   originalTitle: string;
   originalLanguage: string | null;
+  originCountry: string | null;
   externalIds?: SeriesExternalIds;
   persianTitle: null;
   overview: string;

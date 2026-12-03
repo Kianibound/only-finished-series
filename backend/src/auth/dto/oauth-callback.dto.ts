@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class OAuthCallbackDto {
   @IsString()
@@ -8,4 +8,9 @@ export class OAuthCallbackDto {
   @IsString()
   @IsNotEmpty()
   state!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  guestToken?: string;
 }

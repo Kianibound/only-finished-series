@@ -13,6 +13,7 @@ import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
+import { PuzzleGame } from '@/components/puzzle-game';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { UserAvatar } from '@/components/user-avatar';
@@ -895,19 +896,9 @@ function ProfileContent() {
               id="profile-panel-puzzle"
               role="tabpanel"
               aria-labelledby="profile-tab-puzzle"
-              className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 text-center"
+              className="mt-6"
             >
-              <p className="text-sm font-medium tracking-wide text-emerald-400">
-                Weekly puzzle
-              </p>
-              <h2 className="mt-1 text-lg font-semibold">
-                The puzzle is coming soon
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-                Every week a new finished series will be hiding behind five
-                clues. Your puzzle participation will level up the Puzzle
-                Regular badge.
-              </p>
+              <PuzzleGame />
             </div>
           ) : null}
 

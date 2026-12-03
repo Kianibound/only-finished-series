@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from '../database/database.module';
 import { CreditsBackfillService } from './credits-backfill.service';
 import { CreditsService } from './credits.service';
+import { CountryBackfillService } from './country-backfill.service';
 import { ImportReviewService } from './import-review.service';
 import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
@@ -28,6 +29,7 @@ import { TvmazeClient } from './tvmaze.client';
     OmdbClient,
     CreditsService,
     CreditsBackfillService,
+    CountryBackfillService,
     ImportReviewService,
     ImportVerificationService,
     ImportService,

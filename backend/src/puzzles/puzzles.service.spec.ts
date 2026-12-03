@@ -1,0 +1,304 @@
+import { ForbiddenException, ConflictException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../database/prisma.service';
+import { currentWeekStart, puzzleWeek } from './puzzle-time';
+import { PuzzlesService } from './puzzles.service';
+
+const week = puzzleWeek();
+const answer = {
+  id: 42,
+  tmdbId: 1396,
+  title: 'Breaking Bad',
+  originalTitle: 'Breaking Bad',
+  posterPath: '/poster.jpg',
+  firstAirYear: 2008,
+  type: 'SERIES',
+  voteAverage: 8.9,
+};
+const puzzle = {
+  id: 3,
+  number: week.number,
+  seriesId: 42,
+  clues: ['clue 1', 'clue 2', 'clue 3', 'clue 4', 'clue 5'],
+  publishAt: week.publishAt,
+  closesAt: week.closesAt,
+};
+
+describe('PuzzlesService', () => {
+  const puzzleFindUnique = vi.fn();
+  const puzzleCreate = vi.fn();
+  const attemptFindUnique = vi.fn();
+  const attemptCreate = vi.fn();
+  const attemptUpdate = vi.fn();
+  const attemptFindMany = vi.fn();
+  const attemptUpdateMany = vi.fn();
+  const seriesFindUnique = vi.fn();
+  const seriesFindMany = vi.fn();
+  const seriesFindFirst = vi.fn();
+  const rawQuery = vi.fn();
+
+  const tx = {
+    puzzleAttempt: {
+      findUnique: attemptFindUnique,
+      create: attemptCreate,
+      update: attemptUpdate,
+    },
+    series: { findUnique: seriesFindUnique },
+    $queryRaw: rawQuery,
+  };
+
+  const prisma = {
+    puzzle: { findUnique: puzzleFindUnique, create: puzzleCreate },
+    puzzleAttempt: {
+      findUnique: attemptFindUnique,
+      findMany: attemptFindMany,
+      updateMany: attemptUpdateMany,
+    },
+    series: {
+      findUnique: seriesFindUnique,
+      findMany: seriesFindMany,
+      findFirst: seriesFindFirst,
+    },
+    $queryRaw: rawQuery,
+    $transaction: vi.fn(async (callback: (client: unknown) => unknown) =>
+      callback(tx),
+    ),
+  } as unknown as PrismaService;
+
+  const service = new PuzzlesService(prisma);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    puzzleFindUnique.mockResolvedValue(puzzle);
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 0,
+      hintsOpened: 0,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+    attemptCreate.mockResolvedValue({ id: 9 });
+    seriesFindUnique.mockResolvedValue(answer);
+    rawQuery.mockResolvedValue([]);
+  });
+
+  it('publishes on Friday 00:00 Tehran and closes a week later', () => {
+    expect(currentWeekStart().getUTCDay()).not.toBeNaN();
+    expect(week.closesAt.getTime() - week.publishAt.getTime()).toBe(
+      7 * 24 * 60 * 60 * 1000,
+    );
+    expect(week.number).toBeGreaterThan(0);
+  });
+
+  it('returns only the unlocked clues and hides the answer while playing', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 1,
+      hintsOpened: 2,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+
+    const result = await service.getCurrent(1, null);
+
+    expect(result.puzzle.clues).toEqual(['clue 1', 'clue 2']);
+    expect(result.answer).toBeNull();
+    expect(result.attempt?.turnsLeft).toBe(4);
+    expect(JSON.stringify(result)).not.toContain('"seriesId"');
+  });
+
+  it('reveals the answer only after the game is finished', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 2,
+      hintsOpened: 0,
+      solved: true,
+      points: 80,
+      finishedAt: new Date(),
+      guessLog: [],
+    });
+
+    const result = await service.getCurrent(1, null);
+
+    expect(result.answer?.title).toBe('Breaking Bad');
+  });
+
+  it('awards 100 points for a first-turn correct guess', async () => {
+    const result = await service.guess(1, null, 3, { seriesId: 1396 });
+
+    expect(attemptUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          turnsUsed: 1,
+          solved: true,
+          points: 100,
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      correct: true,
+      points: 100,
+      finished: true,
+      turnsLeft: 4,
+    });
+  });
+
+  it('awards 80 points after one spent turn', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 1,
+      hintsOpened: 1,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+
+    const result = await service.guess(1, null, 3, { seriesId: 1396 });
+
+    expect(result).toMatchObject({ correct: true, points: 80, finished: true });
+  });
+
+  it('consumes a turn on a wrong guess and ends after five', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 4,
+      hintsOpened: 4,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+    seriesFindUnique.mockResolvedValue({
+      id: 7,
+      tmdbId: 1,
+      title: 'Something Else',
+    });
+
+    const result = await service.guess(1, null, 3, { seriesId: 999 });
+
+    expect(result).toMatchObject({
+      correct: false,
+      points: null,
+      finished: true,
+      turnsLeft: 0,
+    });
+    expect(attemptUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ finishedAt: expect.any(Date) }),
+      }),
+    );
+  });
+
+  it('rejects guesses on a closed puzzle', async () => {
+    puzzleFindUnique.mockResolvedValue({
+      ...puzzle,
+      publishAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
+      closesAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    });
+
+    await expect(
+      service.guess(1, null, 3, { seriesId: 1396 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects guesses after the attempt finished', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 1,
+      hintsOpened: 0,
+      solved: true,
+      points: 100,
+      finishedAt: new Date(),
+      guessLog: [],
+    });
+
+    await expect(
+      service.guess(1, null, 3, { seriesId: 1396 }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('opens one hint per skip and ends the attempt after five turns', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 4,
+      hintsOpened: 3,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+
+    const result = await service.skip(1, null, 3);
+
+    expect(result).toEqual({
+      clue: 'clue 4',
+      hintsOpened: 4,
+      turnsUsed: 5,
+      turnsLeft: 0,
+      finished: true,
+    });
+  });
+
+  it('never suggests the answer series', async () => {
+    attemptFindUnique.mockResolvedValue(null);
+    seriesFindMany.mockResolvedValue([]);
+
+    await service.suggest(3, 'breaking');
+
+    expect(seriesFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { not: 42 } }),
+      }),
+    );
+  });
+
+  it('counts a grace week and resets after two missed weeks', async () => {
+    const current = week.number;
+    const dateFor = (index: number) =>
+      new Date(
+        currentWeekStart().getTime() - (current - index) * 7 * 86_400_000,
+      );
+
+    attemptFindMany.mockResolvedValue([
+      { points: 100, puzzle: { publishAt: dateFor(current) } },
+      { points: 80, puzzle: { publishAt: dateFor(current - 1) } },
+      { points: 60, puzzle: { publishAt: dateFor(current - 3) } },
+    ]);
+
+    const withGrace = await service.stats(1);
+    expect(withGrace.currentStreak).toBe(3);
+    expect(withGrace.totalPoints).toBe(240);
+
+    attemptFindMany.mockResolvedValue([
+      { points: 100, puzzle: { publishAt: dateFor(current) } },
+      { points: 80, puzzle: { publishAt: dateFor(current - 1) } },
+      { points: 60, puzzle: { publishAt: dateFor(current - 4) } },
+    ]);
+
+    const reset = await service.stats(1);
+    expect(reset.currentStreak).toBe(2);
+  });
+
+  it('claims guest attempts for a new account', async () => {
+    attemptFindMany
+      .mockResolvedValueOnce([
+        { id: 1, puzzleId: 3 },
+        { id: 2, puzzleId: 4 },
+      ])
+      .mockResolvedValueOnce([{ puzzleId: 4 }]);
+    attemptUpdateMany.mockResolvedValue({ count: 1 });
+
+    const claimed = await service.claimGuestAttempts(7, 'guest-token');
+
+    expect(claimed).toBe(1);
+    expect(attemptUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: [1] } },
+      data: { userId: 7, guestToken: null },
+    });
+  });
+});

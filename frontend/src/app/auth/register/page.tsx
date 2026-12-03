@@ -7,6 +7,7 @@ import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
+import { getGuestToken } from '@/lib/guest-token';
 import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
@@ -28,7 +29,12 @@ export default function RegisterPage() {
     try {
       await apiFetch<{ user: UserProfile }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          guestToken: getGuestToken(),
+        }),
       });
       invalidateAuthCache();
       router.push('/profile');

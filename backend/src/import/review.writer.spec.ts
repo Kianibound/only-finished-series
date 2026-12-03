@@ -13,6 +13,7 @@ const series: SeriesImportData = {
   title: 'Breaking Bad',
   originalTitle: 'Breaking Bad',
   originalLanguage: 'en',
+  originCountry: null,
   persianTitle: null,
   overview: 'A chemistry teacher turns to crime.',
   overviewFa: null,

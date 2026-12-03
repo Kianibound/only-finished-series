@@ -1,4 +1,5 @@
 import { apiFetch } from './api-client';
+import { getGuestToken } from './guest-token';
 import type { UserProfile } from './api-client';
 
 export type OAuthProviderName = 'google' | 'github';
@@ -39,7 +40,7 @@ export async function completeOAuth(
     `/auth/${provider}/callback`,
     {
       method: 'POST',
-      body: JSON.stringify({ code, state }),
+      body: JSON.stringify({ code, state, guestToken: getGuestToken() }),
     },
   );
 

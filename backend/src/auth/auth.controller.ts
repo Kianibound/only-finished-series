@@ -11,6 +11,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type { UserProfile } from '../users/users.types';
+import { PuzzlesService } from '../puzzles/puzzles.service';
 import { clearAuthCookies, setAuthCookies } from './auth.cookies';
 import { REFRESH_TOKEN_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
@@ -27,6 +28,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly oauthService: OAuthService,
+    private readonly puzzlesService: PuzzlesService,
   ) {}
 
   @Post('register')
@@ -36,6 +38,10 @@ export class AuthController {
   ): Promise<{ user: UserProfile }> {
     const session = await this.authService.register(dto);
     setAuthCookies(response, session);
+    await this.puzzlesService.claimGuestAttempts(
+      session.user.id,
+      dto.guestToken,
+    );
 
     return { user: session.user };
   }
@@ -56,6 +62,10 @@ export class AuthController {
       dto.state,
     );
     setAuthCookies(response, session);
+    await this.puzzlesService.claimGuestAttempts(
+      session.user.id,
+      dto.guestToken,
+    );
 
     return { user: session.user };
   }
@@ -76,6 +86,10 @@ export class AuthController {
       dto.state,
     );
     setAuthCookies(response, session);
+    await this.puzzlesService.claimGuestAttempts(
+      session.user.id,
+      dto.guestToken,
+    );
 
     return { user: session.user };
   }

@@ -13,6 +13,7 @@ interface WatchedButtonProps {
   variant?: WatchedVariant;
   fullWidth?: boolean;
   showFlag?: boolean;
+  onWatched?: () => void;
 }
 
 function stop(event: MouseEvent<HTMLButtonElement>): void {
@@ -69,6 +70,7 @@ export function WatchedButton({
   variant = 'card',
   fullWidth = false,
   showFlag = true,
+  onWatched,
 }: WatchedButtonProps) {
   const { user, loading } = useCurrentUser();
   const { isWatched, isFresh, toggle, setFresh } = useWatchedState(
@@ -135,6 +137,8 @@ export function WatchedButton({
         if (variant !== 'compact') {
           setPromptOpen(true);
         }
+
+        onWatched?.();
       } else {
         setPromptOpen(false);
       }

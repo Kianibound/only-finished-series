@@ -16,6 +16,7 @@ const baseDetails: TmdbSeriesDetailsWithCredits = {
   overview: 'A chemistry teacher turns to crime.',
   status: 'Ended',
   type: 'Scripted',
+  origin_country: ['US'],
   first_air_date: '2008-01-20',
   last_air_date: '2013-09-29',
   number_of_seasons: 5,
@@ -118,6 +119,7 @@ describe('mapTmdbSeries', () => {
     expect(result.data.persianTitle).toBeNull();
     expect(result.data.overviewFa).toBeNull();
     expect(result.data.status).toBe('ENDED');
+    expect(result.data.originCountry).toBe('US');
     expect(result.data.firstAirYear).toBe(2008);
     expect(result.data.lastAirYear).toBe(2013);
     expect(result.data.seasonCount).toBe(5);

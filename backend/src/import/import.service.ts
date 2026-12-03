@@ -542,6 +542,7 @@ export class ImportService {
       title: series.title,
       originalTitle: series.originalTitle,
       originalLanguage: series.originalLanguage,
+      originCountry: series.originCountry,
       persianTitle: series.persianTitle,
       overview: series.overview,
       overviewFa: series.overviewFa,

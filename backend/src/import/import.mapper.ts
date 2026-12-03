@@ -277,6 +277,7 @@ export function mapTmdbSeries(
       title,
       originalTitle,
       originalLanguage: details.original_language?.trim() || null,
+      originCountry: details.origin_country?.[0]?.trim() || null,
       externalIds: {
         imdbId: details.external_ids?.imdb_id?.trim() || null,
         tvdbId:

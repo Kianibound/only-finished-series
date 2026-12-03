@@ -1,6 +1,13 @@
 import { Transform } from 'class-transformer';
 import type { TransformFnParams } from 'class-transformer';
-import { IsEmail, IsString, Length, Matches } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'email must be a valid email address' })
@@ -19,4 +26,9 @@ export class RegisterDto {
   @Length(2, 50, { message: 'name must be between 2 and 50 characters' })
   @Matches(/\S/, { message: 'name must not be blank' })
   name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  guestToken?: string;
 }

@@ -90,6 +90,7 @@ export interface TmdbTvDetails {
   name: string;
   original_name: string;
   original_language?: string;
+  origin_country?: string[];
   external_ids?: TmdbExternalIds;
   overview: string;
   status: string;
