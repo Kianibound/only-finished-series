@@ -83,14 +83,24 @@ export class WatchedService {
   }
 
   async remove(userId: number, tmdbId: number): Promise<{ success: true }> {
-    const result = await this.prisma.watchedSeries.deleteMany({
-      where: {
-        userId,
-        series: {
-          is: { tmdbId },
+    const [, result] = await this.prisma.$transaction([
+      this.prisma.seriesVerdict.deleteMany({
+        where: {
+          userId,
+          series: {
+            is: { tmdbId },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.watchedSeries.deleteMany({
+        where: {
+          userId,
+          series: {
+            is: { tmdbId },
+          },
+        },
+      }),
+    ]);
 
     if (result.count === 0) {
       throw new NotFoundException('Watched series not found');

@@ -9,6 +9,7 @@ interface ConfirmModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   busy?: boolean;
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,6 +21,7 @@ export function ConfirmModal({
   confirmLabel = 'Delete',
   cancelLabel = 'Cancel',
   busy = false,
+  tone = 'danger',
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -83,7 +85,11 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`rounded-lg px-4 py-2 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+              tone === 'primary'
+                ? 'bg-emerald-600 hover:bg-emerald-500'
+                : 'bg-red-600 hover:bg-red-500'
+            }`}
           >
             {busy ? `${confirmLabel}…` : confirmLabel}
           </button>

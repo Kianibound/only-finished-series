@@ -62,6 +62,7 @@ model Series {
   seasons          Season[]
   watchlistItems   WatchlistItem[]
   watchedBy        WatchedSeries[]
+  verdicts         SeriesVerdict[]
   comments         Comment[]
   credits          Credit[]
   createdAt        DateTime        @default(now())
@@ -119,6 +120,7 @@ model User {
   createdAt      DateTime        @default(now())
   watchlist      WatchlistItem[]
   watchedSeries  WatchedSeries[]
+  verdicts       SeriesVerdict[]
   comments       Comment[]
   commentVotes   CommentVote[]
   commentReports CommentReport[]
@@ -180,6 +182,20 @@ model WatchedSeries {
 
   @@unique([userId, seriesId])
   @@index([userId])
+}
+
+model SeriesVerdict {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId  Int
+  series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  score     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, seriesId])
+  @@index([seriesId])
 }
 
 model Comment {

@@ -10,6 +10,7 @@ describe('WatchedService', () => {
   const watchedCount = vi.fn();
   const watchedDeleteMany = vi.fn();
   const watchedUpdateMany = vi.fn();
+  const verdictDeleteMany = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
   );
@@ -25,6 +26,9 @@ describe('WatchedService', () => {
       count: watchedCount,
       deleteMany: watchedDeleteMany,
       updateMany: watchedUpdateMany,
+    },
+    seriesVerdict: {
+      deleteMany: verdictDeleteMany,
     },
   } as unknown as PrismaService;
 
@@ -101,11 +105,18 @@ describe('WatchedService', () => {
     });
   });
 
-  it('removes only the caller own mark', async () => {
+  it('removes only the caller own mark and its verdict', async () => {
+    verdictDeleteMany.mockResolvedValue({ count: 1 });
     watchedDeleteMany.mockResolvedValue({ count: 1 });
 
     const result = await service.remove(7, 1396);
 
+    expect(verdictDeleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        series: { is: { tmdbId: 1396 } },
+      },
+    });
     expect(watchedDeleteMany).toHaveBeenCalledWith({
       where: {
         userId: 7,
@@ -116,6 +127,7 @@ describe('WatchedService', () => {
   });
 
   it('returns 404 when removing a series not marked as watched', async () => {
+    verdictDeleteMany.mockResolvedValue({ count: 0 });
     watchedDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(

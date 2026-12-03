@@ -9,6 +9,7 @@ import { Rail } from '@/components/rail';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
+import { VerdictSection } from '@/components/verdict-section';
 import { WatchedButton } from '@/components/watched-button';
 import { WatchlistButton } from '@/components/watchlist-button';
 import {
@@ -279,6 +280,8 @@ export default async function SeriesDetailPage({
                 {series.overview.trim() || 'No synopsis available.'}
               </p>
             </section>
+
+            <VerdictSection tmdbId={series.tmdbId} />
 
             {series.trailer ? (
               <section className="mt-8" aria-labelledby="trailer-heading">
