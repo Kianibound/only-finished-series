@@ -17,6 +17,11 @@ enum UserRole {
   ADMIN
 }
 
+enum RecapPeriod {
+  MONTHLY
+  YEARLY
+}
+
 enum CreditRole {
   CAST
   DIRECTOR
@@ -137,6 +142,7 @@ model User {
   shareEvents    ShareEvent[]
   puzzleAttempts PuzzleAttempt[]
   dailyPicks     DailyPick[]
+  recaps         Recap[]
 }
 
 model OAuthAccount {
@@ -199,6 +205,21 @@ model DailyPick {
   @@unique([userId, dayKey])
   @@index([userId])
   @@map("daily_picks")
+}
+
+model Recap {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodType RecapPeriod
+  periodKey  String
+  stats      Json
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([userId, periodType, periodKey])
+  @@index([userId])
+  @@map("recaps")
 }
 
 model WatchedSeries {

@@ -1,0 +1,150 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { RecapShareCard } from '@/components/recap-share-card';
+import {
+  NetworkIcon,
+  SHARE_NETWORK_OPTIONS,
+} from '@/components/share-networks';
+import { recordRecapShare } from '@/lib/recap-api';
+import {
+  buildRecapCaption,
+  shareRecapToNetwork,
+  type RecapCardData,
+} from '@/lib/recap-share';
+import type { ShareNetwork } from '@/lib/share';
+
+interface RecapShareModalProps {
+  open: boolean;
+  onClose: () => void;
+  period: string;
+  data: RecapCardData;
+}
+
+export function RecapShareModal({
+  open,
+  onClose,
+  period,
+  data,
+}: RecapShareModalProps) {
+  const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, open]);
+
+  if (!open) {
+    return null;
+  }
+
+  async function performShare(network: ShareNetwork): Promise<void> {
+    setBusyNetwork(network);
+    setNotice(null);
+
+    try {
+      void recordRecapShare(period, network).catch(() => {});
+      const mode = await shareRecapToNetwork(network, data);
+
+      if (mode === 'image') {
+        setNotice(
+          'Card image opened in a new tab — caption copied to your clipboard.',
+        );
+      } else if (mode === 'intent') {
+        setNotice('Opening the network with your recap…');
+      }
+    } catch {
+      setNotice('Could not open the share flow. Please try again.');
+    } finally {
+      setBusyNetwork(null);
+      window.setTimeout(() => setNotice(null), 4000);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-8 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recap-share-title"
+      onClick={onClose}
+    >
+      <div
+        className="relative my-auto w-full max-w-lg rounded-2xl border border-amber-800/50 bg-zinc-950 p-5 shadow-2xl sm:p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+
+        <h2
+          id="recap-share-title"
+          className="text-xl font-extrabold tracking-tight text-zinc-50"
+        >
+          Share your recap
+        </h2>
+        <p className="mt-1 text-sm text-zinc-400">
+          Pick a network — the card travels with the post. Series titles never
+          appear on recap cards.
+        </p>
+
+        <RecapShareCard data={data} className="mt-4" />
+
+        <div className="mt-4 flex justify-center gap-2">
+          {SHARE_NETWORK_OPTIONS.map((network) => (
+            <button
+              key={network.id}
+              type="button"
+              onClick={() => void performShare(network.id)}
+              disabled={busyNetwork !== null}
+              aria-label={`Share on ${network.label}`}
+              title={`Share on ${network.label}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-200 transition hover:-translate-y-0.5 hover:border-amber-400 hover:text-amber-300 disabled:cursor-wait disabled:opacity-50"
+            >
+              <NetworkIcon network={network.id} />
+            </button>
+          ))}
+        </div>
+
+        {notice ? (
+          <p className="mt-3 text-center text-xs text-zinc-400" role="status">
+            {notice}
+          </p>
+        ) : null}
+
+        <p className="mt-3 text-center text-[11px] text-zinc-600">
+          {buildRecapCaption(data)}
+        </p>
+      </div>
+    </div>
+  );
+}

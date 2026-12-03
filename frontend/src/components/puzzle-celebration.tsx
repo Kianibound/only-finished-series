@@ -13,6 +13,10 @@ import {
   type ShareNetwork,
 } from '@/lib/puzzle-share';
 import { PuzzleShareCard } from '@/components/puzzle-share-card';
+import {
+  NetworkIcon,
+  SHARE_NETWORK_OPTIONS,
+} from '@/components/share-networks';
 
 interface PuzzleCelebrationProps {
   open: boolean;
@@ -24,61 +28,6 @@ interface PuzzleCelebrationProps {
   guest: boolean;
   user: UserProfile | null;
   watchedHours: number | null;
-}
-
-const NETWORKS: Array<{ id: ShareNetwork; label: string }> = [
-  { id: 'x', label: 'X' },
-  { id: 'telegram', label: 'Telegram' },
-  { id: 'whatsapp', label: 'WhatsApp' },
-  { id: 'instagram', label: 'Instagram' },
-];
-
-function NetworkIcon({ network }: { network: ShareNetwork }) {
-  if (network === 'x') {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className="h-5 w-5 fill-current"
-      >
-        <path d="M18.9 2H22l-6.8 7.8L23 22h-6.3l-4.9-6.4L6.2 22H3l7.3-8.3L1.5 2h6.4l4.4 5.8L18.9 2zm-1.1 18h1.7L7.1 3.8H5.3L17.8 20z" />
-      </svg>
-    );
-  }
-
-  if (network === 'telegram') {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className="h-5 w-5 fill-current"
-      >
-        <path d="M21.9 4.1 2.7 11.5c-1.1.4-1.1 1.1-.2 1.4l4.9 1.5 1.9 5.8c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.2-.5-1.8-1.3-1.3zM7.9 14.3l10.1-6.4c.4-.3.8-.1.5.2l-8.7 7.8-.3 3.5-1.6-5.1z" />
-      </svg>
-    );
-  }
-
-  if (network === 'whatsapp') {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className="h-5 w-5 fill-current"
-      >
-        <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.5-.9.1-.2.1-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.7.7-.9 1.6-.7 2.5.5 1.9 1.8 3.5 3.4 4.6 1.2.8 2.3 1.3 3.6 1.4.7 0 1.6-.3 2.1-.9.2-.3.3-.6.3-.9 0-.2 0-.4-.1-.5-.1-.2-.4-.3-.6-.4z" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className="h-5 w-5 fill-current"
-    >
-      <path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.3 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.3 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.3-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.3-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 2.1c-3.1 0-3.5 0-4.7.1-.9 0-1.4.2-1.7.3-.4.2-.7.4-1 .6-.3.3-.5.6-.6 1-.1.3-.2.8-.3 1.7-.1 1.2-.1 1.6-.1 4.7s0 3.5.1 4.7c0 .9.2 1.4.3 1.7.2.4.4.7.6 1 .3.3.6.5 1 .6.3.1.8.2 1.7.3 1.2.1 1.6.1 4.7.1s3.5 0 4.7-.1c.9 0 1.4-.2 1.7-.3.4-.2.7-.4 1-.6.3-.3.5-.6.6-1 .1-.3.2-.8.3-1.7.1-1.2.1-1.6.1-4.7s0-3.5-.1-4.7c0-.9-.2-1.4-.3-1.7-.2-.4-.4-.7-.6-1-.3-.3-.6-.5-1-.6-.3-.1-.8-.2-1.7-.3-1.2-.1-1.6-.1-4.7-.1zm0 3.5a5.2 5.2 0 1 1 0 10.4 5.2 5.2 0 0 1 0-10.4zm0 2.1a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2zm6.7-2.6a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 0 1 2.4 0z" />
-    </svg>
-  );
 }
 
 export function PuzzleCelebration({
@@ -287,7 +236,7 @@ export function PuzzleCelebration({
         <PuzzleShareCard data={cardData} className="mt-5" />
 
         <div className="mt-4 flex justify-center gap-2">
-          {NETWORKS.map((network) => (
+          {SHARE_NETWORK_OPTIONS.map((network) => (
             <button
               key={network.id}
               type="button"

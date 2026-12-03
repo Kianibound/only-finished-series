@@ -1,4 +1,17 @@
-export type ShareNetwork = 'x' | 'telegram' | 'whatsapp' | 'instagram';
+import {
+  NETWORK_VARIANTS,
+  shareCard,
+  type ShareNetwork,
+  type ShareResult,
+  type ShareVariant,
+} from './share';
+
+export {
+  SHARE_VARIANTS,
+  NETWORK_VARIANTS,
+  type ShareNetwork,
+  type ShareVariant,
+} from './share';
 
 export const PENDING_SHARE_KEY = 'puzzle_pending_share';
 
@@ -8,24 +21,6 @@ export interface PendingShare {
   puzzleNumber: number;
   points: number;
 }
-
-export type ShareVariant = '1x1' | '9x16' | '16x9';
-
-export const SHARE_VARIANTS: Record<
-  ShareVariant,
-  { width: number; height: number }
-> = {
-  '1x1': { width: 1080, height: 1080 },
-  '9x16': { width: 1080, height: 1920 },
-  '16x9': { width: 1600, height: 900 },
-};
-
-export const NETWORK_VARIANTS: Record<ShareNetwork, ShareVariant> = {
-  x: '16x9',
-  telegram: '16x9',
-  whatsapp: '9x16',
-  instagram: '1x1',
-};
 
 export const SHARE_TITLE = "I solved this week's series puzzle!";
 export const SITE_NAME = 'Only Finished Series';
@@ -142,118 +137,17 @@ export function buildCaption(
   return caption;
 }
 
-export function buildIntent(
-  network: ShareNetwork,
-  caption: string,
-  pageUrl: string,
-): string | null {
-  switch (network) {
-    case 'x':
-      return `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-        caption,
-      )}&url=${encodeURIComponent(pageUrl)}`;
-    case 'telegram':
-      return `https://t.me/share/url?url=${encodeURIComponent(
-        pageUrl,
-      )}&text=${encodeURIComponent(caption)}`;
-    case 'whatsapp':
-      return `https://wa.me/?text=${encodeURIComponent(`${caption} ${pageUrl}`)}`;
-    case 'instagram':
-    default:
-      return null;
-  }
-}
-
-function absolute(path: string): string {
-  if (typeof window === 'undefined') {
-    return path;
-  }
-
-  return new URL(path, window.location.origin).toString();
-}
-
-function supportsFileShare(): boolean {
-  if (
-    typeof navigator === 'undefined' ||
-    !navigator.share ||
-    !navigator.canShare
-  ) {
-    return false;
-  }
-
-  try {
-    const probe = new File([new Blob([], { type: 'image/png' })], 'probe.png', {
-      type: 'image/png',
-    });
-
-    return navigator.canShare({ files: [probe] });
-  } catch {
-    return false;
-  }
-}
-
 export async function shareToNetwork(
   network: ShareNetwork,
   data: Omit<ShareCardData, 'variant'>,
-): Promise<'share-sheet' | 'intent' | 'image'> {
+): Promise<ShareResult> {
   const variant = NETWORK_VARIANTS[network];
-  const imageUrl = absolute(shareImagePath(data, variant));
-  const pageUrl = absolute(sharePagePath(data, variant));
-  const caption = buildCaption(data);
 
-  if (supportsFileShare()) {
-    let file: File | null = null;
-
-    try {
-      const response = await fetch(imageUrl);
-
-      if (!response.ok) {
-        throw new Error('Could not load the share image');
-      }
-
-      const blob = await response.blob();
-      file = new File([blob], `puzzle-${data.puzzleNumber}-${variant}.png`, {
-        type: 'image/png',
-      });
-    } catch {
-      // Fall back to a web intent below.
-    }
-
-    if (file && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          text: `${caption} ${pageUrl}`,
-          title: SHARE_TITLE,
-        });
-        return 'share-sheet';
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return 'share-sheet';
-        }
-      }
-    }
-  }
-
-  if (network === 'instagram') {
-    if (typeof window !== 'undefined') {
-      window.open(imageUrl, '_blank', 'noopener,noreferrer');
-    }
-
-    try {
-      await navigator.clipboard.writeText(`${caption} ${pageUrl}`);
-    } catch {
-      // Clipboard may be unavailable; the image is still open.
-    }
-
-    return 'image';
-  }
-
-  const intent = buildIntent(network, caption, pageUrl);
-
-  if (intent && typeof window !== 'undefined') {
-    window.open(intent, '_blank', 'noopener,noreferrer');
-  }
-
-  return 'intent';
+  return shareCard(network, {
+    imagePath: shareImagePath(data, variant),
+    pagePath: sharePagePath(data, variant),
+    caption: buildCaption(data),
+    title: SHARE_TITLE,
+    fileName: `puzzle-${data.puzzleNumber}-${variant}.png`,
+  });
 }

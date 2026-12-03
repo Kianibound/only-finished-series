@@ -15,6 +15,7 @@ import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { DailyPickCard } from '@/components/daily-pick-card';
 import { PuzzleGame } from '@/components/puzzle-game';
+import { RecapsPanel } from '@/components/recaps-panel';
 import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
@@ -923,26 +924,7 @@ function ProfileContent() {
             </div>
           ) : null}
 
-          {activeTab === 'recaps' ? (
-            <div
-              id="profile-panel-recaps"
-              role="tabpanel"
-              aria-labelledby="profile-tab-recaps"
-              className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 text-center"
-            >
-              <p className="text-sm font-medium tracking-wide text-emerald-400">
-                Watching recaps
-              </p>
-              <h2 className="mt-1 text-lg font-semibold">
-                Your recap will live here
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-                Recaps count the series you mark as freshly watched. Your
-                watched history today is the foundation — the first recap is
-                coming soon.
-              </p>
-            </div>
-          ) : null}
+          {activeTab === 'recaps' ? <RecapsPanel user={user} /> : null}
 
           {activeTab === 'settings' ? (
             <div
