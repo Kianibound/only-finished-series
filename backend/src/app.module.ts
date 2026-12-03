@@ -9,6 +9,7 @@ import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { SeriesModule } from './series/series.module';
 import { UsersModule } from './users/users.module';
+import { WatchedModule } from './watched/watched.module';
 import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     UsersModule,
     AuthModule,
     WatchlistModule,
+    WatchedModule,
     CommentsModule,
   ],
   providers: [

@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { PosterCard } from '@/components/poster-card';
+import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
 
 interface WatchlistCardProps {
@@ -62,13 +63,14 @@ export function WatchlistCard({
           </button>
         </div>
 
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 flex-col items-end gap-1 text-right">
           <span className="block text-base font-semibold text-amber-300">
             {score}
           </span>
           <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
             score
           </span>
+          <WatchedButton tmdbId={series.tmdbId} variant="compact" />
         </div>
       </div>
 

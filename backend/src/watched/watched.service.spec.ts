@@ -1,0 +1,104 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import type { PrismaService } from '../database/prisma.service';
+import { WatchedService } from './watched.service';
+
+describe('WatchedService', () => {
+  const seriesFindUnique = vi.fn();
+  const watchedCreate = vi.fn();
+  const watchedFindMany = vi.fn();
+  const watchedCount = vi.fn();
+  const watchedDeleteMany = vi.fn();
+  const transaction = vi.fn(async (operations: unknown[]) =>
+    Promise.all(operations),
+  );
+
+  const prisma = {
+    $transaction: transaction,
+    series: {
+      findUnique: seriesFindUnique,
+    },
+    watchedSeries: {
+      create: watchedCreate,
+      findMany: watchedFindMany,
+      count: watchedCount,
+      deleteMany: watchedDeleteMany,
+    },
+  } as unknown as PrismaService;
+
+  const service = new WatchedService(prisma);
+
+  it('marks a series by tmdbId using the internal series id', async () => {
+    seriesFindUnique.mockResolvedValue({ id: 42 });
+    watchedCreate.mockResolvedValue({});
+
+    const result = await service.add(7, 1396);
+
+    expect(seriesFindUnique).toHaveBeenCalledWith({
+      where: { tmdbId: 1396 },
+      select: { id: true },
+    });
+    expect(watchedCreate).toHaveBeenCalledWith({
+      data: { userId: 7, seriesId: 42 },
+    });
+    expect(result).toEqual({ tmdbId: 1396 });
+  });
+
+  it('returns 409 when the series is already watched', async () => {
+    seriesFindUnique.mockResolvedValue({ id: 42 });
+    watchedCreate.mockRejectedValue({ code: 'P2002' });
+
+    await expect(service.add(7, 1396)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('returns 404 when marking a series that does not exist', async () => {
+    seriesFindUnique.mockResolvedValue(null);
+
+    await expect(service.add(7, 999999)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('lists the caller watched tmdbIds and total', async () => {
+    watchedFindMany.mockResolvedValue([
+      { series: { tmdbId: 1396 } },
+      { series: { tmdbId: 1668 } },
+    ]);
+    watchedCount.mockResolvedValue(2);
+
+    const result = await service.list(7);
+
+    expect(watchedFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 7 },
+        orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+    expect(watchedCount).toHaveBeenCalledWith({ where: { userId: 7 } });
+    expect(result).toEqual({ items: [1396, 1668], total: 2 });
+  });
+
+  it('removes only the caller own mark', async () => {
+    watchedDeleteMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.remove(7, 1396);
+
+    expect(watchedDeleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        series: { is: { tmdbId: 1396 } },
+      },
+    });
+    expect(result).toEqual({ success: true });
+  });
+
+  it('returns 404 when removing a series not marked as watched', async () => {
+    watchedDeleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});

@@ -60,6 +60,7 @@ model Series {
   networks         Network[]
   seasons          Season[]
   watchlistItems   WatchlistItem[]
+  watchedBy        WatchedSeries[]
   comments         Comment[]
   credits          Credit[]
   createdAt        DateTime        @default(now())
@@ -116,6 +117,7 @@ model User {
   role           UserRole        @default(USER)
   createdAt      DateTime        @default(now())
   watchlist      WatchlistItem[]
+  watchedSeries  WatchedSeries[]
   comments       Comment[]
   commentVotes   CommentVote[]
   commentReports CommentReport[]
@@ -164,6 +166,18 @@ model WatchlistItem {
   createdAt DateTime @default(now())
 
   @@unique([userId, seriesId])
+}
+
+model WatchedSeries {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId  Int
+  series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  watchedAt DateTime @default(now())
+
+  @@unique([userId, seriesId])
+  @@index([userId])
 }
 
 model Comment {

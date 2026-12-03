@@ -7,13 +7,20 @@ import { createPortal } from 'react-dom';
 interface LoginModalProps {
   open: boolean;
   onClose: () => void;
+  title?: string;
+  description?: string;
 }
 
 function subscribeToNothing(): () => void {
   return () => {};
 }
 
-export function LoginModal({ open, onClose }: LoginModalProps) {
+export function LoginModal({
+  open,
+  onClose,
+  title = 'Log in to bookmark',
+  description = 'Bookmarks are saved to your watchlist. Log in or create an account to keep them.',
+}: LoginModalProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const isClient = useSyncExternalStore(
@@ -85,12 +92,9 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
         </button>
 
         <h2 id={titleId} className="pr-8 text-lg font-semibold text-zinc-100">
-          Log in to bookmark
+          {title}
         </h2>
-        <p className="mt-2 text-sm text-zinc-400">
-          Bookmarks are saved to your watchlist. Log in or create an account to
-          keep them.
-        </p>
+        <p className="mt-2 text-sm text-zinc-400">{description}</p>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button

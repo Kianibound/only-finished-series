@@ -9,6 +9,7 @@ import { Rail } from '@/components/rail';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
+import { WatchedButton } from '@/components/watched-button';
 import { WatchlistButton } from '@/components/watchlist-button';
 import {
   fetchInitialComments,
@@ -231,6 +232,7 @@ export default async function SeriesDetailPage({
               <div className="flex items-center gap-2">
                 <WatchlistButton tmdbId={series.tmdbId} />
                 <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
+                <WatchedButton tmdbId={series.tmdbId} variant="detail" />
               </div>
             </div>
 

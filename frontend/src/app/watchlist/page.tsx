@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { SiteHeader } from '@/components/site-header';
@@ -10,6 +10,8 @@ import { WatchlistCard } from '@/components/watchlist-card';
 import { ApiError } from '@/lib/api-client';
 import type { SeriesSummary } from '@/lib/series-api';
 import { useCurrentUser } from '@/lib/use-current-user';
+import { useWatchedState } from '@/lib/watched-state';
+import { useWatchlistState } from '@/lib/watchlist-state';
 import {
   fetchWatchlist,
   removeFromWatchlist,
@@ -27,6 +29,8 @@ const SORT_OPTIONS: Array<{ value: WatchlistSort; label: string }> = [
 export default function WatchlistPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useCurrentUser();
+  const { ids: watchedIds } = useWatchedState(user?.id ?? null);
+  const { ids: watchlistIds } = useWatchlistState(user?.id ?? null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const requestTokenRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -40,6 +44,21 @@ export default function WatchlistPage() {
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<WatchlistSort>('recent');
+  const [removedIds, setRemovedIds] = useState<Set<number>>(
+    () => new Set<number>(),
+  );
+
+  const watchedInWatchlist = useMemo(() => {
+    let count = 0;
+
+    for (const id of watchlistIds) {
+      if (!removedIds.has(id) && watchedIds.has(id)) {
+        count += 1;
+      }
+    }
+
+    return count;
+  }, [removedIds, watchedIds, watchlistIds]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -200,6 +219,11 @@ export default function WatchlistPage() {
       setSeries((current) => current.filter((item) => item.tmdbId !== tmdbId));
       setTotal(nextTotal);
       setTotalPages(Math.ceil(nextTotal / PAGE_LIMIT));
+      setRemovedIds((current) => {
+        const next = new Set(current);
+        next.add(tmdbId);
+        return next;
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         router.replace('/auth/login?next=/watchlist');
@@ -245,9 +269,15 @@ export default function WatchlistPage() {
             Saved for later
           </h1>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-zinc-400">
-              {total.toLocaleString()} series in your watchlist
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm text-zinc-400">
+                {total.toLocaleString()} series in your watchlist
+              </p>
+              <p className="text-sm text-emerald-300/90">
+                {watchedInWatchlist.toLocaleString()} of{' '}
+                {total.toLocaleString()} watched
+              </p>
+            </div>
             <div
               className="flex flex-wrap items-center gap-2"
               role="group"

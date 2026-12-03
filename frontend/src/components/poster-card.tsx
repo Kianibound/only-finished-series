@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { BookmarkButton } from '@/components/bookmark-button';
+import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
 
 interface PosterCardProps {
@@ -29,6 +30,7 @@ export function PosterCard({ series }: PosterCardProps) {
         )}
 
         <BookmarkButton tmdbId={series.tmdbId} />
+        <WatchedButton tmdbId={series.tmdbId} />
 
         {series.voteAverage > 0 ? (
           <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">

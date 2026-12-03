@@ -11,8 +11,10 @@ import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
+import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
 import { logout } from '@/lib/logout';
+import { useWatchedState } from '@/lib/watched-state';
 import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
 import {
   deleteComment,
@@ -141,6 +143,7 @@ export default function ProfilePage() {
     null,
   );
   const [commentsError, setCommentsError] = useState<string | null>(null);
+  const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   useEffect(() => {
     let cancelled = false;
@@ -403,9 +406,15 @@ export default function ProfilePage() {
               <dt className="text-zinc-400">Email</dt>
               <dd className="text-zinc-200">{user.email}</dd>
             </div>
-            <div className="flex justify-between gap-4">
+            <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
               <dt className="text-zinc-400">Name</dt>
               <dd className="text-zinc-200">{user.name ?? 'No name'}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-zinc-400">Watched</dt>
+              <dd className="text-zinc-200">
+                {watchedTotal.toLocaleString()} series watched
+              </dd>
             </div>
           </dl>
 
@@ -471,14 +480,17 @@ export default function ProfilePage() {
                 {watchlist.map((item) => (
                   <div key={item.tmdbId} className="space-y-2">
                     <SeriesLinkCard series={item} />
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(item.tmdbId)}
-                      disabled={removingId === item.tmdbId}
-                      className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {removingId === item.tmdbId ? 'Removing…' : 'Remove'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <WatchedButton tmdbId={item.tmdbId} variant="chip" />
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(item.tmdbId)}
+                        disabled={removingId === item.tmdbId}
+                        className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {removingId === item.tmdbId ? 'Removing…' : 'Remove'}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
