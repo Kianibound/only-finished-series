@@ -4,11 +4,37 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import type { SeriesListItem } from '../series/series.types';
+import type { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
 import type {
   AddWatchedResponse,
+  PaginatedWatchedSeriesResponse,
   WatchedListResponse,
   WatchedStatsResponse,
 } from './watched.types';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+
+const WATCHED_SERIES_SELECT = {
+  tmdbId: true,
+  title: true,
+  originalTitle: true,
+  persianTitle: true,
+  overview: true,
+  overviewFa: true,
+  type: true,
+  status: true,
+  firstAirYear: true,
+  lastAirYear: true,
+  seasonCount: true,
+  episodeCount: true,
+  voteAverage: true,
+  voteCount: true,
+  posterPath: true,
+  backdropPath: true,
+} satisfies Record<keyof Omit<SeriesListItem, 'id'>, true>;
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -79,6 +105,40 @@ export class WatchedService {
         fresh: item.fresh,
       })),
       total,
+    };
+  }
+
+  async listSeries(
+    userId: number,
+    query: ListWatchedSeriesQueryDto,
+  ): Promise<PaginatedWatchedSeriesResponse> {
+    const page = query.page ?? DEFAULT_PAGE;
+    const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.watchedSeries.findMany({
+        where: { userId },
+        orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          fresh: true,
+          series: {
+            select: WATCHED_SERIES_SELECT,
+          },
+        },
+      }),
+      this.prisma.watchedSeries.count({
+        where: { userId },
+      }),
+    ]);
+
+    return {
+      items: items.map((item) => ({ ...item.series, fresh: item.fresh })),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     };
   }
 

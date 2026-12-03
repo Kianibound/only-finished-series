@@ -7,16 +7,19 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AccessTokenPayload } from '../auth/auth.types';
+import { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
 import { MarkWatchedDto } from './dto/mark-watched.dto';
 import { UpdateWatchedFreshDto } from './dto/update-watched-fresh.dto';
 import { WatchedService } from './watched.service';
 import type {
   AddWatchedResponse,
+  PaginatedWatchedSeriesResponse,
   WatchedListResponse,
   WatchedStatsResponse,
 } from './watched.types';
@@ -33,6 +36,14 @@ export class WatchedController {
     @Body() dto: MarkWatchedDto,
   ): Promise<AddWatchedResponse> {
     return this.watchedService.add(user.sub, tmdbId, dto.fresh ?? true);
+  }
+
+  @Get('series')
+  listSeries(
+    @CurrentUser() user: AccessTokenPayload,
+    @Query() query: ListWatchedSeriesQueryDto,
+  ): Promise<PaginatedWatchedSeriesResponse> {
+    return this.watchedService.listSeries(user.sub, query);
   }
 
   @Get('stats')

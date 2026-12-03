@@ -18,7 +18,12 @@ const profile: OAuthProfile = {
   name: 'Reader',
 };
 
-const user = { id: 7, email: 'reader@example.com', name: 'Reader' };
+const user = {
+  id: 7,
+  email: 'reader@example.com',
+  name: 'Reader',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+};
 
 const session: AuthSession = {
   user,
@@ -193,7 +198,7 @@ describe('OAuthService', () => {
           },
         },
       },
-      select: { id: true, email: true, name: true },
+      select: { id: true, email: true, name: true, createdAt: true },
     });
     expect(result).toBe(session);
   });

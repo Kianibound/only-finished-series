@@ -85,7 +85,6 @@ describe('WatchedService', () => {
       { series: { tmdbId: 1399 }, fresh: false },
     ]);
     watchedCount.mockResolvedValue(3);
-
     const result = await service.list(7);
 
     expect(watchedFindMany).toHaveBeenCalledWith(
@@ -102,6 +101,35 @@ describe('WatchedService', () => {
         { tmdbId: 1399, fresh: false },
       ],
       total: 3,
+    });
+  });
+
+  it('lists watched series with fresh flags and clamped pagination', async () => {
+    watchedFindMany.mockResolvedValue([
+      {
+        fresh: true,
+        series: { tmdbId: 1418, title: 'The Big Bang Theory' },
+      },
+    ]);
+    watchedCount.mockResolvedValue(1);
+
+    const result = await service.listSeries(7, { page: 2, limit: 100 });
+
+    expect(watchedFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 7 },
+        orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
+        skip: 50,
+        take: 50,
+      }),
+    );
+    expect(watchedCount).toHaveBeenCalledWith({ where: { userId: 7 } });
+    expect(result).toMatchObject({
+      items: [{ tmdbId: 1418, title: 'The Big Bang Theory', fresh: true }],
+      total: 1,
+      page: 2,
+      limit: 50,
+      totalPages: 1,
     });
   });
 

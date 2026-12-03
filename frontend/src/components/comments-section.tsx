@@ -33,6 +33,7 @@ interface CommentCardProps {
   comment: CommentItem;
   canDelete: boolean;
   canEdit: boolean;
+  autoEdit: boolean;
   deleting: boolean;
   myVote: CommentVoteValue | null;
   voting: boolean;
@@ -110,6 +111,7 @@ function CommentCard({
   comment,
   canDelete,
   canEdit,
+  autoEdit,
   deleting,
   myVote,
   voting,
@@ -121,7 +123,7 @@ function CommentCard({
   onEdit,
 }: CommentCardProps) {
   const [revealed, setRevealed] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit);
   const [draftBody, setDraftBody] = useState(comment.body);
   const [draftSpoiler, setDraftSpoiler] = useState(comment.isSpoiler);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -129,6 +131,14 @@ function CommentCard({
     new Date(comment.updatedAt).getTime() -
       new Date(comment.createdAt).getTime() >
     1000;
+
+  useEffect(() => {
+    if (autoEdit) {
+      document
+        .getElementById(`comment-${comment.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [autoEdit, comment.id]);
 
   function startEditing() {
     setDraftBody(comment.body);
@@ -151,7 +161,10 @@ function CommentCard({
   }
 
   return (
-    <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+    <article
+      id={`comment-${comment.id}`}
+      className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -344,6 +357,66 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   } | null>(null);
   const [votingId, setVotingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [autoEditId, setAutoEditId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get('editComment');
+
+    if (!raw) {
+      return;
+    }
+
+    const target = Number(raw);
+
+    if (!Number.isInteger(target) || target <= 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadUntilFound(): Promise<void> {
+      let items = initialData.items;
+      let currentPage = initialData.page;
+      let pages = initialData.totalPages;
+
+      while (
+        !items.some((comment) => comment.id === target) &&
+        currentPage < pages
+      ) {
+        const result = await fetchComments(tmdbId, currentPage + 1);
+
+        if (cancelled) {
+          return;
+        }
+
+        const existing = new Set(items.map((comment) => comment.id));
+        items = [
+          ...items,
+          ...result.items.filter((comment) => !existing.has(comment.id)),
+        ];
+        currentPage = result.page;
+        pages = result.totalPages;
+        setComments(items);
+        setPage(currentPage);
+        setTotalPages(pages);
+      }
+
+      if (!cancelled && items.some((comment) => comment.id === target)) {
+        setAutoEditId(target);
+        window.setTimeout(() => {
+          document
+            .getElementById(`comment-${target}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+      }
+    }
+
+    void loadUntilFound();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialData, tmdbId]);
 
   useEffect(() => {
     if (!user) {
@@ -671,10 +744,13 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
         ) : (
           comments.map((comment) => (
             <CommentCard
-              key={comment.id}
+              key={`${comment.id}-${
+                autoEditId === comment.id ? 'edit' : 'view'
+              }`}
               comment={comment}
               canDelete={user?.id === comment.user.id}
               canEdit={user?.id === comment.user.id}
+              autoEdit={autoEditId === comment.id}
               deleting={deletingId === comment.id}
               myVote={myVotes[String(comment.id)] ?? null}
               voting={votingId === comment.id}

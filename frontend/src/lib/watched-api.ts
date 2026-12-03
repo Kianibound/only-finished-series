@@ -1,4 +1,5 @@
 import { apiFetch } from './api-client';
+import type { SeriesSummary } from './series-api';
 
 export interface WatchedListItem {
   tmdbId: number;
@@ -10,6 +11,18 @@ export interface WatchedListResponse {
   total: number;
 }
 
+export interface WatchedSeriesItem extends SeriesSummary {
+  fresh: boolean | null;
+}
+
+export interface PaginatedWatchedSeriesResponse {
+  items: WatchedSeriesItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface WatchedStatsResponse {
   watchedCount: number;
   totalMinutes: number;
@@ -17,6 +30,15 @@ export interface WatchedStatsResponse {
 
 export function fetchWatched(): Promise<WatchedListResponse> {
   return apiFetch<WatchedListResponse>('/watched');
+}
+
+export function fetchWatchedSeries(
+  page = 1,
+  limit = 20,
+): Promise<PaginatedWatchedSeriesResponse> {
+  return apiFetch<PaginatedWatchedSeriesResponse>(
+    `/watched/series?page=${page}&limit=${limit}`,
+  );
 }
 
 export function fetchWatchedStats(): Promise<WatchedStatsResponse> {

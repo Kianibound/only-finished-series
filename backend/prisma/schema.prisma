@@ -126,6 +126,7 @@ model User {
   commentReports CommentReport[]
   refreshTokens  RefreshToken[]
   oauthAccounts  OAuthAccount[]
+  shareEvents    ShareEvent[]
 }
 
 model OAuthAccount {
@@ -196,6 +197,16 @@ model SeriesVerdict {
 
   @@unique([userId, seriesId])
   @@index([seriesId])
+}
+
+model ShareEvent {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Comment {

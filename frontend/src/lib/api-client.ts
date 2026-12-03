@@ -2,6 +2,7 @@ export interface UserProfile {
   id: number;
   email: string;
   name: string | null;
+  createdAt: string;
 }
 
 export class ApiError extends Error {

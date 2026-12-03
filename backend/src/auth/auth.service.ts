@@ -85,6 +85,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
+      createdAt: user.createdAt,
     });
   }
 
@@ -125,6 +126,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         name: user.name,
+        createdAt: user.createdAt,
       },
       refreshTokenTtlSeconds,
     );
@@ -154,6 +156,7 @@ export class AuthService {
       id: storedToken.user.id,
       email: storedToken.user.email,
       name: storedToken.user.name,
+      createdAt: storedToken.user.createdAt,
     });
   }
 

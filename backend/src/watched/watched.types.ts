@@ -16,3 +16,18 @@ export interface WatchedStatsResponse {
   watchedCount: number;
   totalMinutes: number;
 }
+
+export type WatchedSeriesItem = Omit<
+  import('../series/series.types').SeriesListItem,
+  'id'
+> & {
+  fresh: boolean | null;
+};
+
+export interface PaginatedWatchedSeriesResponse {
+  items: WatchedSeriesItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
