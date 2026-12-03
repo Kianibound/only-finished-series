@@ -1,4 +1,5 @@
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -6,6 +7,15 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+
+export const SHARE_NETWORKS = [
+  'x',
+  'telegram',
+  'whatsapp',
+  'instagram',
+] as const;
+
+export type ShareNetwork = (typeof SHARE_NETWORKS)[number];
 
 export class CurrentPuzzleQueryDto {
   @IsOptional()
@@ -25,4 +35,9 @@ export class GuessPuzzleDto {
   @MinLength(1)
   @MaxLength(200)
   title?: string;
+}
+
+export class SharePuzzleDto {
+  @IsIn(SHARE_NETWORKS)
+  network!: ShareNetwork;
 }

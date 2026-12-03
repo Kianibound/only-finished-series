@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
 import { Hero } from '@/components/hero';
+import { HomePuzzleCard } from '@/components/home-puzzle-card';
 import { HomeRails } from '@/components/home-rails';
 import { SearchBox } from '@/components/search-box';
 import { SeriesLinkCard } from '@/components/series-link-card';
@@ -308,6 +309,8 @@ export function HomeClient() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
+        <HomePuzzleCard className="mb-6" />
+
         <div className="mb-6 max-w-2xl">
           <SearchBox key={urlQ} initialQuery={urlQ} onSearch={handleSearch} />
         </div>

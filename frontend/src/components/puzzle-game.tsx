@@ -21,10 +21,14 @@ import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { WatchedButton } from '@/components/watched-button';
 import { WatchlistButton } from '@/components/watchlist-button';
+import { PuzzleCelebration } from '@/components/puzzle-celebration';
+import { PENDING_SHARE_KEY, type PendingShare } from '@/lib/puzzle-share';
+import { fetchWatchedStats } from '@/lib/watched-api';
 
 interface PuzzleGameProps {
   onSolved?: (result: GuessPuzzleResponse) => void;
   className?: string;
+  openCelebration?: boolean;
 }
 
 const TOTAL_HINTS = 5;
@@ -40,7 +44,11 @@ function weekRange(publishAt: string, closesAt: string): string {
   return `${format(publishAt)} – ${format(closesAt)}`;
 }
 
-export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
+export function PuzzleGame({
+  onSolved,
+  className = '',
+  openCelebration = false,
+}: PuzzleGameProps) {
   const router = useRouter();
   const { user, loading: authLoading } = useCurrentUser();
   const [guestToken] = useState<string | null>(() =>
@@ -58,6 +66,9 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
   const [selected, setSelected] = useState<PuzzleSeriesSummary | null>(null);
   const [showMiss, setShowMiss] = useState(false);
   const [missedHint, setMissedHint] = useState<number | null>(null);
+  const [celebrationOpen, setCelebrationOpen] = useState(false);
+  const [reopenedShare, setReopenedShare] = useState<PendingShare | null>(null);
+  const [watchedHours, setWatchedHours] = useState<number | null>(null);
   const requestToken = useRef(0);
 
   useEffect(() => {
@@ -73,9 +84,46 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
 
     fetchCurrentPuzzle(user ? null : guestToken)
       .then((result) => {
-        if (!cancelled) {
-          setData(result);
-          setError(null);
+        if (cancelled) {
+          return;
+        }
+
+        setData(result);
+
+        if (user) {
+          try {
+            const raw = window.sessionStorage.getItem(PENDING_SHARE_KEY);
+
+            if (raw) {
+              window.sessionStorage.removeItem(PENDING_SHARE_KEY);
+
+              if (result.attempt?.finished) {
+                setCelebrationOpen(true);
+              } else {
+                const pending = JSON.parse(raw) as Partial<PendingShare>;
+
+                if (
+                  typeof pending.puzzleId === 'number' &&
+                  typeof pending.puzzleNumber === 'number' &&
+                  typeof pending.points === 'number'
+                ) {
+                  setReopenedShare({
+                    network: pending.network ?? 'x',
+                    puzzleId: pending.puzzleId,
+                    puzzleNumber: pending.puzzleNumber,
+                    points: pending.points,
+                  });
+                  setCelebrationOpen(true);
+                }
+              }
+            }
+          } catch {
+            // Ignore storage failures.
+          }
+        }
+
+        if (openCelebration && result.attempt?.finished) {
+          setCelebrationOpen(true);
         }
       })
       .catch(() => {
@@ -92,7 +140,7 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, guestToken, user]);
+  }, [authLoading, guestToken, openCelebration, user]);
 
   useEffect(() => {
     if (!user) {
@@ -105,6 +153,14 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
       .then((result) => {
         if (!cancelled) {
           setStats(result);
+        }
+      })
+      .catch(() => {});
+
+    fetchWatchedStats()
+      .then((result) => {
+        if (!cancelled) {
+          setWatchedHours(Math.round(result.totalMinutes / 60));
         }
       })
       .catch(() => {});
@@ -291,6 +347,7 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
         setMissedHint(null);
         onSolved?.(result);
         await refresh();
+        setCelebrationOpen(true);
       } else {
         setShowMiss(true);
         window.setTimeout(() => setShowMiss(false), 1000);
@@ -573,6 +630,16 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
               : 'Puzzle complete · 0 points'}
           </p>
 
+          {solved ? (
+            <button
+              type="button"
+              onClick={() => setCelebrationOpen(true)}
+              className="mt-2 rounded-lg border border-emerald-700/60 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200"
+            >
+              Share your result
+            </button>
+          ) : null}
+
           {answer ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
               <Link
@@ -645,6 +712,20 @@ export function PuzzleGame({ onSolved, className = '' }: PuzzleGameProps) {
           to keep your streak.
         </p>
       ) : null}
+
+      <PuzzleCelebration
+        open={celebrationOpen}
+        onClose={() => setCelebrationOpen(false)}
+        puzzleId={reopenedShare?.puzzleId ?? data.puzzle.id}
+        puzzleNumber={reopenedShare?.puzzleNumber ?? data.puzzle.number}
+        points={attempt?.points ?? reopenedShare?.points ?? 0}
+        total={
+          stats?.totalPoints ?? attempt?.points ?? reopenedShare?.points ?? 0
+        }
+        guest={!user}
+        user={user}
+        watchedHours={watchedHours}
+      />
 
       {showMiss ? (
         <div

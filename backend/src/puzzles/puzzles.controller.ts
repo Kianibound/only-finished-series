@@ -12,7 +12,11 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AccessTokenPayload } from '../auth/auth.types';
-import { CurrentPuzzleQueryDto, GuessPuzzleDto } from './dto/puzzle.dto';
+import {
+  CurrentPuzzleQueryDto,
+  GuessPuzzleDto,
+  SharePuzzleDto,
+} from './dto/puzzle.dto';
 import { SuggestQueryDto } from './dto/suggest-query.dto';
 import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard';
 import { PuzzlesService } from './puzzles.service';
@@ -86,5 +90,16 @@ export class PuzzlesController {
       query.guestToken ?? null,
       id,
     );
+  }
+
+  @Post(':id/share')
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  share(
+    @CurrentUser() user: AccessTokenPayload | undefined,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SharePuzzleDto,
+  ): Promise<{ recorded: boolean }> {
+    return this.puzzlesService.share(user?.sub ?? null, id, dto.network);
   }
 }

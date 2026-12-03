@@ -443,6 +443,31 @@ export class PuzzlesService {
     };
   }
 
+  async share(
+    userId: number | null,
+    puzzleId: number,
+    network: string,
+  ): Promise<{ recorded: boolean }> {
+    if (userId === null) {
+      return { recorded: false };
+    }
+
+    const puzzle = await this.prisma.puzzle.findUnique({
+      where: { id: puzzleId },
+      select: { id: true },
+    });
+
+    if (!puzzle) {
+      throw new NotFoundException('Puzzle not found');
+    }
+
+    await this.prisma.shareEvent.create({
+      data: { userId, kind: network },
+    });
+
+    return { recorded: true };
+  }
+
   async claimGuestAttempts(
     userId: number,
     guestToken: string | null | undefined,

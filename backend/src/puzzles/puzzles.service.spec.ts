@@ -35,6 +35,7 @@ describe('PuzzlesService', () => {
   const seriesFindUnique = vi.fn();
   const seriesFindMany = vi.fn();
   const seriesFindFirst = vi.fn();
+  const shareEventCreate = vi.fn();
   const rawQuery = vi.fn();
 
   const tx = {
@@ -59,6 +60,7 @@ describe('PuzzlesService', () => {
       findMany: seriesFindMany,
       findFirst: seriesFindFirst,
     },
+    shareEvent: { create: shareEventCreate },
     $queryRaw: rawQuery,
     $transaction: vi.fn(async (callback: (client: unknown) => unknown) =>
       callback(tx),
@@ -282,6 +284,24 @@ describe('PuzzlesService', () => {
 
     const reset = await service.stats(1);
     expect(reset.currentStreak).toBe(2);
+  });
+
+  it('records a share event for logged-in players', async () => {
+    shareEventCreate.mockResolvedValue({});
+
+    const result = await service.share(7, 3, 'telegram');
+
+    expect(shareEventCreate).toHaveBeenCalledWith({
+      data: { userId: 7, kind: 'telegram' },
+    });
+    expect(result).toEqual({ recorded: true });
+  });
+
+  it('does not record share events for guests', async () => {
+    const result = await service.share(null, 3, 'x');
+
+    expect(shareEventCreate).not.toHaveBeenCalled();
+    expect(result).toEqual({ recorded: false });
   });
 
   it('claims guest attempts for a new account', async () => {

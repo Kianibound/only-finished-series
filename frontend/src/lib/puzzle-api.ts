@@ -119,3 +119,13 @@ export function skipHint(
     { method: 'POST' },
   );
 }
+
+export function recordPuzzleShare(
+  puzzleId: number,
+  network: string,
+): Promise<{ recorded: boolean }> {
+  return apiFetch<{ recorded: boolean }>(`/puzzles/${puzzleId}/share`, {
+    method: 'POST',
+    body: JSON.stringify({ network }),
+  });
+}

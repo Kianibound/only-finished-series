@@ -14,6 +14,7 @@ import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { PuzzleGame } from '@/components/puzzle-game';
+import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { UserAvatar } from '@/components/user-avatar';
@@ -256,6 +257,20 @@ function ProfileContent() {
   function selectTab(tab: ProfileTab): void {
     router.push(`/profile?tab=${tab}`, { scroll: false });
   }
+
+  useEffect(() => {
+    if (!user || activeTab === 'puzzle') {
+      return;
+    }
+
+    try {
+      if (window.sessionStorage.getItem(PENDING_SHARE_KEY)) {
+        router.replace('/profile?tab=puzzle', { scroll: false });
+      }
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [activeTab, router, user]);
 
   useEffect(() => {
     let cancelled = false;
