@@ -2,7 +2,7 @@ import { ForbiddenException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import { currentWeekStart, puzzleWeek } from './puzzle-time';
-import { PuzzlesService } from './puzzles.service';
+import { PuzzlesService, normalizeSeriesTitle } from './puzzles.service';
 
 const week = puzzleWeek();
 const answer = {
@@ -44,7 +44,11 @@ describe('PuzzlesService', () => {
       create: attemptCreate,
       update: attemptUpdate,
     },
-    series: { findUnique: seriesFindUnique },
+    series: {
+      findUnique: seriesFindUnique,
+      findFirst: seriesFindFirst,
+      findMany: seriesFindMany,
+    },
     $queryRaw: rawQuery,
   };
 
@@ -83,6 +87,7 @@ describe('PuzzlesService', () => {
     });
     attemptCreate.mockResolvedValue({ id: 9 });
     seriesFindUnique.mockResolvedValue(answer);
+    seriesFindFirst.mockResolvedValue(null);
     rawQuery.mockResolvedValue([]);
   });
 
@@ -309,6 +314,66 @@ describe('PuzzlesService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('accepts diacritic and typography variants of a correct title', async () => {
+    seriesFindFirst.mockResolvedValue(null);
+    seriesFindMany.mockResolvedValue([
+      { id: 42, tmdbId: 1981, title: 'Pokémon', originalTitle: 'Pokémon' },
+    ]);
+
+    const result = await service.guess(1, null, 3, { title: 'pokemon' });
+
+    expect(result).toMatchObject({
+      correct: true,
+      points: 100,
+      finished: true,
+    });
+  });
+
+  it('accepts a typed title with typographic punctuation', async () => {
+    seriesFindFirst.mockResolvedValue(null);
+    seriesFindMany.mockResolvedValue([
+      {
+        id: 42,
+        tmdbId: 1981,
+        title: 'Grey’s Anatomy',
+        originalTitle: 'Grey’s Anatomy',
+      },
+    ]);
+
+    const result = await service.guess(1, null, 3, {
+      title: "Grey's Anatomy",
+    });
+
+    expect(result).toMatchObject({ correct: true, finished: true });
+  });
+
+  it('keeps a wrong title as a miss and spends a turn', async () => {
+    seriesFindFirst.mockResolvedValue({
+      id: 99,
+      tmdbId: 5,
+      title: 'Some Other Series',
+    });
+
+    const result = await service.guess(1, null, 3, {
+      title: 'Some Other Series',
+    });
+
+    expect(result).toMatchObject({
+      correct: false,
+      points: null,
+      turnsUsed: 1,
+    });
+  });
+
+  it('normalizes titles consistently', () => {
+    expect(normalizeSeriesTitle('  Pokémon  ')).toBe('pokemon');
+    expect(normalizeSeriesTitle('Grey’s Anatomy')).toBe('grey s anatomy');
+    expect(normalizeSeriesTitle("Grey's Anatomy")).toBe('grey s anatomy');
+    expect(normalizeSeriesTitle('Mr. Robot — Season 1')).toBe(
+      'mr robot season 1',
+    );
+  });
+
   it('never suggests the answer series', async () => {
     attemptFindUnique.mockResolvedValue(null);
     seriesFindMany.mockResolvedValue([]);
@@ -367,13 +432,26 @@ describe('PuzzlesService', () => {
     expect(result).toEqual({ recorded: false });
   });
 
-  it('claims guest attempts for a new account', async () => {
+  it('claims only closed guest attempts for a new account', async () => {
     attemptFindMany
       .mockResolvedValueOnce([
-        { id: 1, puzzleId: 3 },
-        { id: 2, puzzleId: 4 },
+        {
+          id: 1,
+          puzzleId: 3,
+          puzzle: { closesAt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+        {
+          id: 2,
+          puzzleId: 4,
+          puzzle: { closesAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+        },
+        {
+          id: 5,
+          puzzleId: 6,
+          puzzle: { closesAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+        },
       ])
-      .mockResolvedValueOnce([{ puzzleId: 4 }]);
+      .mockResolvedValueOnce([{ puzzleId: 6 }]);
     attemptUpdateMany.mockResolvedValue({ count: 1 });
 
     const claimed = await service.claimGuestAttempts(7, 'guest-token');

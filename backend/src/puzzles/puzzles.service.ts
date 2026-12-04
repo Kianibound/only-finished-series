@@ -190,6 +190,21 @@ function buildClues(series: {
   ];
 }
 
+export function normalizeSeriesTitle(value: string): string {
+  return value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[“”«»]/g, '"')
+    .replace(/[–—−]/g, '-')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
 @Injectable()
 export class PuzzlesService {
   constructor(
@@ -266,30 +281,55 @@ export class PuzzlesService {
         throw new ConflictException('No turns left for this puzzle');
       }
 
-      const guessed = guess.seriesId
-        ? await tx.series.findUnique({
-            where: { tmdbId: guess.seriesId },
-            select: { id: true, tmdbId: true, title: true },
-          })
-        : guess.title?.trim()
-          ? await tx.series.findFirst({
-              where: {
-                OR: [
-                  {
-                    title: { equals: guess.title.trim(), mode: 'insensitive' },
-                  },
-                  {
-                    originalTitle: {
-                      equals: guess.title.trim(),
-                      mode: 'insensitive',
-                    },
-                  },
-                ],
+      const trimmedTitle = guess.title?.trim();
+      let guessed: { id: number; tmdbId: number; title: string } | null = null;
+
+      if (guess.seriesId) {
+        guessed = await tx.series.findUnique({
+          where: { tmdbId: guess.seriesId },
+          select: { id: true, tmdbId: true, title: true },
+        });
+      } else if (trimmedTitle) {
+        guessed = await tx.series.findFirst({
+          where: {
+            OR: [
+              { title: { equals: trimmedTitle, mode: 'insensitive' } },
+              {
+                originalTitle: {
+                  equals: trimmedTitle,
+                  mode: 'insensitive',
+                },
               },
-              orderBy: { voteCount: 'desc' },
-              select: { id: true, tmdbId: true, title: true },
-            })
-          : null;
+            ],
+          },
+          orderBy: { voteCount: 'desc' },
+          select: { id: true, tmdbId: true, title: true },
+        });
+
+        if (!guessed) {
+          const normalized = normalizeSeriesTitle(trimmedTitle);
+          const candidates = normalized
+            ? await tx.series.findMany({
+                orderBy: { voteCount: 'desc' },
+                select: {
+                  id: true,
+                  tmdbId: true,
+                  title: true,
+                  originalTitle: true,
+                },
+              })
+            : [];
+          const match = candidates.find(
+            (series) =>
+              normalizeSeriesTitle(series.title) === normalized ||
+              normalizeSeriesTitle(series.originalTitle) === normalized,
+          );
+
+          guessed = match
+            ? { id: match.id, tmdbId: match.tmdbId, title: match.title }
+            : null;
+        }
+      }
 
       if (!guessed) {
         throw new NotFoundException('Series not found');
@@ -510,22 +550,31 @@ export class PuzzlesService {
 
     const guestAttempts = await this.prisma.puzzleAttempt.findMany({
       where: { guestToken: token, userId: null },
-      select: { id: true, puzzleId: true },
+      select: {
+        id: true,
+        puzzleId: true,
+        puzzle: { select: { closesAt: true } },
+      },
     });
 
-    if (guestAttempts.length === 0) {
+    const now = new Date();
+    const closedAttempts = guestAttempts.filter(
+      (attempt) => attempt.puzzle.closesAt.getTime() <= now.getTime(),
+    );
+
+    if (closedAttempts.length === 0) {
       return 0;
     }
 
     const owned = await this.prisma.puzzleAttempt.findMany({
       where: {
         userId,
-        puzzleId: { in: guestAttempts.map((attempt) => attempt.puzzleId) },
+        puzzleId: { in: closedAttempts.map((attempt) => attempt.puzzleId) },
       },
       select: { puzzleId: true },
     });
     const ownedPuzzles = new Set(owned.map((attempt) => attempt.puzzleId));
-    const claimable = guestAttempts
+    const claimable = closedAttempts
       .filter((attempt) => !ownedPuzzles.has(attempt.puzzleId))
       .map((attempt) => attempt.id);
 
