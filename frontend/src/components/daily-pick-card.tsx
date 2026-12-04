@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ConfirmModal } from '@/components/confirm-modal';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import {
   acceptDailyPick,
@@ -53,6 +54,7 @@ export function DailyPickCard({
   const [type, setType] = useState<'' | 'SERIES' | 'MINISERIES'>('');
   const [genre, setGenre] = useState('');
   const [genres, setGenres] = useState<Genre[]>([]);
+  const [confirmRerollOpen, setConfirmRerollOpen] = useState(false);
   const [exhaustedOpen, setExhaustedOpen] = useState(false);
 
   useEffect(() => {
@@ -109,11 +111,12 @@ export function DailyPickCard({
     }
   }
 
-  async function reroll(): Promise<void> {
+  async function performReroll(): Promise<void> {
     if (!pick?.series) {
       return;
     }
 
+    setConfirmRerollOpen(false);
     setBusy('reroll');
     setError(null);
     setNotice(null);
@@ -136,6 +139,15 @@ export function DailyPickCard({
     } finally {
       setBusy(null);
     }
+  }
+
+  function handleRerollClick(): void {
+    if (pick?.rerolled) {
+      setExhaustedOpen(true);
+      return;
+    }
+
+    setConfirmRerollOpen(true);
   }
 
   async function accept(): Promise<void> {
@@ -335,7 +347,7 @@ export function DailyPickCard({
               <>
                 <button
                   type="button"
-                  onClick={() => void reroll()}
+                  onClick={handleRerollClick}
                   disabled={filtersDisabled}
                   className="rounded-lg border border-amber-700/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:border-amber-500 hover:text-amber-100 disabled:cursor-wait disabled:opacity-50"
                 >
@@ -396,7 +408,21 @@ export function DailyPickCard({
         </p>
       </div>
 
-      {exhaustedOpen && pick.previousSeries ? (
+      <ConfirmModal
+        open={confirmRerollOpen}
+        title="Change your pick?"
+        message="Are you sure? You can only change your pick once a day."
+        cancelLabel="Keep this one"
+        confirmLabel="Change it"
+        tone="primary"
+        busy={busy === 'reroll'}
+        onConfirm={() => {
+          void performReroll();
+        }}
+        onCancel={() => setConfirmRerollOpen(false)}
+      />
+
+      {exhaustedOpen ? (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/80 px-4 py-8 backdrop-blur-sm"
           role="dialog"
@@ -405,7 +431,7 @@ export function DailyPickCard({
           onClick={() => setExhaustedOpen(false)}
         >
           <div
-            className="my-auto w-full max-w-2xl rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
+            className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
@@ -415,15 +441,13 @@ export function DailyPickCard({
               id="daily-reroll-title"
               className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
             >
-              The dice have spoken.
+              Don’t be so picky…
             </h2>
             <p className="mt-2 text-sm text-zinc-400">
-              You’ve used today’s re-roll. Instead of spinning again, go watch
-              one of these two series:
+              Don’t be so picky — stick with this one and go watch it!
             </p>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <SeriesLinkCard series={pick.previousSeries} />
+            <div className="mx-auto mt-5 w-40">
               <SeriesLinkCard series={series} />
             </div>
 
@@ -433,7 +457,7 @@ export function DailyPickCard({
                 onClick={() => setExhaustedOpen(false)}
                 className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
               >
-                Close
+                Got it
               </button>
             </div>
           </div>
