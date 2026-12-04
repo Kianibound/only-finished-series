@@ -23,6 +23,7 @@
     "reverify": "nest build && node dist/import/reverify.script.js",
     "reverify:indb": "nest build && node dist/import/reverify.script.js --in-db",
     "puzzle:answer": "nest build && node dist/puzzles/puzzle-answer.script.js",
+    "seed:demo": "nest build && node dist/seed/seed-demo-user.script.js",
     "import:canceled": "nest build && node dist/import/canceled-import.script.js",
     "import:anime": "nest build && node dist/import/anime-import.script.js",
     "import:networks": "nest build && node dist/import/networks-reverify.script.js",
