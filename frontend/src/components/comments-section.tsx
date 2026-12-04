@@ -20,6 +20,7 @@ import type {
 } from '@/lib/series-detail-data';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
+import { ConfirmModal } from '@/components/confirm-modal';
 import { UserAvatar } from '@/components/user-avatar';
 
 const PAGE_LIMIT = 20;
@@ -351,6 +352,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const [posting, setPosting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [reportedIds, setReportedIds] = useState<Record<number, true>>({});
   const [reportingId, setReportingId] = useState<number | null>(null);
   const [voteState, setVoteState] = useState<{
@@ -589,10 +591,16 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
     }
   }
 
-  async function handleDelete(commentId: number) {
-    if (!window.confirm('Delete this comment permanently?')) {
+  function handleDelete(commentId: number) {
+    setPendingDeleteId(commentId);
+  }
+
+  async function confirmDelete() {
+    if (pendingDeleteId === null) {
       return;
     }
+
+    const commentId = pendingDeleteId;
 
     setDeletingId(commentId);
     setError(null);
@@ -603,12 +611,14 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
         current.filter((comment) => comment.id !== commentId),
       );
       setTotal((current) => Math.max(0, current - 1));
+      setPendingDeleteId(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         setComments((current) =>
           current.filter((comment) => comment.id !== commentId),
         );
         setTotal((current) => Math.max(0, current - 1));
+        setPendingDeleteId(null);
       } else {
         setError(actionErrorMessage(error));
       }
@@ -779,6 +789,18 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
           </button>
         </div>
       ) : null}
+
+      <ConfirmModal
+        open={pendingDeleteId !== null}
+        title="Delete comment?"
+        message="Delete this comment permanently?"
+        confirmLabel="Delete"
+        busy={deletingId !== null}
+        onConfirm={() => {
+          void confirmDelete();
+        }}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </section>
   );
 }

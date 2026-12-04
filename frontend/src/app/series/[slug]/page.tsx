@@ -11,7 +11,6 @@ import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { VerdictSection } from '@/components/verdict-section';
 import { WatchedButton } from '@/components/watched-button';
-import { WatchlistButton } from '@/components/watchlist-button';
 import {
   fetchInitialComments,
   fetchSeriesDetail,
@@ -231,7 +230,6 @@ export default async function SeriesDetailPage({
               </div>
 
               <div className="flex items-center gap-2">
-                <WatchlistButton tmdbId={series.tmdbId} />
                 <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
                 <WatchedButton tmdbId={series.tmdbId} variant="detail" />
               </div>
