@@ -20,6 +20,7 @@ import { WatchedService } from './watched.service';
 import type {
   AddWatchedResponse,
   PaginatedWatchedSeriesResponse,
+  WatchedActivityResponse,
   WatchedListResponse,
   WatchedStatsResponse,
 } from './watched.types';
@@ -51,6 +52,13 @@ export class WatchedController {
     @CurrentUser() user: AccessTokenPayload,
   ): Promise<WatchedStatsResponse> {
     return this.watchedService.stats(user.sub);
+  }
+
+  @Get('activity')
+  activity(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<WatchedActivityResponse> {
+    return this.watchedService.activity(user.sub);
   }
 
   @Get()

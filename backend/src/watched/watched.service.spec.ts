@@ -220,4 +220,85 @@ describe('WatchedService', () => {
       totalMinutes: 0,
     });
   });
+
+  it('groups fresh marks into Tehran days for the activity heatmap', async () => {
+    watchedFindMany.mockResolvedValue([
+      {
+        watchedAt: new Date('2026-12-03T21:00:00.000Z'),
+        series: { tmdbId: 1, title: 'Late Night', originalTitle: 'Late Night' },
+      },
+      {
+        watchedAt: new Date('2026-12-04T10:00:00.000Z'),
+        series: {
+          tmdbId: 2,
+          title: 'Breaking Bad',
+          originalTitle: 'Breaking Bad',
+        },
+      },
+      {
+        watchedAt: new Date('2026-12-04T11:30:00.000Z'),
+        series: { tmdbId: 3, title: 'Chernobyl', originalTitle: 'Chernobyl' },
+      },
+    ]);
+
+    const result = await service.activity(
+      7,
+      new Date('2026-12-04T15:00:00.000Z'),
+    );
+
+    expect(watchedFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: 7, fresh: true }),
+      }),
+    );
+    expect(result.days).toEqual([
+      {
+        date: '2026-12-04',
+        count: 3,
+        series: [
+          { tmdbId: 1, title: 'Late Night', originalTitle: 'Late Night' },
+          { tmdbId: 2, title: 'Breaking Bad', originalTitle: 'Breaking Bad' },
+          { tmdbId: 3, title: 'Chernobyl', originalTitle: 'Chernobyl' },
+        ],
+      },
+    ]);
+    expect(result.total).toBe(3);
+    expect(result.endDate).toBe('2026-12-04');
+    expect(result.startDate).toBe('2025-11-30');
+  });
+
+  it('returns an empty activity grid for a new user', async () => {
+    watchedFindMany.mockResolvedValue([]);
+
+    const result = await service.activity(
+      7,
+      new Date('2026-12-04T15:00:00.000Z'),
+    );
+
+    expect(result.days).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.startDate).toBe('2025-11-30');
+    expect(result.endDate).toBe('2026-12-04');
+  });
+
+  it('only queries fresh marks inside the 12-month window', async () => {
+    watchedFindMany.mockResolvedValue([]);
+
+    await service.activity(7, new Date('2026-12-04T15:00:00.000Z'));
+
+    const call = watchedFindMany.mock.calls.at(-1)?.[0] as {
+      where: {
+        fresh: boolean;
+        watchedAt: { gte: Date; lt: Date };
+      };
+    };
+
+    expect(call.where.fresh).toBe(true);
+    expect(call.where.watchedAt.gte.toISOString()).toBe(
+      '2025-11-29T20:30:00.000Z',
+    );
+    expect(call.where.watchedAt.lt.toISOString()).toBe(
+      '2026-12-04T20:30:00.000Z',
+    );
+  });
 });

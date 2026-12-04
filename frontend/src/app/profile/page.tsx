@@ -21,6 +21,7 @@ import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TrophyShelf } from '@/components/trophy-shelf';
+import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { UserAvatar } from '@/components/user-avatar';
 import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
@@ -801,7 +802,7 @@ function ProfileContent() {
 
               <ContributorBadges />
 
-              {/* Ticket 57 (heatmap) plugs in here. */}
+              <ActivityHeatmap />
             </div>
           ) : null}
 

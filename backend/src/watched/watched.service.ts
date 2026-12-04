@@ -6,10 +6,14 @@ import {
 import { PrismaService } from '../database/prisma.service';
 import { BadgesService } from '../badges/badges.service';
 import type { SeriesListItem } from '../series/series.types';
+import { activityWindow, tehranDayKey } from './activity-time';
 import type { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
 import type {
   AddWatchedResponse,
   PaginatedWatchedSeriesResponse,
+  WatchedActivityDay,
+  WatchedActivityResponse,
+  WatchedActivitySeries,
   WatchedListResponse,
   WatchedStatsResponse,
 } from './watched.types';
@@ -225,5 +229,48 @@ export class WatchedService {
     }
 
     return { watchedCount: items.length, totalMinutes };
+  }
+
+  async activity(
+    userId: number,
+    now: Date = new Date(),
+  ): Promise<WatchedActivityResponse> {
+    const window = activityWindow(now);
+
+    const items = await this.prisma.watchedSeries.findMany({
+      where: {
+        userId,
+        fresh: true,
+        watchedAt: { gte: window.start, lt: window.end },
+      },
+      orderBy: [{ watchedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        watchedAt: true,
+        series: {
+          select: { tmdbId: true, title: true, originalTitle: true },
+        },
+      },
+    });
+
+    const byDay = new Map<string, WatchedActivitySeries[]>();
+
+    for (const item of items) {
+      const date = tehranDayKey(item.watchedAt);
+      const series = byDay.get(date) ?? [];
+
+      series.push(item.series);
+      byDay.set(date, series);
+    }
+
+    const days: WatchedActivityDay[] = [...byDay.entries()].map(
+      ([date, series]) => ({ date, count: series.length, series }),
+    );
+
+    return {
+      days,
+      total: items.length,
+      startDate: window.startDate,
+      endDate: window.endDate,
+    };
   }
 }
