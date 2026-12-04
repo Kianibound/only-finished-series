@@ -1,8 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
+import {
+  fetchSeries,
+  TMDB_POSTER_BASE,
+  type SeriesSummary,
+} from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface SearchBoxProps {
@@ -25,6 +30,24 @@ function MagnifierIcon() {
     >
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+function FilmIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
     </svg>
   );
 }
@@ -203,14 +226,29 @@ export function SearchBox({
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pickSuggestion(series)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left text-sm transition ${
+                className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm transition ${
                   index === activeIndex
                     ? 'bg-zinc-800 text-white'
                     : 'text-zinc-200 hover:bg-zinc-800'
                 }`}
               >
-                <span className="truncate">{series.title}</span>
-                <span className="text-xs text-zinc-500">
+                <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
+                  {series.posterPath ? (
+                    <Image
+                      src={`${TMDB_POSTER_BASE}${series.posterPath}`}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-zinc-600">
+                      <FilmIcon />
+                    </span>
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{series.title}</span>
+                <span className="shrink-0 text-xs text-zinc-500">
                   {series.firstAirYear ?? '—'}
                 </span>
               </button>
