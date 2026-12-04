@@ -31,7 +31,10 @@ interface PuzzleGameProps {
   openCelebration?: boolean;
 }
 
-const TOTAL_HINTS = 5;
+const POINTS_BY_TURN = [100, 80, 60, 40, 20] as const;
+/** Value of the turn the final hint consumes (ticket 84). */
+const POINTS_LOST_WHEN_EXHAUSTED = POINTS_BY_TURN[3];
+const DEFAULT_TOTAL_HINTS = 4;
 
 function weekRange(publishAt: string, closesAt: string): string {
   const format = (value: string) =>
@@ -67,6 +70,7 @@ export function PuzzleGame({
   const [showMiss, setShowMiss] = useState(false);
   const [missedHint, setMissedHint] = useState<number | null>(null);
   const [celebrationOpen, setCelebrationOpen] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
   const [reopenedShare, setReopenedShare] = useState<PendingShare | null>(null);
   const [watchedHours, setWatchedHours] = useState<number | null>(null);
   const requestToken = useRef(0);
@@ -259,6 +263,7 @@ export function PuzzleGame({
       });
 
       if (result.finished) {
+        setResultOpen(true);
         await refresh();
       }
     } catch {
@@ -358,6 +363,7 @@ export function PuzzleGame({
         );
 
         if (result.finished) {
+          setResultOpen(true);
           await refresh();
         }
       }
@@ -397,9 +403,10 @@ export function PuzzleGame({
   }
 
   const attempt = data.attempt;
+  const totalHints = data.puzzle.totalHints ?? DEFAULT_TOTAL_HINTS;
   const finished = attempt?.finished ?? false;
   const solved = attempt?.solved ?? false;
-  const turnsLeft = attempt?.turnsLeft ?? TOTAL_HINTS;
+  const turnsLeft = attempt?.turnsLeft ?? 5;
   const hintsOpened = attempt?.hintsOpened ?? 0;
   const answer = data.answer;
   const answerSlug = answer
@@ -446,7 +453,25 @@ export function PuzzleGame({
       </div>
 
       <div className="mt-5 space-y-2">
-        {Array.from({ length: TOTAL_HINTS }, (_, index) => {
+        <div className="rounded-xl border border-emerald-800/40 bg-emerald-950/15 px-3 py-2.5">
+          <div className="flex items-start gap-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-700 bg-emerald-950 text-xs font-bold text-emerald-300">
+              i
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-emerald-200">
+                How to play
+              </p>
+              <p className="mt-0.5 text-sm text-zinc-400">
+                Start with this guide, then open up to {totalHints} hints. Every
+                hint or guess costs one turn — solve earlier to keep more
+                points.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {Array.from({ length: totalHints }, (_, index) => {
           const unlocked = index < hintsOpened;
           const missed = missedHint === index;
 
@@ -749,6 +774,89 @@ export function PuzzleGame({
             <span className="mt-3 text-2xl font-extrabold tracking-wide text-red-300">
               MISS
             </span>
+          </div>
+        </div>
+      ) : null}
+
+      {resultOpen && finished && !solved ? (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/80 px-4 py-8 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="puzzle-result-title"
+          onClick={() => setResultOpen(false)}
+        >
+          <div
+            className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+              Weekly puzzle
+            </p>
+            <h2
+              id="puzzle-result-title"
+              className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
+            >
+              {hintsOpened >= totalHints
+                ? 'You used all the hints'
+                : 'Out of turns'}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              You earned{' '}
+              <span className="font-semibold text-zinc-200">0 points</span> for
+              this puzzle.
+              {hintsOpened >= totalHints ? (
+                <>
+                  {' '}
+                  Using the final hint cost you{' '}
+                  <span className="font-semibold text-red-300">
+                    {POINTS_LOST_WHEN_EXHAUSTED} points
+                  </span>
+                  .
+                </>
+              ) : null}
+            </p>
+
+            {answer ? (
+              <Link
+                href={`/series/${answerSlug}`}
+                className="mt-4 flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3"
+              >
+                <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
+                  {answer.posterPath ? (
+                    <Image
+                      src={`${TMDB_POSTER_BASE}${answer.posterPath}`}
+                      alt=""
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  ) : null}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs text-zinc-500">
+                    The answer was
+                  </span>
+                  <span className="block truncate text-sm font-semibold text-zinc-100">
+                    {answer.title}
+                  </span>
+                  <span className="block text-xs text-zinc-500">
+                    {answer.firstAirYear ?? '—'} ·{' '}
+                    {answer.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
+                  </span>
+                </span>
+              </Link>
+            ) : null}
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setResultOpen(false)}
+                className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
+              >
+                Got it
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

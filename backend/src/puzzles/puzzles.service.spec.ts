@@ -246,6 +246,69 @@ describe('PuzzlesService', () => {
     });
   });
 
+  it('ends the attempt with 0 points after the fourth hint', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 3,
+      hintsOpened: 3,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+
+    const result = await service.skip(1, null, 3);
+
+    expect(result).toEqual({
+      clue: 'clue 4',
+      hintsOpened: 4,
+      turnsUsed: 4,
+      turnsLeft: 1,
+      finished: true,
+    });
+    expect(attemptUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          hintsOpened: 4,
+          turnsUsed: 4,
+          finishedAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+
+  it('rejects a fifth hint', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 4,
+      hintsOpened: 4,
+      solved: false,
+      points: 0,
+      finishedAt: new Date(),
+      guessLog: [],
+    });
+
+    await expect(service.skip(1, null, 3)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('rejects guesses after all hints are used', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 4,
+      hintsOpened: 4,
+      solved: false,
+      points: 0,
+      finishedAt: new Date(),
+      guessLog: [],
+    });
+
+    await expect(
+      service.guess(1, null, 3, { seriesId: 1396 }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('never suggests the answer series', async () => {
     attemptFindUnique.mockResolvedValue(null);
     seriesFindMany.mockResolvedValue([]);

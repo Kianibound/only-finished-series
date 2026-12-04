@@ -25,7 +25,7 @@ import type {
 } from './puzzles.types';
 
 const MAX_TURNS = 5;
-const TOTAL_HINTS = 5;
+const TOTAL_HINTS = 4;
 const POINTS_BY_TURN = [100, 80, 60, 40, 20] as const;
 const SETTLEMENT_WEEKS = 260;
 
@@ -383,7 +383,7 @@ export class PuzzlesService {
 
       const hintsOpened = fresh.hintsOpened + 1;
       const turnsUsed = fresh.turnsUsed + 1;
-      const finished = turnsUsed >= MAX_TURNS;
+      const finished = turnsUsed >= MAX_TURNS || hintsOpened >= TOTAL_HINTS;
 
       await tx.puzzleAttempt.update({
         where: { id: fresh.id },

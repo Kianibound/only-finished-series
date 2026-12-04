@@ -102,7 +102,7 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
                 ? solved
                   ? `You earned +${attempt?.points ?? 0} points this week. Share your result or play next Friday’s puzzle.`
                   : 'You played this week’s puzzle. A new one lands every Friday.'
-                : 'Five clues, one finished series. Play free — no account needed.'}
+                : 'One guide, four hints, one finished series. Play free — no account needed.'}
             </span>
           </span>
         </button>
