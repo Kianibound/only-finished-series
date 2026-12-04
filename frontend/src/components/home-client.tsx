@@ -8,7 +8,6 @@ import { Hero } from '@/components/hero';
 import { HomePuzzleCard } from '@/components/home-puzzle-card';
 import { HomeWatchGoalWidget } from '@/components/home-watch-goal-widget';
 import { HomeRails } from '@/components/home-rails';
-import { SearchBox } from '@/components/search-box';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -312,10 +311,6 @@ export function HomeClient() {
       <main className="mx-auto max-w-7xl px-4 py-8">
         <HomePuzzleCard className="mb-6" />
         <HomeWatchGoalWidget className="mb-6" />
-
-        <div className="mb-6 max-w-2xl">
-          <SearchBox key={urlQ} initialQuery={urlQ} onSearch={handleSearch} />
-        </div>
 
         <div className="mb-8">
           <Filters
