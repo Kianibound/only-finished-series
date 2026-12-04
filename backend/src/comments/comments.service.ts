@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { CommentVoteValue, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import { CommentRateLimiter } from './comment-rate-limiter';
 import { SpamFilterService } from './spam-filter.service';
 import { TurnstileService } from '../common/turnstile.service';
@@ -112,6 +113,7 @@ export class CommentsService {
     private readonly rateLimiter: CommentRateLimiter,
     private readonly spamFilter: SpamFilterService,
     private readonly turnstile: TurnstileService,
+    private readonly badges?: BadgesService,
   ) {}
 
   async list(
@@ -174,6 +176,12 @@ export class CommentsService {
       },
       select: COMMENT_SELECT,
     });
+
+    try {
+      await this.badges?.recheckComments(userId);
+    } catch {
+      // Badge awards never block the comment.
+    }
 
     return { ...comment, likes: 0, dislikes: 0 };
   }

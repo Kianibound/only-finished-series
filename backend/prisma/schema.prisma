@@ -144,6 +144,7 @@ model User {
   dailyPicks     DailyPick[]
   recaps         Recap[]
   watchGoals     WatchGoal[]
+  userBadges     UserBadge[]
 }
 
 model OAuthAccount {
@@ -221,6 +222,18 @@ model Recap {
   @@unique([userId, periodType, periodKey])
   @@index([userId])
   @@map("recaps")
+}
+
+model UserBadge {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey String
+  earnedAt DateTime @default(now())
+
+  @@unique([userId, badgeKey])
+  @@index([userId])
+  @@map("user_badges")
 }
 
 model WatchGoal {

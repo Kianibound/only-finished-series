@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import type { AddWatchlistItemDto } from './dto/add-watchlist-item.dto';
 import type { ListWatchlistQueryDto } from './dto/list-watchlist-query.dto';
 import type { WatchlistSort } from './dto/list-watchlist-query.dto';
@@ -69,7 +70,10 @@ function isUniqueConstraintError(error: unknown): boolean {
 
 @Injectable()
 export class WatchlistService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badges?: BadgesService,
+  ) {}
 
   async add(
     userId: number,
@@ -97,6 +101,12 @@ export class WatchlistService {
       }
 
       throw error;
+    }
+
+    try {
+      await this.badges?.recheckWatchlist(userId);
+    } catch {
+      // Badge awards never block the watchlist add.
     }
 
     return { seriesId: dto.seriesId };

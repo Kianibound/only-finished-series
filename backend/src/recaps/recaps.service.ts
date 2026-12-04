@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import {
   isPeriodComplete,
   latestCompletedPeriods,
@@ -77,7 +78,10 @@ function leader(map: Map<string, Bucket>): RecapGenreStat | null {
 
 @Injectable()
 export class RecapsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badges?: BadgesService,
+  ) {}
 
   listPeriods(now: Date = new Date()): RecapPeriodsResponse {
     return { periods: latestCompletedPeriods(now) };
@@ -189,6 +193,12 @@ export class RecapsService {
     await this.prisma.shareEvent.create({
       data: { userId, kind: network },
     });
+
+    try {
+      await this.badges?.recheckShares(userId);
+    } catch {
+      // Badge awards never block the share result.
+    }
 
     return { recorded: true };
   }

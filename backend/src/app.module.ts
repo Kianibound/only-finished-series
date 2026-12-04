@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { BadgesModule } from './badges/badges.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
@@ -41,6 +42,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       },
     ]),
     DatabaseModule,
+    BadgesModule,
     HealthModule,
     SeriesModule,
     UsersModule,

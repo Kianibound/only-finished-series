@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import {
   isPuzzleOpen,
   puzzleWeek,
@@ -191,7 +192,10 @@ function buildClues(series: {
 
 @Injectable()
 export class PuzzlesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badges?: BadgesService,
+  ) {}
 
   async getCurrent(
     userId: number | null,
@@ -241,7 +245,7 @@ export class PuzzlesService {
       guestToken: userId === null ? guestToken?.trim() || null : null,
     };
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const attempt = await this.findOrCreateAttempt(tx, puzzle, player);
 
       await tx.$queryRaw`SELECT id FROM "PuzzleAttempt" WHERE id = ${attempt.id} FOR UPDATE`;
@@ -324,6 +328,16 @@ export class PuzzlesService {
           : null,
       };
     });
+
+    if (result.finished && userId !== null) {
+      try {
+        await this.badges?.recheckPuzzles(userId);
+      } catch {
+        // Badge awards never block the puzzle result.
+      }
+    }
+
+    return result;
   }
 
   async skip(
@@ -342,7 +356,7 @@ export class PuzzlesService {
       guestToken: userId === null ? guestToken?.trim() || null : null,
     };
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const attempt = await this.findOrCreateAttempt(tx, puzzle, player);
 
       await tx.$queryRaw`SELECT id FROM "PuzzleAttempt" WHERE id = ${attempt.id} FOR UPDATE`;
@@ -388,6 +402,16 @@ export class PuzzlesService {
         finished,
       };
     });
+
+    if (result.finished && userId !== null) {
+      try {
+        await this.badges?.recheckPuzzles(userId);
+      } catch {
+        // Badge awards never block the puzzle result.
+      }
+    }
+
+    return result;
   }
 
   async suggest(
@@ -464,6 +488,12 @@ export class PuzzlesService {
     await this.prisma.shareEvent.create({
       data: { userId, kind: network },
     });
+
+    try {
+      await this.badges?.recheckShares(userId);
+    } catch {
+      // Badge awards never block the share result.
+    }
 
     return { recorded: true };
   }

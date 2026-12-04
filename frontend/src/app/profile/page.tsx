@@ -20,6 +20,7 @@ import { WatchChallengeCard } from '@/components/watch-challenge-card';
 import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
+import { TrophyShelf } from '@/components/trophy-shelf';
 import { UserAvatar } from '@/components/user-avatar';
 import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
@@ -796,9 +797,11 @@ function ProfileContent() {
 
               <WatchChallengeCard watchedTotal={watchedTotal} />
 
+              <TrophyShelf />
+
               <ContributorBadges />
 
-              {/* Tickets 56–57 (streak, heatmap) plug in here. */}
+              {/* Ticket 57 (heatmap) plugs in here. */}
             </div>
           ) : null}
 

@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { BadgesService } from '../badges/badges.service';
 import type {
   MyVerdictResponse,
   SaveVerdictResponse,
@@ -14,7 +15,10 @@ const MIN_COMMUNITY_SCORES = 10;
 
 @Injectable()
 export class VerdictsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly badges?: BadgesService,
+  ) {}
 
   private async findSeriesId(tmdbId: number): Promise<number> {
     const series = await this.prisma.series.findUnique({
@@ -57,6 +61,12 @@ export class VerdictsService {
       update: { score },
       select: { score: true },
     });
+
+    try {
+      await this.badges?.recheckScores(userId);
+    } catch {
+      // Badge awards never block the verdict save.
+    }
 
     return { score: verdict.score };
   }
