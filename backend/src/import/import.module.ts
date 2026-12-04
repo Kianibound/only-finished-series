@@ -9,6 +9,7 @@ import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
 import { ImdbDatasetsService } from './imdb-datasets.service';
 import { LanguageBackfillService } from './language-backfill.service';
+import { NetworksReverifyService } from './networks-reverify.service';
 import { OmdbClient } from './omdb.client';
 import { ReverifyService } from './reverify.service';
 import { RuntimeBackfillService } from './runtime-backfill.service';
@@ -35,6 +36,7 @@ import { TvmazeClient } from './tvmaze.client';
     ImportService,
     ImdbDatasetsService,
     LanguageBackfillService,
+    NetworksReverifyService,
     ReverifyService,
     RuntimeBackfillService,
     TrailerBackfillService,

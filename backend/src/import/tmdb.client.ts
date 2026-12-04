@@ -14,6 +14,8 @@ const PAGE_SIZE = 20;
 const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 1_000;
+const MAX_DISCOVER_PAGES = 500;
+const DISCOVER_PAGE_DELAY_MS = 250;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -84,6 +86,61 @@ export class TmdbClient {
       },
       'canceled-rating',
     );
+  }
+
+  /**
+   * Full coverage discover for one network + status (ticket 76). Unlike the
+   * capped `fetchEndedSeries`/`fetchCanceledSeries` helpers, this pages through
+   * every TMDB result (up to TMDB's 500-page discover cap) with a small
+   * inter-page delay so a long coverage run stays under rate limits.
+   */
+  async fetchSeriesByNetwork(
+    networkTmdbId: number,
+    status: 3 | 4,
+  ): Promise<TmdbDiscoverItem[]> {
+    const results: TmdbDiscoverItem[] = [];
+    const seen = new Set<number>();
+    let page = 1;
+    let totalPages = 1;
+
+    while (page <= totalPages && page <= MAX_DISCOVER_PAGES) {
+      const response = await this.request<TmdbDiscoverResponse>(
+        '/discover/tv',
+        {
+          with_networks: networkTmdbId,
+          with_status: status,
+          sort_by: 'popularity.desc',
+          language: 'en-US',
+          page,
+        },
+      );
+
+      totalPages = Math.min(response.total_pages, MAX_DISCOVER_PAGES);
+
+      for (const item of response.results) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          results.push(item);
+        }
+      }
+
+      if (response.results.length === 0) {
+        break;
+      }
+
+      page += 1;
+
+      if (page <= totalPages) {
+        await delay(DISCOVER_PAGE_DELAY_MS);
+      }
+    }
+
+    this.logger.log(
+      `Fetched ${results.length} TMDB series for network ${networkTmdbId} ` +
+        `status ${status} (${Math.min(page - 1, totalPages)} pages)`,
+    );
+
+    return results;
   }
 
   /**
