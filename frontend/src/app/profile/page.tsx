@@ -53,6 +53,7 @@ const PROFILE_TABS = [
   'watched',
   'puzzle',
   'recaps',
+  'comments',
   'settings',
 ] as const;
 
@@ -64,6 +65,7 @@ const TAB_LABELS: Record<ProfileTab, string> = {
   watched: 'Watched',
   puzzle: 'Puzzle',
   recaps: 'Recaps',
+  comments: 'Comments',
   settings: 'Settings',
 };
 
@@ -129,7 +131,7 @@ function ProfileCommentCard({
           <button
             type="button"
             onClick={() => onEdit(comment)}
-            className="text-xs text-zinc-500 transition hover:text-emerald-300"
+            className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-300"
           >
             Edit
           </button>
@@ -137,7 +139,7 @@ function ProfileCommentCard({
             type="button"
             onClick={() => onDelete(comment.id)}
             disabled={deleting}
-            className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
+            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:cursor-wait disabled:opacity-50"
           >
             {deleting ? 'Deleting…' : 'Delete'}
           </button>
@@ -887,7 +889,11 @@ function ProfileContent() {
                 <>
                   <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {watchedSeries.map((item) => (
-                      <SeriesLinkCard key={item.tmdbId} series={item} />
+                      <SeriesLinkCard
+                        key={item.tmdbId}
+                        series={item}
+                        showBookmark={false}
+                      />
                     ))}
                   </div>
 
@@ -995,11 +1001,17 @@ function ProfileContent() {
                   </p>
                 ) : null}
               </section>
+            </div>
+          ) : null}
 
-              <section
-                className="border-t border-zinc-800 pt-6"
-                aria-labelledby="profile-comments-heading"
-              >
+          {activeTab === 'comments' ? (
+            <div
+              id="profile-panel-comments"
+              role="tabpanel"
+              aria-labelledby="profile-tab-comments"
+              className="mt-6"
+            >
+              <section aria-labelledby="profile-comments-heading">
                 <div className="flex items-baseline justify-between gap-3">
                   <h2
                     id="profile-comments-heading"

@@ -5,9 +5,10 @@ import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
 
 interface PosterCardProps {
   series: SeriesSummary;
+  showBookmark?: boolean;
 }
 
-export function PosterCard({ series }: PosterCardProps) {
+export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
   const posterUrl = series.posterPath
     ? `${TMDB_POSTER_BASE}${series.posterPath}`
     : null;
@@ -29,7 +30,7 @@ export function PosterCard({ series }: PosterCardProps) {
           </div>
         )}
 
-        <BookmarkButton tmdbId={series.tmdbId} />
+        {showBookmark ? <BookmarkButton tmdbId={series.tmdbId} /> : null}
         <WatchedButton tmdbId={series.tmdbId} />
 
         {series.voteAverage > 0 ? (
