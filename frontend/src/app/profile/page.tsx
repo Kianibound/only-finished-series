@@ -16,6 +16,7 @@ import { ContributorBadges } from '@/components/contributor-badges';
 import { DailyPickCard } from '@/components/daily-pick-card';
 import { PuzzleGame } from '@/components/puzzle-game';
 import { RecapsPanel } from '@/components/recaps-panel';
+import { WatchChallengeCard } from '@/components/watch-challenge-card';
 import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
@@ -793,9 +794,11 @@ function ProfileContent() {
                 )}
               </section>
 
+              <WatchChallengeCard watchedTotal={watchedTotal} />
+
               <ContributorBadges />
 
-              {/* Tickets 55–57 (challenge, streak, heatmap) plug in here. */}
+              {/* Tickets 56–57 (streak, heatmap) plug in here. */}
             </div>
           ) : null}
 

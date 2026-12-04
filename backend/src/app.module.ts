@@ -14,6 +14,7 @@ import { SeriesModule } from './series/series.module';
 import { UsersModule } from './users/users.module';
 import { VerdictsModule } from './verdicts/verdicts.module';
 import { WatchedModule } from './watched/watched.module';
+import { WatchGoalModule } from './watch-goal/watch-goal.module';
 import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
@@ -46,6 +47,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     AuthModule,
     WatchlistModule,
     WatchedModule,
+    WatchGoalModule,
     VerdictsModule,
     CommentsModule,
     PuzzlesModule,

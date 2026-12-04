@@ -143,6 +143,7 @@ model User {
   puzzleAttempts PuzzleAttempt[]
   dailyPicks     DailyPick[]
   recaps         Recap[]
+  watchGoals     WatchGoal[]
 }
 
 model OAuthAccount {
@@ -220,6 +221,20 @@ model Recap {
   @@unique([userId, periodType, periodKey])
   @@index([userId])
   @@map("recaps")
+}
+
+model WatchGoal {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year      Int
+  target    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, year])
+  @@index([userId])
+  @@map("watch_goals")
 }
 
 model WatchedSeries {
