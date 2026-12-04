@@ -16,6 +16,7 @@ const WATCHED_SELECT = {
     select: {
       type: true,
       originalLanguage: true,
+      originCountry: true,
       firstAirYear: true,
       episodeCount: true,
       episodeRuntime: true,
@@ -216,7 +217,10 @@ export class BadgesService {
         genres.add(genre.slug);
       }
 
-      if (series.originalLanguage === 'ja') {
+      if (
+        series.genres.some((genre) => genre.slug === 'animation') &&
+        (series.originalLanguage === 'ja' || series.originCountry === 'JP')
+      ) {
         anime = true;
       }
 

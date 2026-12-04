@@ -7,6 +7,7 @@ function watched(
   overrides: {
     type?: 'SERIES' | 'MINISERIES';
     originalLanguage?: string | null;
+    originCountry?: string | null;
     firstAirYear?: number | null;
     episodeCount?: number;
     episodeRuntime?: number | null;
@@ -17,6 +18,7 @@ function watched(
     series: {
       type: overrides.type ?? 'SERIES',
       originalLanguage: overrides.originalLanguage ?? 'en',
+      originCountry: overrides.originCountry ?? 'US',
       firstAirYear: overrides.firstAirYear ?? 2000,
       episodeCount: overrides.episodeCount ?? 10,
       episodeRuntime:
@@ -83,7 +85,8 @@ describe('BadgesService', () => {
     watchedFindMany.mockResolvedValue(
       Array.from({ length: 10 }, (_, index) =>
         watched({
-          genres: [`genre-${index % 5}`],
+          genres:
+            index === 0 ? ['animation', 'genre-0'] : [`genre-${index % 5}`],
           originalLanguage: index === 0 ? 'ja' : 'en',
           type: index === 1 ? 'MINISERIES' : 'SERIES',
           firstAirYear: index === 2 ? 1994 : 2000,
@@ -108,6 +111,48 @@ describe('BadgesService', () => {
     );
     expect(keys).not.toContain('watched-25');
     expect(keys).not.toContain('hours-100');
+  });
+
+  it('does not award first-anime for Japanese live-action', async () => {
+    watchedFindMany.mockResolvedValue([
+      watched({
+        originalLanguage: 'ja',
+        originCountry: 'JP',
+        genres: ['drama'],
+      }),
+    ]);
+
+    await service.recheckWatched(7);
+
+    expect(awardedKeys()).not.toContain('first-anime');
+  });
+
+  it('awards first-anime for Japanese Animation', async () => {
+    watchedFindMany.mockResolvedValue([
+      watched({
+        originalLanguage: 'ja',
+        originCountry: 'JP',
+        genres: ['animation'],
+      }),
+    ]);
+
+    await service.recheckWatched(7);
+
+    expect(awardedKeys()).toContain('first-anime');
+  });
+
+  it('awards first-anime for JP-origin Animation without Japanese audio', async () => {
+    watchedFindMany.mockResolvedValue([
+      watched({
+        originalLanguage: 'en',
+        originCountry: 'JP',
+        genres: ['animation'],
+      }),
+    ]);
+
+    await service.recheckWatched(7);
+
+    expect(awardedKeys()).toContain('first-anime');
   });
 
   it('awards comment badges and the first-comment milestone', async () => {
