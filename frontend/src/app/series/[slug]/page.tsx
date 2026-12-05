@@ -9,6 +9,7 @@ import { Rail } from '@/components/rail';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
+import { TrailerPlayer } from '@/components/trailer-player';
 import { VerdictSection } from '@/components/verdict-section';
 import { WatchedButton } from '@/components/watched-button';
 import {
@@ -286,35 +287,7 @@ export default async function SeriesDetailPage({
                 <h2 id="trailer-heading" className="text-lg font-semibold">
                   Trailer
                 </h2>
-                <a
-                  href={`https://www.youtube.com/watch?v=${series.trailer.key}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group relative mt-3 block aspect-video w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
-                >
-                  <Image
-                    src={`https://i.ytimg.com/vi/${series.trailer.key}/hqdefault.jpg`}
-                    alt={`${series.title} trailer thumbnail`}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 448px"
-                    className="object-cover transition group-hover:opacity-80"
-                  />
-                  <span className="absolute inset-0 bg-black/30 transition group-hover:bg-black/20" />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/70 text-white ring-2 ring-white/70 transition group-hover:bg-emerald-600/90">
-                      <svg
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        className="ml-1 h-6 w-6 fill-current"
-                      >
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </span>
-                  </span>
-                  <span className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-zinc-100">
-                    Watch on YouTube
-                  </span>
-                </a>
+                <TrailerPlayer title={series.title} trailer={series.trailer} />
               </section>
             ) : null}
           </div>
