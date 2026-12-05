@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image';
 import { BookmarkButton } from '@/components/bookmark-button';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
 
@@ -27,12 +27,16 @@ export function WatchlistCard({
     <article className="flex h-full flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50">
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
-          <Image
+          <ImageWithFallback
             src={posterUrl}
             alt={`${series.title} poster`}
-            fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover"
+            fallback={
+              <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+                No poster available
+              </div>
+            }
           />
         ) : (
           <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">

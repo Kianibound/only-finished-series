@@ -21,6 +21,7 @@ function subscribeToNothing(): () => void {
 
 export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
   const [open, setOpen] = useState(false);
+  const [thumbStage, setThumbStage] = useState(0);
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const isClient = useSyncExternalStore(
@@ -51,6 +52,7 @@ export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
     return null;
   }
 
+  const thumbFile = thumbStage === 0 ? 'hqdefault' : 'mqdefault';
   const watchButton = (
     <button
       type="button"
@@ -58,13 +60,19 @@ export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
       aria-label={`Play trailer for ${title}`}
       className="group relative mt-3 block aspect-video w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
     >
-      <Image
-        src={`https://i.ytimg.com/vi/${trailer.key}/hqdefault.jpg`}
-        alt={`${title} trailer thumbnail`}
-        fill
-        sizes="(max-width: 768px) 100vw, 448px"
-        className="object-cover transition group-hover:opacity-80"
-      />
+      {thumbStage < 2 ? (
+        <Image
+          key={thumbFile}
+          src={`https://i.ytimg.com/vi/${trailer.key}/${thumbFile}.jpg`}
+          alt={`${title} trailer thumbnail`}
+          fill
+          sizes="(max-width: 768px) 100vw, 448px"
+          className="object-cover transition group-hover:opacity-80"
+          onError={() => setThumbStage((stage) => stage + 1)}
+        />
+      ) : (
+        <span className="absolute inset-0 bg-zinc-900" aria-hidden="true" />
+      )}
       <span className="absolute inset-0 bg-black/30 transition group-hover:bg-black/20" />
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/70 text-white ring-2 ring-white/70 transition group-hover:bg-emerald-600/90">

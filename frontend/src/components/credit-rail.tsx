@@ -1,7 +1,7 @@
 ﻿'use client';
 
-import Image from 'next/image';
 import { useRef } from 'react';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import type { CreditDetail } from '@/lib/series-detail-data';
 
 const TMDB_PROFILE_BASE = 'https://image.tmdb.org/t/p/w185';
@@ -106,12 +106,16 @@ export function CreditRail({ credits }: CreditRailProps) {
             >
               <div className="relative mx-auto aspect-square w-20 overflow-hidden rounded-full border border-zinc-800 bg-zinc-900 sm:w-24">
                 {profileUrl ? (
-                  <Image
+                  <ImageWithFallback
                     src={profileUrl}
                     alt={`${credit.name} profile photo`}
-                    fill
                     sizes="96px"
                     className="object-cover"
+                    fallback={
+                      <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-500">
+                        {initials(credit.name)}
+                      </div>
+                    }
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-500">

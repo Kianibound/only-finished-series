@@ -1,10 +1,10 @@
 ﻿import type { Metadata } from 'next';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { BackToHome } from '@/components/back-to-home';
 import { BookmarkButton } from '@/components/bookmark-button';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Rail } from '@/components/rail';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
@@ -187,13 +187,17 @@ export default async function SeriesDetailPage({
           <div className="mx-auto w-full max-w-[320px]">
             <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
               {posterUrl ? (
-                <Image
+                <ImageWithFallback
                   src={posterUrl}
                   alt={`${series.title} poster`}
-                  fill
                   priority
                   sizes="(max-width: 768px) 80vw, 320px"
                   className="object-cover"
+                  fallback={
+                    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-500">
+                      No poster available
+                    </div>
+                  }
                 />
               ) : (
                 <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-500">

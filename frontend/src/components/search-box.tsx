@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import {
   fetchSeries,
   TMDB_POSTER_BASE,
@@ -62,6 +62,7 @@ export function SearchBox({
   const [suggestions, setSuggestions] = useState<SeriesSummary[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [userTyping, setUserTyping] = useState(false);
   const requestToken = useRef(0);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -88,6 +89,13 @@ export function SearchBox({
   }, [open]);
 
   useEffect(() => {
+    // Suggestions must only appear in response to the user typing. A remount
+    // with an initial query (e.g. after pressing Enter navigates to /?q=…)
+    // must not fetch or open the dropdown on its own.
+    if (!userTyping) {
+      return;
+    }
+
     const query = value.trim();
 
     if (query.length < 2) {
@@ -117,7 +125,7 @@ export function SearchBox({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, userTyping]);
 
   const showSuggestions =
     open && value.trim().length >= 2 && suggestions.length > 0;
@@ -159,7 +167,18 @@ export function SearchBox({
         <input
           type="search"
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setValue(next);
+            setUserTyping(true);
+
+            if (next.trim().length < 2) {
+              requestToken.current += 1;
+              setSuggestions([]);
+              setOpen(false);
+              setActiveIndex(-1);
+            }
+          }}
           onFocus={() => {
             if (suggestions.length > 0) {
               setOpen(true);
@@ -234,12 +253,16 @@ export function SearchBox({
               >
                 <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {series.posterPath ? (
-                    <Image
+                    <ImageWithFallback
                       src={`${TMDB_POSTER_BASE}${series.posterPath}`}
                       alt=""
-                      fill
                       sizes="40px"
                       className="object-cover"
+                      fallback={
+                        <span className="flex h-full w-full items-center justify-center text-zinc-600">
+                          <FilmIcon />
+                        </span>
+                      }
                     />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-zinc-600">

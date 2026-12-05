@@ -1,5 +1,5 @@
-import Image from 'next/image';
 import { BookmarkButton } from '@/components/bookmark-button';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
 
@@ -17,12 +17,16 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
     <article className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50">
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
-          <Image
+          <ImageWithFallback
             src={posterUrl}
             alt={`${series.title} poster`}
-            fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             className="object-cover"
+            fallback={
+              <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+                No poster available
+              </div>
+            }
           />
         ) : (
           <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
