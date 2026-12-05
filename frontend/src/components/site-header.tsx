@@ -1,12 +1,20 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { Sora } from 'next/font/google';
 import { useState } from 'react';
 import { SearchBox } from '@/components/search-box';
 import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
+
+const sora = Sora({
+  subsets: ['latin'],
+  weight: ['800'],
+  display: 'swap',
+});
 
 interface SiteHeaderProps {
   searchQuery?: string;
@@ -50,11 +58,21 @@ export function SiteHeader({
   return (
     <header className="border-b border-zinc-800">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-        <Link
-          href="/"
-          className="text-xl font-extrabold tracking-tight sm:text-2xl"
-        >
-          Finished Series
+        <Link href="/" className="flex items-center gap-2">
+          <Image
+            src="/logo.svg"
+            alt=""
+            width={32}
+            height={32}
+            unoptimized
+            priority
+            className="h-8 w-8"
+          />
+          <span
+            className={`${sora.className} text-xl font-extrabold tracking-tight sm:text-2xl`}
+          >
+            Finished Series
+          </span>
         </Link>
 
         <SearchBox
