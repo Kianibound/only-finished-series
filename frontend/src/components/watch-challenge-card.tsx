@@ -342,7 +342,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
           <button
             type="button"
             onClick={() => openEditor(goal.target ?? 24)}
-            className="text-xs font-medium text-zinc-300 underline-offset-4 transition hover:text-zinc-100 hover:underline"
+            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
           >
             Change goal
           </button>
@@ -351,7 +351,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
           type="button"
           onClick={() => void removeGoal()}
           disabled={busy}
-          className="text-xs font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-300 hover:underline disabled:opacity-50"
+          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Clear goal
         </button>

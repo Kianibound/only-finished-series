@@ -431,23 +431,26 @@ export function DailyPickCard({
           onClick={() => setExhaustedOpen(false)}
         >
           <div
-            className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
+            className="my-auto w-full max-w-2xl rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl sm:p-8"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
               That’s the daily dice
             </p>
             <h2
               id="daily-reroll-title"
-              className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
+              className="mt-1 text-3xl font-extrabold tracking-tight text-zinc-50 sm:text-4xl"
             >
               Don’t be so picky…
             </h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-3 text-lg leading-7 text-zinc-300">
               Don’t be so picky — stick with this one and go watch it!
+              <span className="ml-2" aria-hidden="true">
+                🎬
+              </span>
             </p>
 
-            <div className="mx-auto mt-5 w-40">
+            <div className="mt-6 w-full">
               <SeriesLinkCard series={series} />
             </div>
 
