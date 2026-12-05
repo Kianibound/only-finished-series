@@ -9,6 +9,7 @@ import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
 import { AvatarPicker } from '@/components/avatar-picker';
+import { AvatarUpdatedToast } from '@/components/avatar-updated-toast';
 import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
@@ -259,6 +260,7 @@ function ProfileContent() {
   );
   const [watchedStatsError, setWatchedStatsError] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [avatarToastVisible, setAvatarToastVisible] = useState(false);
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   function selectTab(tab: ProfileTab): void {
@@ -345,8 +347,13 @@ function ProfileContent() {
     setUser(updated);
     setName(updated.name ?? '');
     setAvatarPickerOpen(false);
+    setAvatarToastVisible(true);
     refreshCurrentUser();
   }
+
+  const dismissAvatarToast = useCallback(() => {
+    setAvatarToastVisible(false);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -1099,6 +1106,11 @@ function ProfileContent() {
         user={user}
         onClose={() => setAvatarPickerOpen(false)}
         onSaved={handleAvatarSaved}
+      />
+
+      <AvatarUpdatedToast
+        open={avatarToastVisible}
+        onDismiss={dismissAvatarToast}
       />
 
       <BackToTop />
