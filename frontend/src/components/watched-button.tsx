@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { LoginModal } from '@/components/login-modal';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
@@ -21,7 +22,7 @@ function stop(event: MouseEvent<HTMLButtonElement>): void {
   event.stopPropagation();
 }
 
-function CheckCircleIcon({ filled }: { filled: boolean }) {
+function EyeIcon({ active }: { active: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -33,17 +34,8 @@ function CheckCircleIcon({ filled }: { filled: boolean }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {filled ? (
-        <>
-          <circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" />
-          <path d="m8.5 12.5 2.5 2.5 4.5-5" stroke="#fff" />
-        </>
-      ) : (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="m8.5 12.5 2.5 2.5 4.5-5" />
-        </>
-      )}
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" fill={active ? 'currentColor' : 'none'} />
     </svg>
   );
 }
@@ -82,8 +74,27 @@ export function WatchedButton({
   const [promptOpen, setPromptOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const confirmTitleId = useId();
   const watched = user ? isWatched(tmdbId) : false;
   const fresh = user ? isFresh(tmdbId) : null;
+
+  useEffect(() => {
+    if (!confirmRemoveOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setConfirmRemoveOpen(false);
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [confirmRemoveOpen]);
 
   const position =
     variant === 'card'
@@ -107,19 +118,7 @@ export function WatchedButton({
   const showsText = variant === 'detail' || variant === 'chip';
   const isFreshWatched = fresh === true;
 
-  async function handleClick(event: MouseEvent<HTMLButtonElement>) {
-    stop(event);
-
-    if (loading || busy) {
-      return;
-    }
-
-    if (!user) {
-      setModalMounted(true);
-      setModalOpen(true);
-      return;
-    }
-
+  async function performToggle(): Promise<void> {
     setBusy(true);
 
     try {
@@ -147,6 +146,27 @@ export function WatchedButton({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    stop(event);
+
+    if (loading || busy) {
+      return;
+    }
+
+    if (!user) {
+      setModalMounted(true);
+      setModalOpen(true);
+      return;
+    }
+
+    if (watched) {
+      setConfirmRemoveOpen(true);
+      return;
+    }
+
+    await performToggle();
   }
 
   async function chooseFresh(
@@ -216,7 +236,7 @@ export function WatchedButton({
             : 'inline-flex'
         }
       >
-        <CheckCircleIcon filled={watched} />
+        <EyeIcon active={watched} />
       </span>
       {showsText ? <span>Watched</span> : null}
     </button>
@@ -361,6 +381,56 @@ export function WatchedButton({
           </div>
         </div>
       ) : null}
+
+      {confirmRemoveOpen
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+              onClick={() => setConfirmRemoveOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={confirmTitleId}
+                className="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h2
+                  id={confirmTitleId}
+                  className="text-lg font-semibold text-zinc-100"
+                >
+                  Remove from watched?
+                </h2>
+                <p className="mt-2 text-sm text-zinc-400">
+                  This takes the series off your watched list and updates your
+                  stats and hours.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRemoveOpen(false)}
+                    disabled={busy}
+                    className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRemoveOpen(false);
+                      void performToggle();
+                    }}
+                    disabled={busy}
+                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {modalMounted ? (
         <LoginModal
