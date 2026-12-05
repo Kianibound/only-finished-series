@@ -12,6 +12,7 @@ import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
+import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -51,17 +52,17 @@ export default function RegisterPage() {
       <AuthBackground />
       <BackToHome />
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold">Create account</h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <PageTitle>Create account</PageTitle>
+        <MutedText className="mt-2">
           Create an account to save your comments and watchlist.
-        </p>
+        </MutedText>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <label className="mb-1 block text-sm text-zinc-300" htmlFor="name">
+            <Label htmlFor="name">
               Name
-            </label>
-            <input
+            </Label>
+            <Input
               id="name"
               type="text"
               autoComplete="name"
@@ -70,33 +71,30 @@ export default function RegisterPage() {
               maxLength={50}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-zinc-300" htmlFor="email">
+            <Label htmlFor="email">
               Email
-            </label>
-            <input
+            </Label>
+            <Input
               id="email"
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label
-              className="mb-1 block text-sm text-zinc-300"
+            <Label
               htmlFor="password"
             >
               Password
-            </label>
-            <input
+            </Label>
+            <Input
               id="password"
               type="password"
               autoComplete="new-password"
@@ -105,9 +103,8 @@ export default function RegisterPage() {
               maxLength={128}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
             />
-            <p className="mt-1 text-xs text-zinc-500">At least 8 characters.</p>
+            <MutedText size="xs" className="mt-1">At least 8 characters.</MutedText>
           </div>
 
           {error ? (
@@ -118,19 +115,16 @@ export default function RegisterPage() {
               {error}
             </p>
           ) : null}
-
-          <button
+          <Button variant="primary" size="lg"
             type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={loading} className="w-full"
           >
             {loading ? 'Creating account…' : 'Create account'}
-          </button>
+          </Button>
         </form>
 
         <OAuthButtons />
-
-        <p className="mt-6 text-center text-sm text-zinc-400">
+        <MutedText className="mt-6 text-center">
           Already registered?{' '}
           <Link
             className="text-emerald-400 hover:text-emerald-300"
@@ -138,7 +132,7 @@ export default function RegisterPage() {
           >
             Log in
           </Link>
-        </p>
+        </MutedText>
       </section>
     </main>
   );

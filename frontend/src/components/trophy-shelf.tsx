@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchBadges, type BadgeItem, type BadgeTier } from '@/lib/badges-api';
+import { MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 const TIER_STYLES: Record<BadgeTier, string> = {
   bronze: 'border-amber-700/60 bg-amber-950/40 text-amber-300',
@@ -139,30 +140,29 @@ export function TrophyShelf() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Trophy shelf</h2>
-        <span className="text-xs text-zinc-500">
+        <SectionTitle>Trophy shelf</SectionTitle>
+        <MutedText size="xs" as="span">
           {badges === null
             ? 'Loading…'
             : `${earnedCount} of ${badges.length} earned`}
-        </span>
+        </MutedText>
       </div>
-      <p className="mt-1 text-sm text-zinc-400">
+      <MutedText className="mt-1">
         Every trophy has a written rule. Earn one and it stays on your shelf —
         nothing here is bought or lost.
-      </p>
+      </MutedText>
 
       {error ? (
-        <p className="mt-3 text-sm text-zinc-400">
+        <MutedText className="mt-3">
           Trophies are unavailable right now.
-        </p>
+        </MutedText>
       ) : null}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {badges === null
           ? Array.from({ length: 6 }, (_, index) => (
-              <div
-                key={index}
-                className="h-36 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/60"
+              <Skeleton
+                key={index} className="h-36 rounded-xl border border-zinc-800 bg-zinc-900/60"
               />
             ))
           : badges.map((badge) => {
@@ -221,7 +221,7 @@ export function TrophyShelf() {
                   >
                     {badge.title}
                   </h3>
-                  <p className="text-xs text-zinc-500">{badge.rule}</p>
+                  <MutedText size="xs">{badge.rule}</MutedText>
 
                   <p
                     className={`mt-auto text-[11px] font-medium ${

@@ -2,6 +2,7 @@
 
 import { SiteHeader } from '@/components/site-header';
 import { SuggestForm } from '@/components/suggest/suggest-form';
+import { MutedText } from '@/components/ui';
 
 export function SuggestClient() {
   return (
@@ -12,10 +13,10 @@ export function SuggestClient() {
         <h1 className="text-2xl font-extrabold tracking-tight text-zinc-100 sm:text-3xl">
           Finished series not in our list? Tell us so we can add it.
         </h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <MutedText className="mt-2">
           No account needed. Four short fields — we verify the series and add it
           after review.
-        </p>
+        </MutedText>
 
         <SuggestForm />
       </main>

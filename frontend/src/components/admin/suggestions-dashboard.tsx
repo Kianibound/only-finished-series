@@ -13,6 +13,7 @@ import {
   type AdminSuggestionsResponse,
 } from '@/lib/suggestions-api';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { Badge, Button, Card, MutedText, SectionTitle } from '@/components/ui';
 
 interface SuggestionsTabProps {
   adminPath: string;
@@ -33,19 +34,21 @@ function formatDate(value: string): string {
 }
 
 function StatusBadge({ status }: { status: AdminSuggestionStatus }) {
-  const classes =
-    status === 'PENDING'
-      ? 'border-amber-800 bg-amber-950/60 text-amber-300'
-      : status === 'APPROVED'
-        ? 'border-emerald-800 bg-emerald-950/60 text-emerald-300'
-        : 'border-red-800 bg-red-950/60 text-red-300';
 
   return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}
+    <Badge
+      tone={
+        status === 'PENDING'
+          ? 'amber'
+          : status === 'APPROVED'
+            ? 'emerald'
+            : 'red'
+      }
+      size="md"
+      className="font-medium"
     >
       {status.charAt(0) + status.slice(1).toLowerCase()}
-    </span>
+    </Badge>
   );
 }
 
@@ -213,28 +216,27 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
 
       <div className="mt-4 space-y-3">
         {loading ? (
-          <p className="text-sm text-zinc-400">Loading suggestions…</p>
+          <MutedText>Loading suggestions…</MutedText>
         ) : data && data.items.length > 0 ? (
           data.items.map((item) => {
             const href = tmdbHref(item);
 
             return (
-              <article
+              <Card as="article" padding="lg"
                 key={item.id}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-zinc-100">
+                      <SectionTitle className="text-zinc-100">
                         {item.name}
-                      </h2>
+                      </SectionTitle>
                       <StatusBadge status={item.status} />
                     </div>
-                    <p className="mt-2 text-sm text-zinc-400">
+                    <MutedText className="mt-2">
                       End year: {item.endYear ?? '—'} · Submitted{' '}
                       {formatDate(item.createdAt)}
-                    </p>
+                    </MutedText>
                     {item.importedAt ? (
                       <p className="mt-1 text-sm text-emerald-300">
                         Imported {formatDate(item.importedAt)}
@@ -262,66 +264,62 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
                         </span>
                       ) : null}
                       {item.resolvedTmdbId ? (
-                        <span className="text-xs text-zinc-500">
+                        <MutedText size="xs" as="span">
                           TMDB {item.resolvedTmdbId}
-                        </span>
+                        </MutedText>
                       ) : null}
                     </div>
                   </div>
 
                   {item.status === 'PENDING' ? (
                     <div className="flex shrink-0 gap-2">
-                      <button
+                      <Button variant="primary" size="md"
                         type="button"
                         onClick={() => void handleApprove(item)}
                         disabled={busyId === item.id}
-                        className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {busyId === item.id ? 'Working…' : 'Approve'}
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="ghost" size="md" hoverTone="red"
                         type="button"
                         onClick={() => setRejectTarget(item)}
                         disabled={busyId === item.id}
-                        className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Reject
-                      </button>
+                      </Button>
                     </div>
                   ) : null}
                 </div>
-              </article>
+              </Card>
             );
           })
         ) : (
-          <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 text-sm text-zinc-400">
+          <Card padding="lg" className="text-sm text-zinc-400">
             No {filter === 'all' ? '' : filter} suggestions found.
-          </p>
+          </Card>
         )}
       </div>
 
       {data && data.totalPages > 1 ? (
-        <div className="mt-4 flex items-center justify-between text-sm text-zinc-400">
-          <button
+        <MutedText as="div" className="mt-4 flex items-center justify-between">
+          <Button variant="ghost" size="sm" hoverTone="emerald"
             type="button"
             onClick={() => void load(page - 1)}
             disabled={page <= 1 || loading}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
           >
             Previous
-          </button>
+          </Button>
           <span>
             Page {data.page} of {data.totalPages}
           </span>
-          <button
+          <Button variant="ghost" size="sm" hoverTone="emerald"
             type="button"
             onClick={() => void load(page + 1)}
             disabled={page >= data.totalPages || loading}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
           >
             Next
-          </button>
-        </div>
+          </Button>
+        </MutedText>
       ) : null}
 
       <ConfirmModal

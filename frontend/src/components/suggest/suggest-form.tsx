@@ -7,9 +7,7 @@ import { createSuggestion, type DuplicateSeries } from '@/lib/suggestions-api';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 import { SuggestDuplicateModal } from '@/components/suggest/suggest-duplicate-modal';
 import { SuggestSuccessOverlay } from '@/components/suggest/suggest-success-overlay';
-
-const inputClass =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500';
+import { Button, Card, Input, Label, MutedText } from '@/components/ui';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -108,13 +106,12 @@ export function SuggestForm() {
         onSubmit={handleSubmit}
       >
         <div>
-          <label
-            className="mb-1 block text-sm font-medium text-zinc-300"
+          <Label className="font-medium"
             htmlFor="suggest-name"
           >
             Series name <span className="text-red-400">*</span>
-          </label>
-          <input
+          </Label>
+          <Input
             id="suggest-name"
             type="text"
             required
@@ -122,19 +119,17 @@ export function SuggestForm() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="e.g. Breaking Bad"
-            className={inputClass}
           />
         </div>
 
         <div>
-          <label
-            className="mb-1 block text-sm font-medium text-zinc-300"
+          <Label className="font-medium"
             htmlFor="suggest-tmdb"
           >
             TMDB link or ID{' '}
-            <span className="text-xs text-zinc-500">(optional)</span>
-          </label>
-          <input
+            <MutedText size="xs" as="span">(optional)</MutedText>
+          </Label>
+          <Input
             id="suggest-tmdb"
             type="text"
             inputMode="text"
@@ -142,18 +137,16 @@ export function SuggestForm() {
             value={tmdbRef}
             onChange={(event) => setTmdbRef(event.target.value)}
             placeholder="https://www.themoviedb.org/tv/1396 or 1396"
-            className={inputClass}
           />
         </div>
 
         <div>
-          <label
-            className="mb-1 block text-sm font-medium text-zinc-300"
+          <Label className="font-medium"
             htmlFor="suggest-end-year"
           >
-            End year <span className="text-xs text-zinc-500">(optional)</span>
-          </label>
-          <input
+            End year <MutedText size="xs" as="span">(optional)</MutedText>
+          </Label>
+          <Input
             id="suggest-end-year"
             type="text"
             inputMode="numeric"
@@ -164,18 +157,16 @@ export function SuggestForm() {
               setEndYear(event.target.value.replace(/\D/g, '').slice(0, 4))
             }
             placeholder="e.g. 2013"
-            className={inputClass}
           />
         </div>
 
         <div>
-          <label
-            className="mb-1 block text-sm font-medium text-zinc-300"
+          <Label className="font-medium"
             htmlFor="suggest-email"
           >
             Email <span className="text-red-400">*</span>
-          </label>
-          <input
+          </Label>
+          <Input
             id="suggest-email"
             type="email"
             required
@@ -183,12 +174,11 @@ export function SuggestForm() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
-            className={inputClass}
           />
-          <p className="mt-1 text-xs text-zinc-500">
+          <MutedText size="xs" className="mt-1">
             Only used to let you know when the series is added. Never shown
             publicly.
-          </p>
+          </MutedText>
         </div>
 
         <div
@@ -214,30 +204,26 @@ export function SuggestForm() {
         />
 
         {error ? (
-          <p
-            className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+          <Card tone="danger" padding="none" className="px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
-          </p>
+          </Card>
         ) : null}
 
         {alreadySuggested ? (
-          <p
-            className="rounded-xl border border-amber-900/60 bg-amber-950/40 px-4 py-3 text-sm text-amber-200"
+          <Card tone="warning" padding="none" className="px-4 py-3 text-sm text-amber-200"
             role="status"
           >
             This series was already suggested and is still waiting for review.
-          </p>
+          </Card>
         ) : null}
-
-        <button
+        <Button variant="primary" size="md"
           type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={submitting} className="w-full"
         >
           {submitting ? 'Submitting…' : 'Suggest series'}
-        </button>
+        </Button>
       </form>
 
       <SuggestDuplicateModal series={duplicate} onClose={dismissDuplicate} />

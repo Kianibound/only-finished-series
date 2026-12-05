@@ -5,6 +5,7 @@ import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
+import { MutedText } from '@/components/ui';
 import { recordRecapShare } from '@/lib/recap-api';
 import {
   buildRecapCaption,
@@ -134,10 +135,10 @@ export function RecapShareModal({
         >
           Share your recap
         </h2>
-        <p className="mt-1 text-sm text-zinc-400">
+        <MutedText className="mt-1">
           Pick a network — the card travels with the post. Series titles never
           appear on recap cards.
-        </p>
+        </MutedText>
 
         <div className="mt-4 flex justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}

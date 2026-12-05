@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { SectionTitle } from '@/components/ui';
 
 interface SuggestSuccessOverlayProps {
   open: boolean;
@@ -61,9 +62,9 @@ export function SuggestSuccessOverlay({
           <circle cx="12" cy="12" r="9" />
           <path d="M8.5 12.5l2.5 2.5 4.5-5" />
         </svg>
-        <p className="mt-4 text-lg font-semibold text-emerald-100">
+        <SectionTitle as="p" className="mt-4 text-emerald-100">
           Series submitted
-        </p>
+        </SectionTitle>
         <p className="mt-1 text-sm text-emerald-200/80">
           It will be added after review.
         </p>

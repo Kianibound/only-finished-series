@@ -6,6 +6,7 @@ import {
   type ContributionFamily,
   type ContributionFamilyKey,
 } from '@/lib/contributions-api';
+import { Card, MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 interface FamilyMeta {
   title: string;
@@ -125,28 +126,27 @@ export function ContributorBadges() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Contributor badges</h2>
-        <span className="text-xs text-zinc-500">
+        <SectionTitle>Contributor badges</SectionTitle>
+        <MutedText size="xs" as="span">
           Four tracks that grow with you
-        </span>
+        </MutedText>
       </div>
-      <p className="mt-1 text-sm text-zinc-400">
+      <MutedText className="mt-1">
         Commenting, scoring, playing the puzzle, and sharing — each track levels
         up on its own.
-      </p>
+      </MutedText>
 
       {error ? (
-        <p className="mt-3 text-sm text-zinc-400">
+        <MutedText className="mt-3">
           Contributor badges are unavailable right now.
-        </p>
+        </MutedText>
       ) : null}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {families === null
           ? Array.from({ length: 4 }, (_, index) => (
-              <div
-                key={index}
-                className="h-32 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/60"
+              <Skeleton
+                key={index} className="h-32 rounded-xl border border-zinc-800 bg-zinc-900/60"
               />
             ))
           : families.map((family) => {
@@ -157,9 +157,8 @@ export function ContributorBadges() {
                 : 'border-zinc-700 bg-zinc-900 text-zinc-500';
 
               return (
-                <article
-                  key={family.key}
-                  className="flex gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+                <Card as="article"
+                  key={family.key} className="flex gap-3"
                 >
                   <span
                     aria-hidden="true"
@@ -194,9 +193,9 @@ export function ContributorBadges() {
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-500">
+                    <MutedText size="xs" className="mt-0.5">
                       {meta.description}
-                    </p>
+                    </MutedText>
                     <p className="mt-2 text-xs font-medium text-zinc-300">
                       {family.tier ?? 'Locked'} · {family.count} {meta.unit}
                     </p>
@@ -214,7 +213,7 @@ export function ContributorBadges() {
                       {nextLine(family, meta.unit)}
                     </p>
                   </div>
-                </article>
+                </Card>
               );
             })}
       </div>

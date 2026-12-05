@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
+import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
 
 interface AdminLoginProps {
   adminPath: string;
@@ -73,48 +74,44 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-6 py-12">
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold">Admin login</h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <PageTitle>Admin login</PageTitle>
+        <MutedText className="mt-2">
           Restricted area. Authorised staff only.
-        </p>
+        </MutedText>
 
         {checking ? (
-          <p className="mt-6 text-sm text-zinc-400">Checking session…</p>
+          <MutedText className="mt-6">Checking session…</MutedText>
         ) : (
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <div>
-              <label
-                className="mb-1 block text-sm text-zinc-300"
+              <Label
                 htmlFor="email"
               >
                 Email
-              </label>
-              <input
+              </Label>
+              <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
-              <label
-                className="mb-1 block text-sm text-zinc-300"
+              <Label
                 htmlFor="password"
               >
                 Password
-              </label>
-              <input
+              </Label>
+              <Input
                 id="password"
                 type="password"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
               />
             </div>
 
@@ -141,14 +138,12 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
                 {error}
               </p>
             ) : null}
-
-            <button
+            <Button variant="primary" size="lg"
               type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={loading} className="w-full"
             >
               {loading ? 'Signing in…' : 'Sign in'}
-            </button>
+            </Button>
           </form>
         )}
       </section>

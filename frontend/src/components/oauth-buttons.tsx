@@ -7,6 +7,7 @@ import {
   startOAuth,
   type OAuthProviderName,
 } from '@/lib/oauth-api';
+import { Button, MutedText } from '@/components/ui';
 
 interface OAuthButtonsProps {
   next?: string | null;
@@ -71,31 +72,29 @@ export function OAuthButtons({ next }: OAuthButtonsProps) {
 
   return (
     <div className="mt-6">
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-zinc-500">
+      <MutedText size="xs" as="div" className="flex items-center gap-3 uppercase tracking-wide">
         <span className="h-px flex-1 bg-zinc-800" />
         or
         <span className="h-px flex-1 bg-zinc-800" />
-      </div>
+      </MutedText>
 
       <div className="mt-4 space-y-3">
-        <button
+        <Button variant="ghost" size="lg" hoverTone="emerald"
           type="button"
           onClick={() => handleStart('google')}
-          disabled={pending !== null}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm font-medium text-zinc-100 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={pending !== null} className="flex w-full"
         >
           <GoogleIcon />
           {pending === 'google' ? 'Redirecting…' : 'Continue with Google'}
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost" size="lg" hoverTone="emerald"
           type="button"
           onClick={() => handleStart('github')}
-          disabled={pending !== null}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm font-medium text-zinc-100 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={pending !== null} className="flex w-full"
         >
           <GitHubIcon />
           {pending === 'github' ? 'Redirecting…' : 'Continue with GitHub'}
-        </button>
+        </Button>
       </div>
 
       {error ? (

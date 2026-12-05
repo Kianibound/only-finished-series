@@ -8,6 +8,7 @@ import { SiteHeader } from '@/components/site-header';
 import { logout } from '@/lib/logout';
 import { AdminCommentsTab } from './admin-dashboard';
 import { SuggestionsTab } from './suggestions-dashboard';
+import { Button, Card } from '@/components/ui';
 
 export type AdminPanelTab = 'comments' | 'suggestions';
 
@@ -48,19 +49,16 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
           </h1>
           <div className="flex flex-wrap items-center gap-3">
             <BackToHome variant="inline" label="Home" />
-            <button
+            <Button variant="ghost" size="md" hoverTone="red"
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loggingOut ? 'Logging out…' : 'Logout'}
-            </button>
+            </Button>
           </div>
         </div>
-
-        <nav
-          className="mt-6 flex flex-wrap gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-1.5"
+        <Card padding="none" className="mt-6 flex flex-wrap gap-1.5 p-1.5"
           role="tablist"
           aria-label="Admin sections"
         >
@@ -79,7 +77,7 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
               {item.label}
             </Link>
           ))}
-        </nav>
+        </Card>
 
         <div className="min-h-[700px]">
           {tab === 'comments' ? (

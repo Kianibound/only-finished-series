@@ -11,6 +11,7 @@ import {
   sharePagePath,
 } from '@/lib/puzzle-share';
 import { getSiteUrl } from '@/lib/site-url';
+import { MutedText, buttonClasses } from '@/components/ui';
 
 export const instant = false;
 
@@ -90,11 +91,11 @@ export default async function PuzzleSharePage({
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/puzzles"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+            className={buttonClasses('primary', 'md')}
           >
             Play this week’s puzzle
           </Link>
-          <span className="text-xs text-zinc-500">{SITE_NAME}</span>
+          <MutedText size="xs" as="span">{SITE_NAME}</MutedText>
         </div>
       </main>
     </div>

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { fetchRandomSeriesServer } from '@/lib/random-server';
 import type { SeriesSummary } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
+import { MutedText, PageTitle, buttonClasses } from '@/components/ui';
 
 export const instant = false;
 
@@ -47,17 +48,17 @@ export default async function RandomPage({ searchParams }: RandomPageProps) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
         <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
-          <h1 className="text-2xl font-bold">
+          <PageTitle>
             {failed
               ? 'Could not pick a random series.'
               : 'No series match these filters.'}
-          </h1>
-          <p className="mt-3 text-sm text-zinc-400">
+          </PageTitle>
+          <MutedText className="mt-3">
             Try removing a filter or browse the full catalogue.
-          </p>
+          </MutedText>
           <Link
             href="/"
-            className="mt-6 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+            className={`${buttonClasses('primary', 'md')} mt-6 inline-block`}
           >
             Back to all series
           </Link>

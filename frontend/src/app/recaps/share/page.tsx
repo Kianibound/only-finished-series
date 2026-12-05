@@ -9,6 +9,7 @@ import {
   recapSharePagePath,
 } from '@/lib/recap-share';
 import { getSiteUrl } from '@/lib/site-url';
+import { MutedText, buttonClasses } from '@/components/ui';
 
 export const instant = false;
 
@@ -86,11 +87,11 @@ export default async function RecapSharePage({ searchParams }: SharePageProps) {
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/profile?tab=recaps"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+            className={buttonClasses('primary', 'md')}
           >
             Build your recap
           </Link>
-          <span className="text-xs text-zinc-500">{SITE_NAME}</span>
+          <MutedText size="xs" as="span">{SITE_NAME}</MutedText>
         </div>
       </main>
     </div>

@@ -1,11 +1,11 @@
 'use client';
-
-import { useEffect, useId, useState } from 'react';
+import { useState } from 'react';
 import type { MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { ConfirmModal } from '@/components/confirm-modal';
 import { LoginModal } from '@/components/login-modal';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
+import { Button } from '@/components/ui';
 
 type WatchedVariant = 'card' | 'detail' | 'chip' | 'compact';
 
@@ -75,26 +75,8 @@ export function WatchedButton({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const confirmTitleId = useId();
   const watched = user ? isWatched(tmdbId) : false;
   const fresh = user ? isFresh(tmdbId) : null;
-
-  useEffect(() => {
-    if (!confirmRemoveOpen) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setConfirmRemoveOpen(false);
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [confirmRemoveOpen]);
 
   const position =
     variant === 'card'
@@ -273,13 +255,12 @@ export function WatchedButton({
         </button>
       </div>
       <div className="mt-2 flex gap-1.5">
-        <button
+        <Button variant="primary" size="sm"
           type="button"
-          onClick={(event) => chooseFresh(event, true)}
-          className="flex-1 rounded bg-emerald-600 px-2 py-1.5 text-[11px] font-medium text-white transition hover:bg-emerald-500"
+          onClick={(event) => chooseFresh(event, true)} className="flex-1"
         >
           Just watched
-        </button>
+        </Button>
         <button
           type="button"
           onClick={(event) => chooseFresh(event, false)}
@@ -364,13 +345,12 @@ export function WatchedButton({
             </button>
           </div>
           <div className="mt-2 flex flex-col gap-1">
-            <button
+            <Button variant="primary" size="xs"
               type="button"
               onClick={(event) => chooseFresh(event, true)}
-              className="rounded bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-emerald-500"
             >
               Just watched
-            </button>
+            </Button>
             <button
               type="button"
               onClick={(event) => chooseFresh(event, false)}
@@ -381,56 +361,19 @@ export function WatchedButton({
           </div>
         </div>
       ) : null}
-
-      {confirmRemoveOpen
-        ? createPortal(
-            <div
-              className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
-              onClick={() => setConfirmRemoveOpen(false)}
-            >
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={confirmTitleId}
-                className="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <h2
-                  id={confirmTitleId}
-                  className="text-lg font-semibold text-zinc-100"
-                >
-                  Remove from watched?
-                </h2>
-                <p className="mt-2 text-sm text-zinc-400">
-                  This takes the series off your watched list and updates your
-                  stats and hours.
-                </p>
-                <div className="mt-6 flex flex-wrap justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRemoveOpen(false)}
-                    disabled={busy}
-                    className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmRemoveOpen(false);
-                      void performToggle();
-                    }}
-                    disabled={busy}
-                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+      <ConfirmModal
+        open={confirmRemoveOpen}
+        title="Remove from watched?"
+        message="This takes the series off your watched list and updates your stats and hours."
+        confirmLabel="Remove"
+        tone="danger"
+        busy={busy}
+        onConfirm={() => {
+          setConfirmRemoveOpen(false);
+          void performToggle();
+        }}
+        onCancel={() => setConfirmRemoveOpen(false)}
+      />
 
       {modalMounted ? (
         <LoginModal

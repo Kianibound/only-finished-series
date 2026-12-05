@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
+import { Button, MutedText, SectionTitle } from '@/components/ui';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -66,33 +67,29 @@ export function ConfirmModal({
         }`}
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-zinc-100">
+        <SectionTitle id={titleId} className="text-zinc-100">
           {title}
-        </h2>
-        <p className="mt-2 text-sm text-zinc-400">{message}</p>
+        </SectionTitle>
+        <MutedText className="mt-2">{message}</MutedText>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button
+          <Button variant="ghost" size="md"
             ref={cancelRef}
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {cancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={tone === 'primary' ? 'primary' : 'danger'}
+            size="md"
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className={`rounded-lg px-4 py-2 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              tone === 'primary'
-                ? 'bg-emerald-600 hover:bg-emerald-500'
-                : 'bg-red-600 hover:bg-red-500'
-            }`}
           >
             {busy ? `${confirmLabel}…` : confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

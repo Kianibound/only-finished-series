@@ -4,6 +4,7 @@ import { BookmarkButton } from '@/components/bookmark-button';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
+import { Button, Card, MutedText } from '@/components/ui';
 
 interface WatchlistCardProps {
   series: SeriesSummary;
@@ -24,7 +25,7 @@ export function WatchlistCard({
   const score = series.voteAverage > 0 ? series.voteAverage.toFixed(1) : '—';
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50">
+    <Card as="article" padding="none" className="flex h-full flex-col overflow-hidden">
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
@@ -33,15 +34,15 @@ export function WatchlistCard({
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover"
             fallback={
-              <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+              <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
                 No poster available
-              </div>
+              </MutedText>
             }
           />
         ) : (
-          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+          <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
             No poster available
-          </div>
+          </MutedText>
         )}
 
         <span className="absolute bottom-2 left-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/60 bg-black/75 text-sm font-semibold text-emerald-300 backdrop-blur-sm">
@@ -77,16 +78,15 @@ export function WatchlistCard({
             fullWidth
             showFlag={false}
           />
-          <button
+          <Button variant="ghost" size="sm" hoverTone="red"
             type="button"
             onClick={() => onRemove(series.tmdbId)}
-            disabled={removing}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={removing} className="min-w-0 flex-1"
           >
             {removing ? 'Removing…' : 'Remove'}
-          </button>
+          </Button>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

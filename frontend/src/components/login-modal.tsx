@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { Button, MutedText, SectionTitle, buttonClasses } from '@/components/ui';
 
 interface LoginModalProps {
   open: boolean;
@@ -90,24 +91,22 @@ export function LoginModal({
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-
-        <h2 id={titleId} className="pr-8 text-lg font-semibold text-zinc-100">
+        <SectionTitle id={titleId} className="pr-8 text-zinc-100">
           {title}
-        </h2>
-        <p className="mt-2 text-sm text-zinc-400">{description}</p>
+        </SectionTitle>
+        <MutedText className="mt-2">{description}</MutedText>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button
+          <Button variant="ghost" size="md"
             ref={cancelRef}
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
           >
             Cancel
-          </button>
+          </Button>
           <Link
             href="/auth/login"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+            className={buttonClasses('primary', 'md')}
           >
             Log in / Register
           </Link>

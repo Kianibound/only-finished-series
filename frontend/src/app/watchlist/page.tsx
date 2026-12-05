@@ -18,6 +18,7 @@ import {
   removeFromWatchlist,
   type WatchlistSort,
 } from '@/lib/watchlist-api';
+import { Button, Card, MutedText, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -279,9 +280,9 @@ export default function WatchlistPage() {
           </h1>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-sm text-zinc-400">
+              <MutedText>
                 {total.toLocaleString()} series in your watchlist
-              </p>
+              </MutedText>
               <p className="text-sm text-emerald-300/90">
                 {watchedInWatchlist.toLocaleString()} of{' '}
                 {total.toLocaleString()} watched
@@ -293,39 +294,35 @@ export default function WatchlistPage() {
               aria-label="Sort watchlist"
             >
               {SORT_OPTIONS.map((option) => (
-                <button
+                <Button
+                  variant={sort === option.value ? 'primary' : 'ghost'}
+                  size="sm"
+                  hoverTone="emerald"
                   key={option.value}
                   type="button"
                   onClick={() => setSort(option.value)}
                   aria-pressed={sort === option.value}
-                  className={
-                    sort === option.value
-                      ? 'rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white'
-                      : 'rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-emerald-500'
-                  }
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
         </section>
 
         {error ? (
-          <p
-            className="mb-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+          <Card tone="danger" padding="none" className="mb-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
-          </p>
+          </Card>
         ) : null}
 
         {loading ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {Array.from({ length: 10 }, (_, index) => (
-              <div
-                key={index}
-                className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900 sm:h-auto sm:aspect-[2/3]"
+              <Skeleton
+                key={index} className="h-24 rounded-xl border border-zinc-800 bg-zinc-900 sm:h-auto sm:aspect-[2/3]"
               />
             ))}
           </div>
@@ -346,9 +343,9 @@ export default function WatchlistPage() {
             <div ref={sentinelRef} aria-hidden="true" className="h-1" />
 
             {loadingMore ? (
-              <p className="mt-6 text-center text-sm text-zinc-400">
+              <MutedText className="mt-6 text-center">
                 Loading more saved series…
-              </p>
+              </MutedText>
             ) : null}
 
             {!loadingMore && page >= totalPages && totalPages > 0 ? (
@@ -359,13 +356,13 @@ export default function WatchlistPage() {
           </>
         ) : (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
-            <h2 className="text-lg font-semibold">Your watchlist is empty.</h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <SectionTitle>Your watchlist is empty.</SectionTitle>
+            <MutedText className="mt-2">
               Browse finished series and save something to watch later.
-            </p>
+            </MutedText>
             <Link
               href="/"
-              className="mt-4 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+              className={`${buttonClasses('primary', 'md')} mt-4 inline-block`}
             >
               Browse series
             </Link>

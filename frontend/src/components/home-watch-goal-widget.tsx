@@ -9,6 +9,7 @@ import {
 } from '@/lib/watch-goal-api';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
+import { MutedText } from '@/components/ui';
 
 interface HomeWatchGoalWidgetProps {
   className?: string;
@@ -62,7 +63,7 @@ export function HomeWatchGoalWidget({
         <p className="text-xs font-medium uppercase tracking-wide text-emerald-400">
           {goal.year} watching challenge
         </p>
-        <span className="text-xs text-zinc-500">{goal.percent}%</span>
+        <MutedText size="xs" as="span">{goal.percent}%</MutedText>
       </div>
       <p className="mt-1 text-lg font-bold text-zinc-100">
         {goal.progress.toLocaleString('en-US')}{' '}

@@ -12,6 +12,7 @@ import {
   type VerdictStatsResponse,
 } from '@/lib/verdict-api';
 import { useWatchedState } from '@/lib/watched-state';
+import { Button, Card, MutedText, SectionTitle } from '@/components/ui';
 
 interface VerdictSectionProps {
   tmdbId: number;
@@ -154,15 +155,14 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
         : `Not enough scores yet · ${stats.count.toLocaleString('en-US')} ${stats.count === 1 ? 'score' : 'scores'}`;
 
   return (
-    <section
+    <Card as="section"
       id="verdict"
-      aria-labelledby="verdict-heading"
-      className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5"
+      aria-labelledby="verdict-heading" className="mt-8 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="verdict-heading" className="text-lg font-semibold">
+        <SectionTitle id="verdict-heading">
           Worth watching?
-        </h2>
+        </SectionTitle>
         <span
           className={
             showAverage
@@ -184,9 +184,9 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
         </p>
       ) : (
         <div className="mt-3">
-          <p className="text-xs text-zinc-500">
+          <MutedText size="xs">
             Your score rates the whole series.
-          </p>
+          </MutedText>
 
           <div
             className="mt-2 flex flex-wrap gap-1.5"
@@ -217,7 +217,7 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-zinc-400">
+            <MutedText>
               Your score:{' '}
               <span className="font-semibold text-amber-300">
                 {myScore === undefined
@@ -226,16 +226,15 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
                     ? 'Not scored yet'
                     : `${myScore} / 10`}
               </span>
-            </p>
+            </MutedText>
             {myScore !== null && myScore !== undefined ? (
-              <button
+              <Button variant="danger" size="sm"
                 type="button"
                 onClick={() => setDeleteOpen(true)}
                 disabled={busy}
-                className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
               >
                 Delete score
-              </button>
+              </Button>
             ) : null}
           </div>
 
@@ -268,9 +267,9 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
                 <path d="m5 12.5 4.5 4.5L19 7" />
               </svg>
             </span>
-            <p className="verdict-rise mt-4 text-lg font-semibold text-zinc-100">
+            <SectionTitle as="p" className="verdict-rise mt-4 text-zinc-100">
               Your score was recorded
-            </p>
+            </SectionTitle>
           </div>
         </div>
       ) : null}
@@ -299,6 +298,6 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
         onConfirm={() => void removeScore()}
         onCancel={() => setDeleteOpen(false)}
       />
-    </section>
+    </Card>
   );
 }

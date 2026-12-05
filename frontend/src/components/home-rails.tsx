@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Rail } from '@/components/rail';
 import { BROWSE_CATEGORIES } from '@/lib/home-categories';
 import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
+import { Skeleton } from '@/components/ui';
 
 const RAIL_LIMIT = 12;
 
@@ -69,12 +70,11 @@ export function HomeRails() {
       <div className="mt-10 space-y-10">
         {Array.from({ length: 5 }, (_, rowIndex) => (
           <div key={rowIndex}>
-            <div className="h-7 w-40 animate-pulse rounded bg-zinc-800" />
+            <Skeleton className="h-7 w-40 rounded bg-zinc-800" />
             <div className="mt-4 flex gap-4 overflow-hidden">
               {Array.from({ length: 6 }, (_, cardIndex) => (
-                <div
-                  key={cardIndex}
-                  className="aspect-[2/3] w-36 flex-none animate-pulse rounded-xl border border-zinc-800 bg-zinc-900 sm:w-44"
+                <Skeleton
+                  key={cardIndex} className="aspect-[2/3] w-36 flex-none rounded-xl border border-zinc-800 bg-zinc-900 sm:w-44"
                 />
               ))}
             </div>

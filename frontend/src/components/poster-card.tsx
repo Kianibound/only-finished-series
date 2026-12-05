@@ -2,6 +2,7 @@ import { BookmarkButton } from '@/components/bookmark-button';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
+import { Card, MutedText } from '@/components/ui';
 
 interface PosterCardProps {
   series: SeriesSummary;
@@ -14,7 +15,7 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
     : null;
 
   return (
-    <article className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50">
+    <Card as="article" padding="none" className="overflow-hidden">
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
@@ -23,15 +24,15 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             className="object-cover"
             fallback={
-              <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+              <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
                 No poster available
-              </div>
+              </MutedText>
             }
           />
         ) : (
-          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-zinc-500">
+          <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
             No poster available
-          </div>
+          </MutedText>
         )}
 
         {showBookmark ? <BookmarkButton tmdbId={series.tmdbId} /> : null}
@@ -54,6 +55,6 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
           {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
         </p>
       </div>
-    </article>
+    </Card>
   );
 }

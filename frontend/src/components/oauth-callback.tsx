@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { completeOAuth, takeOAuthNext } from '@/lib/oauth-api';
 import type { OAuthProviderName } from '@/lib/oauth-api';
 import { invalidateAuthCache } from '@/lib/use-current-user';
+import { MutedText, buttonClasses } from '@/components/ui';
 
 const PROVIDER_LABEL: Record<OAuthProviderName, string> = {
   google: 'Google',
@@ -67,15 +68,15 @@ export function OAuthCallback({ provider }: OAuthCallbackProps) {
             </p>
             <Link
               href="/auth/login"
-              className="mt-5 inline-block rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:border-emerald-500"
+              className={`${buttonClasses('ghost', 'md', 'emerald')} mt-5 inline-block`}
             >
               Back to log in
             </Link>
           </>
         ) : (
-          <p className="mt-2 text-sm text-zinc-400">
+          <MutedText className="mt-2">
             Completing sign-in with {PROVIDER_LABEL[provider]}…
-          </p>
+          </MutedText>
         )}
       </section>
     </main>

@@ -47,6 +47,7 @@ import {
   type MyCommentItem,
 } from '@/lib/comments-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
+import { Badge, Button, Card, Input, MutedText, PageTitle, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
 
 const MY_COMMENT_POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 const MY_COMMENTS_PAGE_LIMIT = 20;
@@ -115,18 +116,18 @@ function ProfileCommentCard({
   const canExpand = comment.body.length > 140;
 
   return (
-    <article className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+    <Card as="article">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {comment.isSpoiler ? (
-            <span className="rounded-full border border-amber-800 bg-amber-950/50 px-2 py-0.5 text-xs text-amber-300">
+            <Badge tone="amber">
               Spoiler
-            </span>
+            </Badge>
           ) : null}
           {comment.isHidden ? (
-            <span className="rounded-full border border-red-800 bg-red-950/60 px-2 py-0.5 text-xs text-red-300">
+            <Badge tone="red">
               Hidden
-            </span>
+            </Badge>
           ) : null}
           <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
             {formatCommentDate(comment.createdAt)}
@@ -140,14 +141,13 @@ function ProfileCommentCard({
           >
             Edit
           </button>
-          <button
+          <Button variant="danger" size="sm"
             type="button"
             onClick={() => onDelete(comment.id)}
             disabled={deleting}
-            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:cursor-wait disabled:opacity-50"
           >
             {deleting ? 'Deleting…' : 'Delete'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -177,7 +177,7 @@ function ProfileCommentCard({
         )}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-zinc-700 px-2 py-1 text-xs text-zinc-300 transition hover:border-emerald-500"
+        className={`${buttonClasses('ghost', 'xs', 'emerald')} mt-3 max-w-full`}
       >
         <span className="relative h-8 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
           {comment.series.posterPath ? (
@@ -192,7 +192,7 @@ function ProfileCommentCard({
         </span>
         <span className="truncate">{comment.series.title}</span>
       </a>
-    </article>
+    </Card>
   );
 }
 
@@ -210,7 +210,7 @@ function ProfileLoading() {
 
 function EmptyState({ title, message }: { title: string; message: string }) {
   return (
-    <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-400">
+    <Card className="mt-4 text-sm text-zinc-400">
       <p className="font-medium text-zinc-200">{title}</p>
       <p className="mt-1">{message}</p>
       <Link
@@ -219,7 +219,7 @@ function EmptyState({ title, message }: { title: string; message: string }) {
       >
         Browse finished series
       </Link>
-    </div>
+    </Card>
   );
 }
 
@@ -737,34 +737,30 @@ function ProfileContent() {
                 </span>
               </button>
               <div>
-                <h1 className="text-2xl font-bold">
+                <PageTitle>
                   {user.name ?? 'Your profile'}
-                </h1>
-                <p className="mt-1 text-sm text-zinc-400">
+                </PageTitle>
+                <MutedText className="mt-1">
                   Member for {formatMembershipDuration(user.createdAt)}
-                </p>
+                </MutedText>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button variant="ghost" size="md" hoverTone="emerald"
                 type="button"
                 onClick={() => selectTab('settings')}
-                className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 hover:text-white"
               >
                 Edit profile
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="md" hoverTone="red"
                 type="button"
                 onClick={handleLogout}
-                className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300"
               >
                 Log out
-              </button>
+              </Button>
             </div>
           </header>
-
-          <nav
-            className="mt-6 flex flex-wrap gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-1.5"
+          <Card padding="none" className="mt-6 flex flex-wrap gap-1.5 p-1.5"
             role="tablist"
             aria-label="Profile sections"
           >
@@ -800,7 +796,7 @@ function ProfileContent() {
                 </button>
               );
             })}
-          </nav>
+          </Card>
 
           <div className="min-h-[700px]">
             {activeTab === 'overview' ? (
@@ -823,7 +819,7 @@ function ProfileContent() {
 
                   {watchedStats ? (
                     <>
-                      <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+                      <PageTitle as="p" className="mt-2 tracking-tight text-zinc-100 sm:text-3xl">
                         {watchedStats.watchedCount.toLocaleString('en-US')}{' '}
                         series
                         <span className="mx-2 text-zinc-600">·</span>
@@ -831,24 +827,24 @@ function ProfileContent() {
                           ≈ {formatWatchedHours(watchedStats.totalMinutes)}{' '}
                           hours
                         </span>
-                      </p>
+                      </PageTitle>
                       <p className="mt-1 text-sm text-emerald-200/80">
                         ≈ {formatWatchedDays(watchedStats.totalMinutes)} days of
                         non-stop watching
                       </p>
-                      <p className="mt-3 text-xs text-zinc-500">
+                      <MutedText size="xs" className="mt-3">
                         Estimated from episode runtimes — series without runtime
                         data are excluded from hours.
-                      </p>
+                      </MutedText>
                     </>
                   ) : watchedStatsError ? (
-                    <p className="mt-2 text-sm text-zinc-400">
+                    <MutedText className="mt-2">
                       Your watch-time estimate is unavailable right now.
-                    </p>
+                    </MutedText>
                   ) : (
-                    <p className="mt-2 text-sm text-zinc-400">
+                    <MutedText className="mt-2">
                       Loading your watch time…
-                    </p>
+                    </MutedText>
                   )}
                 </section>
 
@@ -933,7 +929,7 @@ function ProfileContent() {
                 </div>
 
                 <div className="mt-6 flex items-baseline justify-between gap-3">
-                  <h2 className="text-lg font-semibold">Your watchlist</h2>
+                  <SectionTitle>Your watchlist</SectionTitle>
                   <span className="text-xs text-zinc-400">
                     {watchlistTotal} saved
                   </span>
@@ -947,8 +943,8 @@ function ProfileContent() {
                         className="flex h-full flex-col gap-2"
                         aria-hidden="true"
                       >
-                        <div className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900" />
-                        <div className="h-8 animate-pulse rounded-lg bg-zinc-900" />
+                        <Skeleton className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900" />
+                        <Skeleton className="h-8 rounded-lg bg-zinc-900" />
                       </div>
                     ))}
                   </div>
@@ -967,16 +963,15 @@ function ProfileContent() {
                             fullWidth
                             showFlag={false}
                           />
-                          <button
+                          <Button variant="ghost" size="sm" hoverTone="red"
                             type="button"
                             onClick={() => handleRemove(item.tmdbId)}
-                            disabled={removingId === item.tmdbId}
-                            className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={removingId === item.tmdbId} className="min-w-0 flex-1"
                           >
                             {removingId === item.tmdbId
                               ? 'Removing…'
                               : 'Remove'}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -998,7 +993,7 @@ function ProfileContent() {
                 className="mt-6"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-lg font-semibold">Watched</h2>
+                  <SectionTitle>Watched</SectionTitle>
                   <span className="text-xs text-zinc-400">
                     {watchedSeriesTotal} series
                   </span>
@@ -1010,9 +1005,8 @@ function ProfileContent() {
                     aria-hidden="true"
                   >
                     {Array.from({ length: 20 }, (_, index) => (
-                      <div
-                        key={index}
-                        className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900"
+                      <Skeleton
+                        key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
                       />
                     ))}
                   </div>
@@ -1035,9 +1029,9 @@ function ProfileContent() {
                     />
 
                     {loadingMoreWatched ? (
-                      <p className="mt-6 text-center text-sm text-zinc-400">
+                      <MutedText className="mt-6 text-center">
                         Loading more watched series…
-                      </p>
+                      </MutedText>
                     ) : null}
 
                     {!loadingMoreWatched &&
@@ -1085,12 +1079,11 @@ function ProfileContent() {
                 className="mt-6 space-y-6"
               >
                 <section aria-labelledby="profile-account-heading">
-                  <h2
+                  <SectionTitle
                     id="profile-account-heading"
-                    className="text-lg font-semibold"
                   >
                     Account
-                  </h2>
+                  </SectionTitle>
                   <dl className="mt-3 space-y-3 text-sm">
                     <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
                       <dt className="text-zinc-400">Email</dt>
@@ -1111,7 +1104,7 @@ function ProfileContent() {
                     >
                       Change name
                     </label>
-                    <input
+                    <Input
                       id="name"
                       type="text"
                       required
@@ -1119,15 +1112,13 @@ function ProfileContent() {
                       maxLength={50}
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
                     />
-                    <button
+                    <Button variant="primary" size="lg"
                       type="submit"
-                      disabled={saving}
-                      className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={saving} className="w-full"
                     >
                       {saving ? 'Saving…' : 'Save name'}
-                    </button>
+                    </Button>
                   </form>
 
                   {message ? (
@@ -1156,12 +1147,11 @@ function ProfileContent() {
               >
                 <section aria-labelledby="profile-comments-heading">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2
+                    <SectionTitle
                       id="profile-comments-heading"
-                      className="text-lg font-semibold"
                     >
                       My comments
-                    </h2>
+                    </SectionTitle>
                     <span className="text-xs text-zinc-400">
                       {myCommentsTotal} total
                     </span>
@@ -1179,9 +1169,8 @@ function ProfileContent() {
                   {myCommentsLoading ? (
                     <div className="mt-4 space-y-3" aria-hidden="true">
                       {Array.from({ length: 10 }, (_, index) => (
-                        <div
-                          key={index}
-                          className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/50"
+                        <Skeleton
+                          key={index} className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/50"
                         />
                       ))}
                     </div>
@@ -1200,16 +1189,15 @@ function ProfileContent() {
                       ))}
 
                       {myCommentsPage < myCommentsTotalPages ? (
-                        <button
+                        <Button variant="ghost" size="md" hoverTone="emerald"
                           type="button"
                           onClick={() => void handleLoadMoreComments()}
-                          disabled={loadingMoreComments}
-                          className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
+                          disabled={loadingMoreComments} className="w-full"
                         >
                           {loadingMoreComments
                             ? 'Loading…'
                             : 'Load more comments'}
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   ) : (

@@ -16,6 +16,7 @@ import {
   type SeriesListParams,
   type SeriesSummary,
 } from '@/lib/series-api';
+import { Button, Card, MutedText, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -337,26 +338,24 @@ export function BrowseClient() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {title}
           </h1>
-          <p className="mt-3 text-sm text-zinc-400">{category.description}</p>
+          <MutedText className="mt-3">{category.description}</MutedText>
         </section>
 
         {category.ratingChips ? (
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="text-sm text-zinc-400">Minimum rating:</span>
+            <MutedText as="span">Minimum rating:</MutedText>
             {category.ratingChips.map((value) => (
-              <button
+              <Button
+                variant={value === threshold ? 'primary' : 'ghost'}
+                size="sm"
+                hoverTone="emerald"
                 key={value}
                 type="button"
                 onClick={() => selectThreshold(value)}
                 aria-pressed={value === threshold}
-                className={
-                  value === threshold
-                    ? 'rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white'
-                    : 'rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-emerald-500'
-                }
               >
                 {value}+
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
@@ -392,26 +391,24 @@ export function BrowseClient() {
           id="browse-results"
           className="mt-6 flex items-center justify-between gap-3"
         >
-          <p className="text-sm text-zinc-400">
+          <MutedText>
             {loading ? 'Loading series…' : `${total.toLocaleString()} series`}
-          </p>
+          </MutedText>
         </div>
 
         {error ? (
-          <p
-            className="mt-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+          <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
-          </p>
+          </Card>
         ) : null}
 
         {loading ? (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }, (_, index) => (
-              <div
-                key={index}
-                className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900"
+              <Skeleton
+                key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
               />
             ))}
           </div>
@@ -426,9 +423,9 @@ export function BrowseClient() {
             <div ref={sentinelRef} aria-hidden="true" className="h-1" />
 
             {loadingMore ? (
-              <p className="mt-6 text-center text-sm text-zinc-400">
+              <MutedText className="mt-6 text-center">
                 Loading more series…
-              </p>
+              </MutedText>
             ) : null}
 
             {!loadingMore && page >= totalPages && totalPages > 0 ? (
@@ -439,13 +436,13 @@ export function BrowseClient() {
           </>
         ) : !error ? (
           <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
-            <h2 className="text-lg font-semibold">No series found</h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <SectionTitle>No series found</SectionTitle>
+            <MutedText className="mt-2">
               There are no series matching these filters.
-            </p>
+            </MutedText>
             <Link
               href="/"
-              className="mt-4 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+              className={`${buttonClasses('primary', 'md')} mt-4 inline-block`}
             >
               Back to home
             </Link>

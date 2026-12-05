@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchPuzzleStats, type PuzzleStatsResponse } from '@/lib/puzzle-api';
+import { Card, MutedText } from '@/components/ui';
 
 interface PuzzleStatsPanelProps {
   refreshKey?: number;
@@ -66,23 +67,22 @@ export function PuzzleStatsPanel({ refreshKey = 0 }: PuzzleStatsPanelProps) {
       </div>
 
       {error ? (
-        <p className="mt-3 text-sm text-zinc-400">
+        <MutedText className="mt-3">
           Could not load your puzzle stats.
-        </p>
+        </MutedText>
       ) : stats === null ? (
-        <p className="mt-3 text-sm text-zinc-400">Loading puzzle stats…</p>
+        <MutedText className="mt-3">Loading puzzle stats…</MutedText>
       ) : (
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {cards.map((card) => (
-            <div
+            <Card padding="sm"
               key={card.label}
-              className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3"
             >
               <dt className="text-xs text-zinc-400">{card.label}</dt>
               <dd className="mt-1 text-xl font-bold text-zinc-100">
                 {card.value.toLocaleString('en-US')}
               </dd>
-            </div>
+            </Card>
           ))}
         </dl>
       )}

@@ -24,6 +24,7 @@ import { WatchlistButton } from '@/components/watchlist-button';
 import { PuzzleCelebration } from '@/components/puzzle-celebration';
 import { PENDING_SHARE_KEY, type PendingShare } from '@/lib/puzzle-share';
 import { fetchWatchedStats } from '@/lib/watched-api';
+import { Badge, Button, Card, Eyebrow, MutedText, PageTitle, Skeleton, cardClasses } from '@/components/ui';
 
 interface PuzzleGameProps {
   onSolved?: (result: GuessPuzzleResponse) => void;
@@ -380,8 +381,8 @@ export function PuzzleGame({
 
   if (loading || authLoading) {
     return (
-      <div
-        className={`animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 ${className}`}
+      <Skeleton
+        className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 ${className}`}
       >
         <div className="h-4 w-32 rounded bg-zinc-800" />
         <div className="mt-4 h-8 w-56 rounded bg-zinc-800" />
@@ -390,7 +391,7 @@ export function PuzzleGame({
           <div className="h-14 rounded-xl bg-zinc-800" />
           <div className="h-14 rounded-xl bg-zinc-800" />
         </div>
-      </div>
+      </Skeleton>
     );
   }
 
@@ -399,9 +400,9 @@ export function PuzzleGame({
       <div
         className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center ${className}`}
       >
-        <p className="text-sm text-zinc-400">
+        <MutedText>
           {error ?? 'The puzzle is unavailable right now.'}
-        </p>
+        </MutedText>
       </div>
     );
   }
@@ -430,34 +431,32 @@ export function PuzzleGame({
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-400">
             Weekly puzzle
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-zinc-100">
+          <PageTitle as="h2" className="mt-1 text-zinc-100">
             Puzzle #{data.puzzle.number}
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          </PageTitle>
+          <MutedText size="xs" className="mt-1">
             {weekRange(data.puzzle.publishAt, data.puzzle.closesAt)}
-          </p>
+          </MutedText>
         </div>
         <div className="text-right">
-          <span
-            className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
-              turnsLeft > 0
-                ? 'border-amber-700/60 bg-amber-950/40 text-amber-300'
-                : 'border-zinc-700 bg-zinc-900 text-zinc-400'
-            }`}
+          <Badge
+            tone={turnsLeft > 0 ? 'amber' : 'default'}
+            size="md"
+            className="font-semibold"
           >
             {turnsLeft} {turnsLeft === 1 ? 'turn' : 'turns'} left
-          </span>
+          </Badge>
           {user && stats ? (
-            <p className="mt-2 text-xs text-zinc-500">
+            <MutedText size="xs" className="mt-2">
               Points {stats.totalPoints} · Streak {stats.currentStreak} · Best{' '}
               {stats.bestStreak}
-            </p>
+            </MutedText>
           ) : null}
         </div>
       </div>
 
       <div className="mt-5 space-y-2">
-        <div className="rounded-xl border border-emerald-800/40 bg-emerald-950/15 px-3 py-2.5">
+        <Card tone="success" padding="none" className="px-3 py-2.5">
           <div className="flex items-start gap-3">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-700 bg-emerald-950 text-xs font-bold text-emerald-300">
               i
@@ -466,29 +465,25 @@ export function PuzzleGame({
               <p className="text-sm font-semibold text-emerald-200">
                 How to play
               </p>
-              <p className="mt-0.5 text-sm text-zinc-400">
+              <MutedText className="mt-0.5">
                 Start with this guide, then open up to {totalHints} hints. Every
                 hint or guess costs one turn — solve earlier to keep more
                 points.
-              </p>
+              </MutedText>
             </div>
           </div>
-        </div>
+        </Card>
 
         {Array.from({ length: totalHints }, (_, index) => {
           const unlocked = index < hintsOpened;
           const missed = missedHint === index;
 
           return (
-            <div
+            <Card
               key={index}
-              className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 transition ${
-                missed
-                  ? 'border-red-800/70 bg-red-950/40'
-                  : unlocked
-                    ? 'border-emerald-800/50 bg-emerald-950/20'
-                    : 'border-zinc-800 bg-zinc-950/40'
-              }`}
+              tone={missed ? 'danger' : unlocked ? 'success' : 'default'}
+              padding="none"
+              className="flex items-start gap-3 px-3 py-2.5 transition"
             >
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
@@ -527,7 +522,7 @@ export function PuzzleGame({
                   Open hint · −1 turn
                 </button>
               ) : null}
-            </div>
+            </Card>
           );
         })}
       </div>
@@ -586,14 +581,13 @@ export function PuzzleGame({
                 className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
                 autoComplete="off"
               />
-              <button
+              <Button variant="primary" size="sm"
                 type="button"
                 onClick={() => void handleGuess()}
-                disabled={(!selected && query.trim().length === 0) || busy}
-                className="m-1 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={(!selected && query.trim().length === 0) || busy} className="m-1"
               >
                 {busy ? 'Guessing…' : 'Guess'}
-              </button>
+              </Button>
             </div>
 
             {open && suggestions.length > 0 && !selected ? (
@@ -636,10 +630,10 @@ export function PuzzleGame({
               </ul>
             ) : null}
           </div>
-          <p className="mt-1.5 text-xs text-zinc-500">
+          <MutedText size="xs" className="mt-1.5">
             Pick a series from the list or type its exact name — the turn is
             spent when you guess.
-          </p>
+          </MutedText>
         </div>
       ) : null}
 
@@ -653,7 +647,7 @@ export function PuzzleGame({
       ) : null}
 
       {finished ? (
-        <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
+        <Card className="mt-5">
           <p
             className={`text-sm font-semibold ${
               solved ? 'text-emerald-300' : 'text-zinc-300'
@@ -695,9 +689,9 @@ export function PuzzleGame({
                   <span className="block truncate text-sm font-semibold text-zinc-100">
                     {answer.title}
                   </span>
-                  <span className="mt-0.5 block text-xs text-zinc-500">
+                  <MutedText size="xs" as="span" className="mt-0.5 block">
                     The answer
-                  </span>
+                  </MutedText>
                 </span>
               </Link>
               <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -731,11 +725,11 @@ export function PuzzleGame({
               ))}
             </div>
           ) : null}
-        </div>
+        </Card>
       ) : null}
 
       {!user ? (
-        <p className="mt-4 text-xs text-zinc-500">
+        <MutedText size="xs" className="mt-4">
           Playing as a guest —{' '}
           <Link
             href="/auth/register"
@@ -744,7 +738,7 @@ export function PuzzleGame({
             create an account
           </Link>{' '}
           to keep your streak.
-        </p>
+        </MutedText>
       ) : null}
 
       <PuzzleCelebration
@@ -799,25 +793,25 @@ export function PuzzleGame({
             className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+            <Eyebrow>
               Weekly puzzle
-            </p>
+            </Eyebrow>
             <h2
               id="puzzle-result-title"
               className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
             >
               Out of turns
             </h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <MutedText className="mt-2">
               You earned{' '}
               <span className="font-semibold text-zinc-200">0 points</span> for
               this puzzle.
-            </p>
+            </MutedText>
 
             {answer ? (
               <Link
                 href={`/series/${answerSlug}`}
-                className="mt-4 flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3"
+                className={`${cardClasses('default', 'sm')} mt-4 flex items-center gap-3`}
               >
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {answer.posterPath ? (
@@ -831,28 +825,27 @@ export function PuzzleGame({
                   ) : null}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-xs text-zinc-500">
+                  <MutedText size="xs" as="span" className="block">
                     The answer was
-                  </span>
+                  </MutedText>
                   <span className="block truncate text-sm font-semibold text-zinc-100">
                     {answer.title}
                   </span>
-                  <span className="block text-xs text-zinc-500">
+                  <MutedText size="xs" as="span" className="block">
                     {answer.firstAirYear ?? '—'} ·{' '}
                     {answer.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
-                  </span>
+                  </MutedText>
                 </span>
               </Link>
             ) : null}
 
             <div className="mt-5 flex justify-end">
-              <button
+              <Button variant="ghost" size="md"
                 type="button"
                 onClick={() => setResultOpen(false)}
-                className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
               >
                 Got it
-              </button>
+              </Button>
             </div>
           </div>
         </div>

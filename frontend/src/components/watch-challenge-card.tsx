@@ -10,6 +10,7 @@ import {
   type WatchGoalHistoryItem,
   type WatchGoalProgress,
 } from '@/lib/watch-goal-api';
+import { Button, Card, MutedText, PageTitle } from '@/components/ui';
 
 interface WatchChallengeCardProps {
   watchedTotal: number;
@@ -188,7 +189,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
       </details>
     ) : null;
   const editor = (
-    <div className="mt-3 rounded-xl border border-zinc-700/70 bg-zinc-950/50 p-4">
+    <Card className="mt-3">
       <div className="flex items-center justify-between gap-3">
         <label
           htmlFor="watch-goal-target"
@@ -219,34 +220,32 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
         className="mt-3 w-full accent-emerald-500"
       />
       <div className="mt-3 flex justify-end gap-2">
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           onClick={() => setEditing(false)}
           disabled={busy}
-          className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 disabled:opacity-50"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button variant="primary" size="sm"
           type="button"
           onClick={() => void applyGoal()}
           disabled={busy}
-          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-wait disabled:opacity-50"
         >
           {busy ? 'Saving…' : 'Set goal'}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 
   if (goal.target === null) {
     return (
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-400">
+          <MutedText>
             Set a {goal.year} watching challenge — pick a number and track your
             year.
-          </p>
+          </MutedText>
           <button
             type="button"
             onClick={() => openEditor(24)}
@@ -278,18 +277,17 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
         >
           {goal.year} watching challenge
         </h2>
-        <span className="text-xs font-medium text-zinc-500">
+        <MutedText size="xs" as="span" className="font-medium">
           {goal.percent}%
-        </span>
+        </MutedText>
       </div>
-
-      <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-100">
+      <PageTitle as="p" className="mt-2 tracking-tight text-zinc-100">
         {goal.progress.toLocaleString('en-US')}{' '}
         <span className="text-zinc-500">/ {goal.target}</span>
-        <span className="ml-2 text-sm font-medium text-zinc-400">
+        <MutedText as="span" className="ml-2 font-medium">
           series finished
-        </span>
-      </p>
+        </MutedText>
+      </PageTitle>
 
       <div
         className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-800"
@@ -306,8 +304,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
           style={{ width: `${Math.min(100, goal.percent)}%` }}
         />
       </div>
-
-      <p className="mt-2 text-sm text-zinc-400">
+      <MutedText className="mt-2">
         {celebrate ? (
           <span
             className="celeb-pop mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white"
@@ -327,34 +324,31 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
           </span>
         ) : null}
         <span aria-live="polite">{paceText(goal)}</span>
-      </p>
+      </MutedText>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {goal.completed ? (
-          <button
+          <Button variant="warning" size="sm"
             type="button"
             onClick={() => openEditor((goal.target ?? 0) + 6)}
-            className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
           >
             Set a new, higher goal
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button variant="warning" size="md"
             type="button"
             onClick={() => openEditor(goal.target ?? 24)}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
           >
             Change goal
-          </button>
+          </Button>
         )}
-        <button
+        <Button variant="danger" size="md"
           type="button"
           onClick={() => void removeGoal()}
           disabled={busy}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Clear goal
-        </button>
+        </Button>
       </div>
 
       {editing ? editor : null}

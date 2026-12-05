@@ -23,6 +23,7 @@ import {
   parseSeriesTmdbId,
 } from '@/lib/series-slug';
 import { getSiteUrl } from '@/lib/site-url';
+import { Badge, MutedText, PageTitle, SectionTitle } from '@/components/ui';
 
 export const instant = false;
 
@@ -239,8 +240,7 @@ export default async function SeriesDetailPage({
                 <WatchedButton tmdbId={series.tmdbId} variant="detail" />
               </div>
             </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400">
+            <MutedText as="div" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="font-semibold text-amber-300">
                 {series.voteAverage.toFixed(1)} / 10
               </span>
@@ -254,31 +254,29 @@ export default async function SeriesDetailPage({
                 {series.episodeCount}{' '}
                 {series.episodeCount === 1 ? 'episode' : 'episodes'}
               </span>
-            </div>
+            </MutedText>
 
             {series.genres.length > 0 || series.networks.length > 0 ? (
               <div className="mt-5 flex flex-wrap gap-2">
                 {series.genres.map((genre) => (
-                  <span
+                  <Badge size="md"
                     key={genre.slug}
-                    className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300"
                   >
                     {genre.name}
-                  </span>
+                  </Badge>
                 ))}
                 {series.networks.map((network) => (
-                  <span
+                  <Badge tone="emerald" size="md"
                     key={network.slug}
-                    className="rounded-full border border-emerald-900 bg-emerald-950/40 px-3 py-1 text-xs text-emerald-300"
                   >
                     {network.name}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             ) : null}
 
             <section className="mt-8">
-              <h2 className="text-lg font-semibold">Synopsis</h2>
+              <SectionTitle>Synopsis</SectionTitle>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-300">
                 {series.overview.trim() || 'No synopsis available.'}
               </p>
@@ -288,9 +286,9 @@ export default async function SeriesDetailPage({
 
             {series.trailer ? (
               <section className="mt-8" aria-labelledby="trailer-heading">
-                <h2 id="trailer-heading" className="text-lg font-semibold">
+                <SectionTitle id="trailer-heading">
                   Trailer
-                </h2>
+                </SectionTitle>
                 <TrailerPlayer title={series.title} trailer={series.trailer} />
               </section>
             ) : null}
@@ -300,9 +298,9 @@ export default async function SeriesDetailPage({
         <CreditRail credits={series.credits} />
 
         <section className="mt-12" aria-labelledby="seasons-heading">
-          <h2 id="seasons-heading" className="text-2xl font-bold">
+          <PageTitle as="h2" id="seasons-heading">
             Seasons
-          </h2>
+          </PageTitle>
           <div className="mt-4">
             <SeasonList seasons={series.seasons} />
           </div>

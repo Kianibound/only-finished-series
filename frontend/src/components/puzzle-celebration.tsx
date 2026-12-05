@@ -22,6 +22,7 @@ import {
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
 import { PuzzleShareCard } from '@/components/puzzle-share-card';
+import { Button, MutedText, SectionTitle } from '@/components/ui';
 
 interface PuzzleCelebrationProps {
   open: boolean;
@@ -249,7 +250,7 @@ export function PuzzleCelebration({
           >
             You guessed it right!
           </h2>
-          <p className="celeb-rise mt-1.5 text-sm text-zinc-400">
+          <MutedText className="celeb-rise mt-1.5">
             Puzzle #{puzzleNumber} solved — you earned{' '}
             <span className="font-semibold text-amber-300">
               {points} points
@@ -258,7 +259,7 @@ export function PuzzleCelebration({
               <> · total now {total.toLocaleString('en-US')}</>
             ) : null}
             .
-          </p>
+          </MutedText>
         </div>
 
         {previewFailed ? (
@@ -312,38 +313,34 @@ export function PuzzleCelebration({
               aria-labelledby="guest-share-title"
               className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
             >
-              <h3
-                id="guest-share-title"
-                className="text-lg font-semibold text-zinc-100"
+              <SectionTitle as="h3"
+                id="guest-share-title" className="text-zinc-100"
               >
                 Share with your name?
-              </h3>
-              <p className="mt-2 text-sm text-zinc-400">
+              </SectionTitle>
+              <MutedText className="mt-2">
                 If you want to share your total points and the card with your
                 name and avatar, log in. You can also keep it anonymous.
-              </p>
+              </MutedText>
               <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <button
+                <Button variant="ghost" size="md"
                   type="button"
                   onClick={() => setPromptNetwork(null)}
-                  className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost" size="md" hoverTone="amber"
                   type="button"
                   onClick={stayAnonymous}
-                  className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-amber-500 hover:text-amber-300"
                 >
                   Stay anonymous
-                </button>
-                <button
+                </Button>
+                <Button variant="primary" size="md"
                   type="button"
                   onClick={goLogIn}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
                 >
                   Log in
-                </button>
+                </Button>
               </div>
             </div>
           </div>

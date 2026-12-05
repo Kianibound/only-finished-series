@@ -17,6 +17,7 @@ import {
   type Genre,
   type SeriesSummary,
 } from '@/lib/series-api';
+import { Button, Card, MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -351,30 +352,27 @@ export function HomeClient() {
               >
                 Search results
               </h2>
-              <button
+              <Button variant="ghost" size="md" hoverTone="emerald"
                 type="button"
                 onClick={() => handleSearch('')}
-                className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 hover:text-white"
               >
                 Clear search
-              </button>
+              </Button>
             </div>
-
-            <p className="mt-1 text-sm text-zinc-400">
+            <MutedText className="mt-1">
               {searchLoading
                 ? `Searching for “${urlQ}”…`
                 : `${searchTotal.toLocaleString()} ${
                     searchTotal === 1 ? 'match' : 'matches'
                   } for “${urlQ}”`}
-            </p>
+            </MutedText>
 
             {searchError ? (
-              <p
-                className="mt-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+              <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
                 role="alert"
               >
                 {searchError}
-              </p>
+              </Card>
             ) : null}
 
             {!searchLoading && searchResults.length > 0 ? (
@@ -384,9 +382,9 @@ export function HomeClient() {
                 ))}
               </div>
             ) : !searchLoading && !searchError ? (
-              <p className="mt-4 text-sm text-zinc-400">
+              <MutedText className="mt-4">
                 No series match “{urlQ}”. Try a different title.
-              </p>
+              </MutedText>
             ) : null}
           </section>
         ) : null}
@@ -396,26 +394,24 @@ export function HomeClient() {
         <div className="mb-6 mt-6">{renderFilters(false)}</div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
-          <p className="text-sm text-zinc-400">
+          <MutedText>
             {loading ? 'Loading series…' : `${total.toLocaleString()} series`}
-          </p>
+          </MutedText>
         </div>
 
         {error ? (
-          <p
-            className="mt-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+          <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
-          </p>
+          </Card>
         ) : null}
 
         {loading ? (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }, (_, index) => (
-              <div
-                key={index}
-                className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900"
+              <Skeleton
+                key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
               />
             ))}
           </div>
@@ -430,9 +426,9 @@ export function HomeClient() {
             <div ref={sentinelRef} aria-hidden="true" className="h-1" />
 
             {loadingMore ? (
-              <p className="mt-6 text-center text-sm text-zinc-400">
+              <MutedText className="mt-6 text-center">
                 Loading more series…
-              </p>
+              </MutedText>
             ) : null}
 
             {!loadingMore && page >= totalPages && totalPages > 0 ? (
@@ -443,18 +439,17 @@ export function HomeClient() {
           </>
         ) : !error ? (
           <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
-            <h2 className="text-lg font-semibold">No series found</h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <SectionTitle>No series found</SectionTitle>
+            <MutedText className="mt-2">
               Nothing matches these filters. Try a different title, genre, or
               network.
-            </p>
-            <button
+            </MutedText>
+            <Button variant="primary" size="md"
               type="button"
-              onClick={handleReset}
-              className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
+              onClick={handleReset} className="mt-4"
             >
               Clear filters
-            </button>
+            </Button>
           </div>
         ) : null}
       </main>

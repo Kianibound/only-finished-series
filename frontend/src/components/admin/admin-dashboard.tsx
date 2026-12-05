@@ -15,6 +15,7 @@ import {
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { Badge, Button, Card, MutedText, Select, cardClasses } from '@/components/ui';
 
 interface AdminCommentsTabProps {
   adminPath: string;
@@ -41,19 +42,15 @@ function StatusBadge({
   children: string;
   tone: 'red' | 'amber' | 'zinc';
 }) {
-  const classes =
-    tone === 'red'
-      ? 'border-red-800 bg-red-950/60 text-red-300'
-      : tone === 'amber'
-        ? 'border-amber-800 bg-amber-950/60 text-amber-300'
-        : 'border-zinc-700 bg-zinc-800 text-zinc-300';
 
   return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}
+    <Badge
+      tone={tone === 'zinc' ? 'default' : tone}
+      size="md"
+      className="font-medium"
     >
       {children}
-    </span>
+    </Badge>
   );
 }
 
@@ -193,12 +190,10 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               {label}
             </button>
           ))}
-
-          <select
+          <Select
             aria-label="Filter by series"
             value={filter === 'series' ? String(seriesId ?? '') : ''}
-            onChange={handleSeriesFilter}
-            className="max-w-[200px] shrink-0 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+            onChange={handleSeriesFilter} className="max-w-[200px] shrink-0"
           >
             <option value="">By series…</option>
             {data?.seriesOptions.map((option) => (
@@ -206,7 +201,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 {option.title}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <p className="shrink-0 text-xs text-zinc-400">
@@ -228,7 +223,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
         <section>
           <div className="space-y-3">
             {loading ? (
-              <p className="text-sm text-zinc-400">Loading comments…</p>
+              <MutedText>Loading comments…</MutedText>
             ) : data && data.items.length > 0 ? (
               data.items.map((comment) => (
                 <button
@@ -245,9 +240,9 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                     <span className="truncate text-base font-semibold text-zinc-100">
                       {comment.user.name ?? 'Reader'}
                     </span>
-                    <span className="shrink-0 text-xs text-zinc-500">
+                    <MutedText size="xs" as="span" className="shrink-0">
                       {formatDate(comment.createdAt)}
-                    </span>
+                    </MutedText>
                   </div>
                   <p className="mt-2 line-clamp-3 text-base leading-6 text-zinc-300">
                     {comment.body}
@@ -264,41 +259,39 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                     {comment.isSpoiler ? (
                       <StatusBadge tone="zinc">Spoiler</StatusBadge>
                     ) : null}
-                    <span className="truncate text-sm text-zinc-400">
+                    <MutedText as="span" className="truncate">
                       {comment.series.title}
-                    </span>
+                    </MutedText>
                   </div>
                 </button>
               ))
             ) : (
-              <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 text-sm text-zinc-400">
+              <Card padding="lg" className="text-sm text-zinc-400">
                 No comments found.
-              </p>
+              </Card>
             )}
           </div>
 
           {data && data.totalPages > 1 ? (
-            <div className="mt-4 flex items-center justify-between text-sm text-zinc-400">
-              <button
+            <MutedText as="div" className="mt-4 flex items-center justify-between">
+              <Button variant="ghost" size="sm" hoverTone="emerald"
                 type="button"
                 onClick={() => void load(page - 1)}
                 disabled={page <= 1 || loading}
-                className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
               >
                 Previous
-              </button>
+              </Button>
               <span>
                 Page {page} of {data.totalPages}
               </span>
-              <button
+              <Button variant="ghost" size="sm" hoverTone="emerald"
                 type="button"
                 onClick={() => void load(page + 1)}
                 disabled={page >= data.totalPages || loading}
-                className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
               >
                 Next
-              </button>
-            </div>
+              </Button>
+            </MutedText>
           ) : null}
         </section>
 
@@ -320,13 +313,12 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                     {formatDate(selected.createdAt)}
                   </p>
                 </div>
-                <button
+                <Button variant="ghost" size="xs"
                   type="button"
-                  onClick={() => setSelectedId(null)}
-                  className="rounded-lg border border-zinc-700 px-3 py-1 text-xs text-zinc-300 md:hidden"
+                  onClick={() => setSelectedId(null)} className="md:hidden"
                 >
                   Close
-                </button>
+                </Button>
               </div>
 
               <a
@@ -337,7 +329,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 flex max-w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-zinc-200 transition hover:border-emerald-500"
+                className={`${cardClasses('default', 'sm')} mt-4 flex max-w-full items-center gap-3 text-zinc-200 transition hover:border-emerald-500`}
               >
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">
                   {selected.series.posterPath ? (
@@ -354,9 +346,9 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                   <span className="block truncate text-sm font-medium">
                     {selected.series.title}
                   </span>
-                  <span className="text-xs text-zinc-500">
+                  <MutedText size="xs" as="span">
                     Open series page
-                  </span>
+                  </MutedText>
                 </span>
               </a>
 
@@ -379,22 +371,20 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                <button
+                <Button variant="warning" size="md"
                   type="button"
                   onClick={() => void toggleHidden(selected)}
                   disabled={busyId === selected.id}
-                  className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {selected.isHidden ? 'Unhide' : 'Hide'}
-                </button>
-                <button
+                </Button>
+                <Button variant="danger" size="md"
                   type="button"
                   onClick={() => setDeleteTarget(selected)}
                   disabled={busyId === selected.id}
-                  className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Delete
-                </button>
+                </Button>
               </div>
             </article>
           ) : (

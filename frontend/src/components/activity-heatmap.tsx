@@ -8,6 +8,7 @@ import {
   type ActivityResponse,
 } from '@/lib/activity-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
+import { MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -112,26 +113,26 @@ export function ActivityHeatmap() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Your year in finishes</h2>
-        <span className="text-xs text-zinc-500">
+        <SectionTitle>Your year in finishes</SectionTitle>
+        <MutedText size="xs" as="span">
           {activity === null
             ? 'Loading…'
             : `${activity.total} series finished in the last year`}
-        </span>
+        </MutedText>
       </div>
-      <p className="mt-1 text-sm text-zinc-400">
+      <MutedText className="mt-1">
         Each square is a day — darker means more series finished that day.
-      </p>
+      </MutedText>
 
       {error ? (
-        <p className="mt-3 text-sm text-zinc-400">
+        <MutedText className="mt-3">
           Activity is unavailable right now.
-        </p>
+        </MutedText>
       ) : null}
 
       <div ref={scrollRef} className="mt-4 overflow-x-auto pb-1">
         {activity === null ? (
-          <div className="h-[105px] w-[742px] animate-pulse rounded-lg bg-zinc-900/60" />
+          <Skeleton className="h-[105px] w-[742px] rounded-lg bg-zinc-900/60" />
         ) : (
           <div
             className="grid w-max"

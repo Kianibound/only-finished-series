@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import type { DuplicateSeries } from '@/lib/suggestions-api';
+import { Button, MutedText, SectionTitle, cardClasses } from '@/components/ui';
 
 interface SuggestDuplicateModalProps {
   series: DuplicateSeries | null;
@@ -92,17 +93,16 @@ export function SuggestDuplicateModal({
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-
-        <h2 id={titleId} className="pr-8 text-lg font-semibold text-zinc-100">
+        <SectionTitle id={titleId} className="pr-8 text-zinc-100">
           This series is already in our list
-        </h2>
-        <p className="mt-2 text-sm text-zinc-400">
+        </SectionTitle>
+        <MutedText className="mt-2">
           You can open its page to check whether it is the series you meant.
-        </p>
+        </MutedText>
 
         <Link
           href={href}
-          className="mt-5 flex gap-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 transition hover:border-emerald-500"
+          className={`${cardClasses('default', 'sm')} mt-5 flex gap-4 transition hover:border-emerald-500`}
         >
           <div className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-900">
             {posterUrl ? (
@@ -141,13 +141,12 @@ export function SuggestDuplicateModal({
         </Link>
 
         <div className="mt-6 flex justify-end">
-          <button
+          <Button variant="ghost" size="md"
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </div>,

@@ -22,6 +22,7 @@ import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { UserAvatar } from '@/components/user-avatar';
+import { Badge, Button, Card, MutedText, PageTitle, Textarea } from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 const COMMENT_MAX_LENGTH = 5000;
@@ -165,9 +166,8 @@ function CommentCard({
   }
 
   return (
-    <article
+    <Card as="article"
       id={`comment-${comment.id}`}
-      className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -177,12 +177,12 @@ function CommentCard({
               {comment.user.name ?? 'Reader'}
             </p>
             {comment.isSpoiler ? (
-              <span className="rounded-full border border-amber-800 bg-amber-950/50 px-2 py-0.5 text-xs text-amber-300">
+              <Badge tone="amber">
                 Contains spoilers
-              </span>
+              </Badge>
             ) : null}
             {isEdited ? (
-              <span className="text-xs text-zinc-500">Edited</span>
+              <MutedText size="xs" as="span">Edited</MutedText>
             ) : null}
           </div>
           <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
@@ -191,38 +191,35 @@ function CommentCard({
         </div>
         <div className="flex items-center gap-3">
           {canEdit ? (
-            <button
+            <Button variant="subtle" size="sm" hoverTone="emerald"
               type="button"
               onClick={startEditing}
-              className="text-xs text-zinc-500 transition hover:text-emerald-300"
             >
               Edit
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button variant="subtle" size="sm" hoverTone="amber"
             type="button"
             onClick={() => onReport(comment.id)}
             disabled={reported || reporting}
-            className="text-xs text-zinc-500 transition hover:text-amber-300 disabled:cursor-default disabled:opacity-60"
           >
             {reported ? 'Reported' : reporting ? 'Reporting…' : 'Report'}
-          </button>
+          </Button>
           {canDelete ? (
-            <button
+            <Button variant="danger" size="sm"
               type="button"
               onClick={() => onDelete(comment.id)}
               disabled={deleting}
-              className="text-xs text-zinc-500 transition hover:text-red-300 disabled:opacity-50"
             >
               {deleting ? 'Deleting…' : 'Delete'}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
 
       {editing ? (
         <div className="mt-3 space-y-2">
-          <textarea
+          <Textarea
             value={draftBody}
             onChange={(event) => setDraftBody(event.target.value)}
             onKeyDown={(event) => {
@@ -233,15 +230,13 @@ function CommentCard({
             }}
             rows={3}
             maxLength={COMMENT_MAX_LENGTH}
-            aria-label="Edit comment"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+            aria-label="Edit comment" className="text-sm"
           />
-          <p
-            className="mt-1 text-right text-xs text-zinc-500"
+          <MutedText size="xs" className="mt-1 text-right"
             aria-live="polite"
           >
             {draftBody.length} / {COMMENT_MAX_LENGTH}
-          </p>
+          </MutedText>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-zinc-400">
               <input
@@ -253,22 +248,20 @@ function CommentCard({
               Contains spoilers
             </label>
             <div className="flex items-center gap-2">
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => setEditing(false)}
                 disabled={savingEdit}
-                className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-zinc-500 disabled:opacity-50"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button variant="primary" size="sm"
                 type="button"
                 onClick={() => void saveEdit()}
                 disabled={savingEdit || draftBody.trim().length === 0}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingEdit ? 'Saving…' : 'Save'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -336,7 +329,7 @@ function CommentCard({
           <span>{comment.dislikes}</span>
         </button>
       </div>
-    </article>
+    </Card>
   );
 }
 
@@ -656,12 +649,12 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
     <section className="mt-12" aria-labelledby="comments-heading">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 id="comments-heading" className="text-2xl font-bold">
+          <PageTitle as="h2" id="comments-heading">
             Comments
-          </h2>
-          <p className="mt-1 text-sm text-zinc-400">
+          </PageTitle>
+          <MutedText className="mt-1">
             {total} {total === 1 ? 'comment' : 'comments'}
-          </p>
+          </MutedText>
         </div>
       </div>
 
@@ -672,21 +665,19 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
           <label className="block text-sm text-zinc-300" htmlFor="comment-body">
             Add a comment
           </label>
-          <textarea
+          <Textarea
             id="comment-body"
             value={body}
             onChange={(event) => setBody(event.target.value)}
             rows={3}
-            maxLength={COMMENT_MAX_LENGTH}
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
+            maxLength={COMMENT_MAX_LENGTH} className="text-sm placeholder:text-zinc-500"
             placeholder="Share your thoughts…"
           />
-          <p
-            className="mt-1 text-right text-xs text-zinc-500"
+          <MutedText size="xs" className="mt-1 text-right"
             aria-live="polite"
           >
             {body.length} / {COMMENT_MAX_LENGTH}
-          </p>
+          </MutedText>
 
           <div
             className="absolute -left-[9999px] top-auto h-0 w-0 overflow-hidden"
@@ -720,17 +711,16 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               />
               Contains spoilers
             </label>
-            <button
+            <Button variant="primary" size="md"
               type="submit"
               disabled={posting || body.trim().length === 0}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {posting ? 'Posting…' : 'Post comment'}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
-        <p className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-sm text-zinc-400">
+        <Card padding="none" className="mt-5 px-4 py-3 text-sm text-zinc-400">
           <Link
             href="/auth/login"
             className="text-emerald-400 hover:text-emerald-300"
@@ -738,16 +728,15 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
             Log in
           </Link>{' '}
           to join the conversation.
-        </p>
+        </Card>
       )}
 
       {error ? (
-        <p
-          className="mt-4 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300"
+        <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
           role="alert"
         >
           {error}
-        </p>
+        </Card>
       ) : null}
 
       <div className="mt-6 space-y-4">
@@ -782,14 +771,13 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
 
       {page < totalPages ? (
         <div className="mt-6 text-center">
-          <button
+          <Button variant="ghost" size="md" hoverTone="emerald"
             type="button"
             onClick={handleLoadMore}
             disabled={loadingMore}
-            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
           >
             {loadingMore ? 'Loading…' : 'Load more comments'}
-          </button>
+          </Button>
         </div>
       ) : null}
 

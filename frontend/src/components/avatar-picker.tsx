@@ -5,6 +5,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { AVATAR_SERIES, STARTER_AVATARS } from '@/lib/avatar';
 import { chooseAvatar, uploadAvatar } from '@/lib/avatar-api';
 import type { UserProfile } from '@/lib/api-client';
+import { Button, Card, Input, MutedText, SectionTitle } from '@/components/ui';
 
 type PickerTab = 'starter' | 'upload' | 'provider';
 
@@ -175,12 +176,12 @@ export function AvatarPicker({
             alt="Current avatar"
           />
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-zinc-100">
+            <SectionTitle id={titleId} className="text-zinc-100">
               Choose your avatar
-            </h2>
-            <p className="text-xs text-zinc-500">
+            </SectionTitle>
+            <MutedText size="xs">
               Series characters only — no real actor photos.
-            </p>
+            </MutedText>
           </div>
           <button
             type="button"
@@ -245,13 +246,12 @@ export function AvatarPicker({
               <label className="sr-only" htmlFor="avatar-search">
                 Search avatars
               </label>
-              <input
+              <Input size="sm"
                 id="avatar-search"
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search series or character…"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
+                placeholder="Search series or character…" className="placeholder:text-zinc-500"
               />
 
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -334,9 +334,9 @@ export function AvatarPicker({
                 <span className="text-sm font-medium text-zinc-200">
                   Choose an image
                 </span>
-                <span className="text-xs text-zinc-500">
+                <MutedText size="xs" as="span">
                   PNG, JPG or WebP · up to 2 MB
-                </span>
+                </MutedText>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -348,7 +348,7 @@ export function AvatarPicker({
               </label>
 
               {previewUrl ? (
-                <div className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
+                <Card padding="sm" className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={previewUrl}
@@ -359,25 +359,22 @@ export function AvatarPicker({
                     <p className="truncate text-sm text-zinc-200">
                       {file?.name}
                     </p>
-                    <button
+                    <Button variant="danger" size="sm"
                       type="button"
-                      onClick={() => handleFileChange(null)}
-                      className="mt-1 text-xs text-zinc-500 transition hover:text-red-300"
+                      onClick={() => handleFileChange(null)} className="mt-1"
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
-                </div>
+                </Card>
               ) : null}
-
-              <button
+              <Button variant="primary" size="md"
                 type="button"
                 onClick={() => void saveUpload()}
-                disabled={!file || busy}
-                className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!file || busy} className="w-full"
               >
                 {busy ? 'Uploading…' : 'Upload avatar'}
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -389,17 +386,16 @@ export function AvatarPicker({
                 alt="Provider profile photo"
                 className="h-24 w-24 rounded-full border border-zinc-700 object-cover"
               />
-              <p className="max-w-sm text-sm text-zinc-400">
+              <MutedText className="max-w-sm">
                 Use the photo from your linked Google or GitHub account.
-              </p>
-              <button
+              </MutedText>
+              <Button variant="primary" size="md"
                 type="button"
                 onClick={() => void saveProvider()}
                 disabled={busy}
-                className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? 'Saving…' : 'Use this photo'}
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>

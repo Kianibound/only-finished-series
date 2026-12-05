@@ -10,6 +10,7 @@ import {
 } from '@/lib/puzzle-api';
 import { getGuestToken } from '@/lib/guest-token';
 import { useCurrentUser } from '@/lib/use-current-user';
+import { Button } from '@/components/ui';
 
 interface HomePuzzleCardProps {
   className?: string;
@@ -124,13 +125,12 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
               Share result
             </button>
           ) : null}
-          <button
+          <Button variant="warning" size="md"
             type="button"
             onClick={() => openPuzzle()}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
           >
             {finished ? 'View result' : 'Play the puzzle'}
-          </button>
+          </Button>
         </div>
       </section>
 

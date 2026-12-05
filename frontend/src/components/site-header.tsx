@@ -9,6 +9,7 @@ import { SearchBox } from '@/components/search-box';
 import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
+import { Button, buttonClasses } from '@/components/ui';
 
 const sora = Sora({
   subsets: ['latin'],
@@ -90,7 +91,7 @@ export function SiteHeader({
           <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
             <Link
               href="/suggest"
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
+              className={`${buttonClasses('ghost', 'md', 'emerald')} px-3`}
             >
               Suggest a series
             </Link>
@@ -120,32 +121,31 @@ export function SiteHeader({
             >
               Profile
             </Link>
-            <button
+            <Button variant="ghost" size="md" hoverTone="red"
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loggingOut ? 'Logging out…' : 'Logout'}
-            </button>
+            </Button>
           </nav>
         ) : (
           <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
             <Link
               href="/suggest"
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
+              className={`${buttonClasses('ghost', 'md', 'emerald')} px-3`}
             >
               Suggest a series
             </Link>
             <Link
               href="/auth/register"
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
+              className={`${buttonClasses('ghost', 'md', 'emerald')} px-3`}
             >
               Register
             </Link>
             <Link
               href="/auth/login"
-              className="rounded-lg bg-emerald-600 px-3 py-2 font-medium text-white transition hover:bg-emerald-500"
+              className={`${buttonClasses('primary', 'md')} px-3`}
             >
               Log in
             </Link>

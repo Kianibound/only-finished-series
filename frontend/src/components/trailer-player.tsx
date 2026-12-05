@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { cardClasses } from '@/components/ui';
 
 interface TrailerPlayerProps {
   title: string;
@@ -58,7 +59,7 @@ export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
       type="button"
       onClick={() => setOpen(true)}
       aria-label={`Play trailer for ${title}`}
-      className="group relative mt-3 block aspect-video w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900"
+      className={`${cardClasses('default', 'none')} group relative mt-3 block aspect-video w-full max-w-md overflow-hidden`}
     >
       {thumbStage < 2 ? (
         <Image

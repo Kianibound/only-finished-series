@@ -11,6 +11,7 @@ import {
   type RecapResponse,
 } from '@/lib/recap-api';
 import type { RecapCardData } from '@/lib/recap-share';
+import { Button, Card, MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 interface RecapsPanelProps {
   user: UserProfile;
@@ -107,12 +108,11 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
     return (
       <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
         <div className="flex flex-wrap gap-2" aria-hidden="true">
-          <div className="h-9 w-36 animate-pulse rounded-full bg-zinc-800" />
-          <div className="h-9 w-36 animate-pulse rounded-full bg-zinc-800" />
-          <div className="h-9 w-28 animate-pulse rounded-full bg-zinc-800" />
+          <Skeleton className="h-9 w-36 rounded-full bg-zinc-800" />
+          <Skeleton className="h-9 w-36 rounded-full bg-zinc-800" />
+          <Skeleton className="h-9 w-28 rounded-full bg-zinc-800" />
         </div>
-        <div
-          className="mt-5 h-[420px] animate-pulse rounded-xl bg-zinc-900"
+        <Skeleton className="mt-5 h-[420px] rounded-xl bg-zinc-900"
           aria-hidden="true"
         />
       </section>
@@ -153,8 +153,8 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
       className="mt-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Your watching recap</h2>
-        <span className="text-xs text-zinc-500">Gregorian calendar</span>
+        <SectionTitle>Your watching recap</SectionTitle>
+        <MutedText size="xs" as="span">Gregorian calendar</MutedText>
       </div>
 
       <div
@@ -180,7 +180,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-red-900/50 bg-red-950/20 p-4 text-sm text-red-200">
+        <Card tone="danger" className="mt-4 text-sm text-red-200">
           <p>{error}</p>
           <button
             type="button"
@@ -189,11 +189,11 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
           >
             Try again
           </button>
-        </div>
+        </Card>
       ) : !recap ? (
-        <p className="mt-4 text-sm text-zinc-400">Loading this recap…</p>
+        <MutedText className="mt-4">Loading this recap…</MutedText>
       ) : recap.empty || !stats ? (
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 text-sm text-zinc-400">
+        <Card padding="lg" className="mt-4 text-sm text-zinc-400">
           <p className="font-semibold text-zinc-200">
             Nothing freshly watched in {recap.label}.
           </p>
@@ -201,66 +201,64 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
             Only series marked as freshly watched count toward a recap. Series
             you mark “watched before” still count on your profile, but not here.
           </p>
-        </div>
+        </Card>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-center">
+            <Card padding="sm" className="text-center">
               <p className="text-2xl font-extrabold text-amber-300">
                 {stats.seriesCount.toLocaleString('en-US')}
               </p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 series finished
               </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-center">
+            </Card>
+            <Card padding="sm" className="text-center">
               <p className="text-2xl font-extrabold text-emerald-300">
                 ≈ {Math.round(stats.totalMinutes / 60).toLocaleString('en-US')}
               </p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 hours watched
               </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-center">
+            </Card>
+            <Card padding="sm" className="text-center">
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.favouriteGenre?.name ?? '—'}
               </p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 top genre
               </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-center">
+            </Card>
+            <Card padding="sm" className="text-center">
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.topNetwork?.name ?? '—'}
               </p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 top network
               </p>
-            </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-center">
+            </Card>
+            <Card padding="sm" className="text-center">
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.longestSeries?.title ?? '—'}
               </p>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 {durationLabel(recap)}
               </p>
-            </div>
+            </Card>
           </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-900/40 bg-amber-950/20 p-4">
-            <p className="max-w-xl text-sm text-zinc-400">
+          <Card tone="warning" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <MutedText className="max-w-xl">
               Share a spoiler-free card with your series count, hours, top genre
               and top network. Series titles never appear on the card.
-            </p>
-            <button
+            </MutedText>
+            <Button variant="warning" size="md"
               type="button"
               onClick={() => setShareOpen(true)}
               disabled={!cardData}
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:opacity-50"
             >
               Share your recap
-            </button>
-          </div>
+            </Button>
+          </Card>
         </>
       )}
 

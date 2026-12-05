@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import type { Genre } from '@/lib/series-api';
 import { TOP_NETWORKS } from '@/lib/top-networks';
+import { Button, Select } from '@/components/ui';
 
 interface FiltersProps {
   genre: string;
@@ -21,9 +22,6 @@ interface FiltersProps {
   onReset: () => void;
   onFind?: () => void;
 }
-
-const selectClass =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500';
 
 export function Filters({
   genre,
@@ -53,10 +51,9 @@ export function Filters({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Genre</span>
-          <select
+          <Select
             value={genre}
             onChange={(event) => onGenreChange(event.target.value)}
-            className={selectClass}
           >
             <option value="">All genres</option>
             {genres.map((item) =>
@@ -74,15 +71,14 @@ export function Filters({
             {genres.some((item) => item.slug === 'animation') ? null : (
               <option value="anime">Anime</option>
             )}
-          </select>
+          </Select>
         </label>
 
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Network</span>
-          <select
+          <Select
             value={network}
             onChange={(event) => onNetworkChange(event.target.value)}
-            className={selectClass}
           >
             <option value="">All networks</option>
             {TOP_NETWORKS.map((item) => (
@@ -90,30 +86,28 @@ export function Filters({
                 {item.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Type</span>
-          <select
+          <Select
             value={type}
             onChange={(event) => onTypeChange(event.target.value)}
-            className={selectClass}
           >
             <option value="">All types</option>
             <option value="SERIES">Series</option>
             <option value="MINISERIES">Miniseries</option>
-          </select>
+          </Select>
         </label>
 
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">
             First air year
           </span>
-          <select
+          <Select
             value={year}
             onChange={(event) => onYearChange(event.target.value)}
-            className={selectClass}
           >
             <option value="">Any year</option>
             {years.map((item) => (
@@ -121,15 +115,14 @@ export function Filters({
                 {item}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Min rating</span>
-          <select
+          <Select
             value={minRating}
             onChange={(event) => onMinRatingChange(event.target.value)}
-            className={selectClass}
           >
             <option value="">Any rating</option>
             <option value="5">5+</option>
@@ -137,44 +130,41 @@ export function Filters({
             <option value="7">7+</option>
             <option value="8">8+</option>
             <option value="9">9+</option>
-          </select>
+          </Select>
         </label>
 
         <label className="block">
           <span className="mb-1 block text-xs text-zinc-400">Sort</span>
-          <select
+          <Select
             value={sort}
             onChange={(event) => onSortChange(event.target.value)}
-            className={selectClass}
           >
             <option value="popular">Most popular</option>
             <option value="rating">Highest rated</option>
             <option value="rating-asc">Lowest rated</option>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
-          </select>
+          </Select>
         </label>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         {onFind ? (
-          <button
+          <Button variant="primary" size="md"
             type="button"
             onClick={onFind}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500"
           >
             Find series
-          </button>
+          </Button>
         ) : (
           <span />
         )}
-        <button
+        <Button variant="warning" size="sm"
           type="button"
           onClick={onReset}
-          className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
         >
           Reset filters
-        </button>
+        </Button>
       </div>
     </section>
   );

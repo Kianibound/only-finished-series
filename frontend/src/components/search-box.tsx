@@ -9,6 +9,7 @@ import {
   type SeriesSummary,
 } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
+import { MutedText } from '@/components/ui';
 
 interface SearchBoxProps {
   initialQuery?: string;
@@ -271,9 +272,9 @@ export function SearchBox({
                   )}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{series.title}</span>
-                <span className="shrink-0 text-xs text-zinc-500">
+                <MutedText size="xs" as="span" className="shrink-0">
                   {series.firstAirYear ?? '—'}
-                </span>
+                </MutedText>
               </button>
             </li>
           ))}

@@ -14,6 +14,7 @@ import {
   type DailyPickSeries,
 } from '@/lib/daily-pick-api';
 import { fetchGenres, type Genre } from '@/lib/series-api';
+import { Badge, Button, Card, Eyebrow, MutedText, SectionTitle, Select, buttonClasses } from '@/components/ui';
 
 interface DailyPickCardProps {
   watchlistTotal: number;
@@ -192,27 +193,25 @@ export function DailyPickCard({
     <div className="flex flex-wrap items-end gap-3">
       <label className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
         Type
-        <select
+        <Select tone="amber"
           value={type}
           onChange={(event) =>
             updateType(event.target.value as '' | 'SERIES' | 'MINISERIES')
           }
           disabled={filtersDisabled}
-          className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none disabled:opacity-50"
         >
           <option value="">All types</option>
           <option value="SERIES">Series</option>
           <option value="MINISERIES">Miniseries</option>
-        </select>
+        </Select>
       </label>
 
       <label className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
         Genre
-        <select
+        <Select tone="amber"
           value={genre}
           onChange={(event) => updateGenre(event.target.value)}
-          disabled={filtersDisabled}
-          className="max-w-48 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none disabled:opacity-50"
+          disabled={filtersDisabled} className="max-w-48"
         >
           <option value="">All genres</option>
           {genres.map((item) =>
@@ -230,7 +229,7 @@ export function DailyPickCard({
           {genres.some((item) => item.slug === 'animation') ? null : (
             <option value="anime">Anime</option>
           )}
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -250,19 +249,19 @@ export function DailyPickCard({
     ) {
       return (
         <section className="rounded-2xl border border-amber-900/50 bg-gradient-to-br from-amber-950/40 via-zinc-900 to-zinc-950 p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+          <Eyebrow>
             Daily draw
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-100">
+          </Eyebrow>
+          <SectionTitle className="mt-1 text-zinc-100">
             Your watchlist is empty
-          </h2>
-          <p className="mt-1 max-w-xl text-sm text-zinc-400">
+          </SectionTitle>
+          <MutedText className="mt-1 max-w-xl">
             Add a few finished series to your watchlist and we’ll pick one for
             you to watch each day.
-          </p>
+          </MutedText>
           <Link
             href="/browse"
-            className="mt-4 inline-flex rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
+            className={`${buttonClasses('warning', 'md')} mt-4`}
           >
             Browse finished series
           </Link>
@@ -272,20 +271,20 @@ export function DailyPickCard({
 
     return (
       <section className="rounded-2xl border border-amber-900/50 bg-gradient-to-br from-amber-950/40 via-zinc-900 to-zinc-950 p-5">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+        <Eyebrow>
           Daily draw
-        </p>
-        <h2 className="mt-1 text-lg font-semibold text-zinc-100">
+        </Eyebrow>
+        <SectionTitle className="mt-1 text-zinc-100">
           What should I watch today?
-        </h2>
-        <p className="mt-1 max-w-xl text-sm text-zinc-400">
+        </SectionTitle>
+        <MutedText className="mt-1 max-w-xl">
           One pick from your watchlist per day — you can re-roll it once.
-        </p>
+        </MutedText>
 
         <div className="mt-4">{filterRow}</div>
 
         {pick?.reason === 'no-match' ? (
-          <div className="mt-4 rounded-xl border border-amber-800/40 bg-amber-950/20 p-4 text-sm text-amber-100/80">
+          <Card tone="warning" className="mt-4 text-sm text-amber-100/80">
             <p>Nothing in your watchlist matches those filters.</p>
             <button
               type="button"
@@ -295,7 +294,7 @@ export function DailyPickCard({
             >
               Clear filters and draw again
             </button>
-          </div>
+          </Card>
         ) : null}
 
         {error ? (
@@ -303,15 +302,13 @@ export function DailyPickCard({
             {error}
           </p>
         ) : null}
-
-        <button
+        <Button variant="warning" size="md"
           type="button"
           onClick={() => void draw(currentFilters())}
-          disabled={filtersDisabled}
-          className="mt-4 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60"
+          disabled={filtersDisabled} className="mt-4"
         >
           {busy === 'draw' ? 'Drawing…' : 'Draw my pick'}
-        </button>
+        </Button>
       </section>
     );
   }
@@ -330,14 +327,14 @@ export function DailyPickCard({
     <section className="rounded-2xl border border-amber-900/50 bg-gradient-to-br from-amber-950/45 via-zinc-900 to-zinc-950 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+          <Eyebrow>
             Daily draw
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-zinc-100">
+          </Eyebrow>
+          <SectionTitle className="mt-1 text-zinc-100">
             Today’s pick
-          </h2>
+          </SectionTitle>
         </div>
-        <span className="text-xs text-zinc-500">{pick.dayKey}</span>
+        <MutedText size="xs" as="span">{pick.dayKey}</MutedText>
       </div>
 
       <div className="mt-4 flex flex-col gap-5 sm:flex-row">
@@ -350,9 +347,9 @@ export function DailyPickCard({
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {pick.accepted ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/60 bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <Badge tone="emerald" size="md" className="gap-1.5 py-1.5 font-semibold">
                 Locked in for today ✓
-              </span>
+              </Badge>
             ) : (
               <>
                 <button
@@ -367,14 +364,13 @@ export function DailyPickCard({
                       ? 'Re-roll again'
                       : 'Re-roll once'}
                 </button>
-                <button
+                <Button variant="primary" size="md"
                   type="button"
                   onClick={() => void accept()}
                   disabled={filtersDisabled}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-wait disabled:opacity-50"
                 >
                   {busy === 'accept' ? 'Locking in…' : 'This is my pick'}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -465,13 +461,12 @@ export function DailyPickCard({
             </div>
 
             <div className="mt-5 flex justify-end">
-              <button
+              <Button variant="ghost" size="md"
                 type="button"
                 onClick={() => setExhaustedOpen(false)}
-                className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-zinc-500"
               >
                 Got it
-              </button>
+              </Button>
             </div>
           </div>
         </div>

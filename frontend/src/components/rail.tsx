@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import type { SeriesSummary } from '@/lib/series-api';
+import { buttonClasses } from '@/components/ui';
 
 interface RailProps {
   title: string;
@@ -55,7 +56,7 @@ export function Rail({ title, moreHref, series }: RailProps) {
             <Link
               href={moreHref}
               aria-label={`More ${title}`}
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 hover:text-white"
+              className={`${buttonClasses('ghost', 'md', 'emerald')} px-3`}
             >
               More
             </Link>

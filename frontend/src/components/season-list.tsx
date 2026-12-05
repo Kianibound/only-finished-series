@@ -1,4 +1,5 @@
 import type { SeasonDetail } from '@/lib/series-api';
+import { Card, MutedText } from '@/components/ui';
 
 interface SeasonListProps {
   seasons: SeasonDetail[];
@@ -23,7 +24,7 @@ export function SeasonList({ seasons }: SeasonListProps) {
   }
 
   return (
-    <div className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
+    <Card padding="none" className="divide-y divide-zinc-800">
       {seasons.map((season) => (
         <div
           key={season.seasonNumber}
@@ -33,16 +34,16 @@ export function SeasonList({ seasons }: SeasonListProps) {
             <p className="text-sm font-medium text-zinc-200">
               Season {season.seasonNumber}
             </p>
-            <p className="text-xs text-zinc-500">
+            <MutedText size="xs">
               {formatDate(season.airDate)}
-            </p>
+            </MutedText>
           </div>
-          <span className="text-sm text-zinc-400">
+          <MutedText as="span">
             {season.episodeCount}{' '}
             {season.episodeCount === 1 ? 'episode' : 'episodes'}
-          </span>
+          </MutedText>
         </div>
       ))}
-    </div>
+    </Card>
   );
 }

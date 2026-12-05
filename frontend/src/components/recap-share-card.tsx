@@ -1,6 +1,7 @@
 import { SITE_NAME } from '@/lib/puzzle-share';
 import type { RecapCardData } from '@/lib/recap-share';
 import { getSiteHost } from '@/lib/site-url';
+import { Card, Eyebrow } from '@/components/ui';
 
 interface RecapShareCardProps {
   data: RecapCardData;
@@ -16,9 +17,9 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
     <div
       className={`overflow-hidden rounded-2xl border border-amber-800/40 bg-gradient-to-br from-amber-950/60 via-zinc-900 to-zinc-950 p-5 ${className}`}
     >
-      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">
+      <Eyebrow>
         Watching recap
-      </p>
+      </Eyebrow>
       <p className="mt-1 text-2xl font-extrabold leading-tight text-zinc-50">
         My {data.periodLabel}
       </p>
@@ -43,22 +44,22 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-amber-800/40 bg-black/25 px-3 py-2.5 text-center">
+        <Card tone="warning" padding="none" className="px-3 py-2.5 text-center">
           <p className="text-2xl font-extrabold leading-none text-amber-300">
             {data.seriesCount.toLocaleString('en-US')}
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
             series finished
           </p>
-        </div>
-        <div className="rounded-xl border border-emerald-800/40 bg-black/20 px-3 py-2.5 text-center">
+        </Card>
+        <Card tone="success" padding="none" className="px-3 py-2.5 text-center">
           <p className="text-2xl font-extrabold leading-none text-emerald-300">
             ≈ {data.hours.toLocaleString('en-US')}
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
             hours watched
           </p>
-        </div>
+        </Card>
       </div>
 
       <div className="mt-3 space-y-1 text-[11px] text-zinc-400">

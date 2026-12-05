@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 interface PaginationProps {
   page: number;
   totalPages: number;
@@ -26,39 +27,34 @@ export function Pagination({
       aria-label="Pagination"
       className="flex flex-wrap items-center justify-center gap-2"
     >
-      <button
+      <Button variant="ghost" size="md" hoverTone="emerald"
         type="button"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
-        className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
       >
         Previous
-      </button>
+      </Button>
 
       {pageWindow(page, totalPages).map((item) => (
-        <button
+        <Button
+          variant={item === page ? 'primary' : 'ghost'}
+          size="md"
+          hoverTone="emerald"
           key={item}
           type="button"
           aria-current={item === page ? 'page' : undefined}
           onClick={() => onPageChange(item)}
-          className={
-            item === page
-              ? 'rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white'
-              : 'rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500'
-          }
         >
           {item}
-        </button>
+        </Button>
       ))}
-
-      <button
+      <Button variant="ghost" size="md" hoverTone="emerald"
         type="button"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
-        className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
       >
         Next
-      </button>
+      </Button>
     </nav>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchlistState } from '@/lib/watchlist-state';
+import { buttonClasses } from '@/components/ui';
 
 interface WatchlistButtonProps {
   tmdbId: number;
@@ -41,7 +42,7 @@ export function WatchlistButton({ tmdbId }: WatchlistButtonProps) {
     return (
       <Link
         href="/auth/login"
-        className="inline-flex rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 hover:text-white"
+        className={buttonClasses('ghost', 'md', 'emerald')}
       >
         Log in to save
       </Link>
