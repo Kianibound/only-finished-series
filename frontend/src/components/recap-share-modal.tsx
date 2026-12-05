@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RecapShareCard } from '@/components/recap-share-card';
 import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
@@ -9,10 +8,17 @@ import {
 import { recordRecapShare } from '@/lib/recap-api';
 import {
   buildRecapCaption,
+  prefetchRecapShare,
+  recapShareImagePath,
   shareRecapToNetwork,
   type RecapCardData,
 } from '@/lib/recap-share';
-import type { ShareNetwork } from '@/lib/share';
+import {
+  NETWORK_VARIANTS,
+  SHARE_VARIANTS,
+  type ShareNetwork,
+  type ShareVariant,
+} from '@/lib/share';
 
 interface RecapShareModalProps {
   open: boolean;
@@ -29,6 +35,20 @@ export function RecapShareModal({
 }: RecapShareModalProps) {
   const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewVariant, setPreviewVariant] = useState<ShareVariant>('16x9');
+
+  function closeModal() {
+    setPreviewVariant('16x9');
+    onClose();
+  }
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    prefetchRecapShare(data);
+  }, [data, open]);
 
   useEffect(() => {
     if (!open) {
@@ -38,6 +58,7 @@ export function RecapShareModal({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
+        setPreviewVariant('16x9');
         onClose();
       }
     }
@@ -54,6 +75,7 @@ export function RecapShareModal({
   async function performShare(network: ShareNetwork): Promise<void> {
     setBusyNetwork(network);
     setNotice(null);
+    setPreviewVariant(NETWORK_VARIANTS[network]);
 
     try {
       void recordRecapShare(period, network).catch(() => {});
@@ -80,7 +102,7 @@ export function RecapShareModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="recap-share-title"
-      onClick={onClose}
+      onClick={closeModal}
     >
       <div
         className="relative my-auto w-full max-w-lg rounded-2xl border border-amber-800/50 bg-zinc-950 p-5 shadow-2xl sm:p-6"
@@ -88,7 +110,7 @@ export function RecapShareModal({
       >
         <button
           type="button"
-          onClick={onClose}
+          onClick={closeModal}
           aria-label="Close"
           className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
         >
@@ -117,7 +139,16 @@ export function RecapShareModal({
           appear on recap cards.
         </p>
 
-        <RecapShareCard data={data} className="mt-4" />
+        <div className="mt-4 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={recapShareImagePath(data, previewVariant)}
+            alt="Recap share card preview"
+            width={SHARE_VARIANTS[previewVariant].width}
+            height={SHARE_VARIANTS[previewVariant].height}
+            className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
+          />
+        </div>
 
         <div className="mt-4 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (

@@ -1,5 +1,7 @@
 import {
   NETWORK_VARIANTS,
+  SHARE_VARIANTS,
+  prefetchShareImage,
   shareCard,
   type ShareNetwork,
   type ShareResult,
@@ -150,4 +152,20 @@ export async function shareToNetwork(
     title: SHARE_TITLE,
     fileName: `puzzle-${data.puzzleNumber}-${variant}.png`,
   });
+}
+
+export function prefetchPuzzleShare(
+  data: Omit<ShareCardData, 'variant'>,
+): void {
+  const caption = buildCaption(data);
+
+  for (const variant of Object.keys(SHARE_VARIANTS) as ShareVariant[]) {
+    void prefetchShareImage({
+      imagePath: shareImagePath(data, variant),
+      pagePath: sharePagePath(data, variant),
+      caption,
+      title: SHARE_TITLE,
+      fileName: `puzzle-${data.puzzleNumber}-${variant}.png`,
+    });
+  }
 }

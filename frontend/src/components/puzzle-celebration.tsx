@@ -1,18 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { UserProfile } from '@/lib/api-client';
 import { avatarUrl } from '@/lib/avatar';
 import { recordPuzzleShare } from '@/lib/puzzle-api';
 import {
   buildCaption,
+  NETWORK_VARIANTS,
   PENDING_SHARE_KEY,
+  SHARE_VARIANTS,
+  prefetchPuzzleShare,
+  shareImagePath,
   shareToNetwork,
   type PendingShare,
   type ShareNetwork,
+  type ShareVariant,
 } from '@/lib/puzzle-share';
-import { PuzzleShareCard } from '@/components/puzzle-share-card';
 import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
@@ -45,6 +49,33 @@ export function PuzzleCelebration({
   const [promptNetwork, setPromptNetwork] = useState<ShareNetwork | null>(null);
   const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewVariant, setPreviewVariant] = useState<ShareVariant>('16x9');
+
+  const cardData = useMemo(
+    () => ({
+      guest,
+      points,
+      total: guest ? null : total,
+      puzzleNumber,
+      name: guest ? null : (user?.name ?? null),
+      avatar: guest
+        ? null
+        : user
+          ? avatarUrl(user.id, user.avatar?.version)
+          : null,
+      watchedHours: guest ? null : watchedHours,
+      variant: '1x1' as const,
+    }),
+    [guest, points, puzzleNumber, total, user, watchedHours],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    prefetchPuzzleShare(cardData);
+  }, [cardData, open]);
 
   useEffect(() => {
     if (!open) {
@@ -55,6 +86,7 @@ export function PuzzleCelebration({
       if (event.key === 'Escape') {
         event.preventDefault();
         setPromptNetwork(null);
+        setPreviewVariant('16x9');
         onClose();
       }
     }
@@ -68,24 +100,10 @@ export function PuzzleCelebration({
     return null;
   }
 
-  const cardData = {
-    guest,
-    points,
-    total: guest ? null : total,
-    puzzleNumber,
-    name: guest ? null : (user?.name ?? null),
-    avatar: guest
-      ? null
-      : user
-        ? avatarUrl(user.id, user.avatar?.version)
-        : null,
-    watchedHours: guest ? null : watchedHours,
-    variant: '1x1' as const,
-  };
-
   async function performShare(network: ShareNetwork, asGuest: boolean) {
     setBusyNetwork(network);
     setNotice(null);
+    setPreviewVariant(NETWORK_VARIANTS[network]);
 
     try {
       if (!asGuest) {
@@ -120,6 +138,8 @@ export function PuzzleCelebration({
   }
 
   function requestShare(network: ShareNetwork) {
+    setPreviewVariant(NETWORK_VARIANTS[network]);
+
     if (guest) {
       setPromptNetwork(network);
       return;
@@ -139,6 +159,7 @@ export function PuzzleCelebration({
 
   function closeCelebration() {
     setPromptNetwork(null);
+    setPreviewVariant('16x9');
     onClose();
   }
 
@@ -233,7 +254,16 @@ export function PuzzleCelebration({
           </p>
         </div>
 
-        <PuzzleShareCard data={cardData} className="mt-5" />
+        <div className="mt-5 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={shareImagePath(cardData, previewVariant)}
+            alt="Puzzle share card preview"
+            width={SHARE_VARIANTS[previewVariant].width}
+            height={SHARE_VARIANTS[previewVariant].height}
+            className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
+          />
+        </div>
 
         <div className="mt-4 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (

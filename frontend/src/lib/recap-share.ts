@@ -1,6 +1,8 @@
 import { SITE_NAME } from './puzzle-share';
 import {
   NETWORK_VARIANTS,
+  SHARE_VARIANTS,
+  prefetchShareImage,
   shareCard,
   type ShareNetwork,
   type ShareResult,
@@ -139,4 +141,19 @@ export async function shareRecapToNetwork(
     title: `My ${data.periodLabel} watching recap`,
     fileName: `recap-${data.periodLabel.replace(/\s+/g, '-').toLowerCase()}-${variant}.png`,
   });
+}
+
+export function prefetchRecapShare(data: RecapCardData): void {
+  const caption = buildRecapCaption(data);
+  const title = `My ${data.periodLabel} watching recap`;
+
+  for (const variant of Object.keys(SHARE_VARIANTS) as ShareVariant[]) {
+    void prefetchShareImage({
+      imagePath: recapShareImagePath(data, variant),
+      pagePath: recapSharePagePath(data, variant),
+      caption,
+      title,
+      fileName: `recap-${data.periodLabel.replace(/\s+/g, '-').toLowerCase()}-${variant}.png`,
+    });
+  }
 }

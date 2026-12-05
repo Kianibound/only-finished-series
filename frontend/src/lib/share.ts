@@ -78,34 +78,94 @@ function supportsFileShare(): boolean {
   }
 }
 
-export async function shareCard(
+const imageCache = new Map<string, Promise<File | null>>();
+
+/**
+ * Downloads the share image ahead of time so the share dialog can open with
+ * the correct file as soon as the user clicks a network.
+ */
+export function prefetchShareImage(
+  target: ShareCardTarget,
+): Promise<File | null> {
+  const imageUrl = absolute(target.imagePath);
+  const cached = imageCache.get(imageUrl);
+
+  if (cached) {
+    return cached;
+  }
+
+  const promise = (async (): Promise<File | null> => {
+    try {
+      const response = await fetch(imageUrl);
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const blob = await response.blob();
+
+      return new File([blob], target.fileName, {
+        type: blob.type || 'image/png',
+      });
+    } catch {
+      return null;
+    }
+  })();
+
+  imageCache.set(imageUrl, promise);
+
+  promise.then((file) => {
+    if (!file) {
+      imageCache.delete(imageUrl);
+    }
+  });
+
+  return promise;
+}
+
+function openImageTab(imageUrl: string, caption: string): ShareResult {
+  if (typeof window !== 'undefined') {
+    window.open(imageUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  try {
+    void navigator.clipboard.writeText(caption);
+  } catch {
+    // Clipboard may be unavailable; the image is still open.
+  }
+
+  return 'image';
+}
+
+export function shareCard(
   network: ShareNetwork,
   target: ShareCardTarget,
 ): Promise<ShareResult> {
   const imageUrl = absolute(target.imagePath);
   const pageUrl = absolute(target.pagePath);
+  const captionWithUrl = `${target.caption} ${pageUrl}`;
+  const intent = buildIntent(network, target.caption, pageUrl);
 
-  if (supportsFileShare()) {
-    let file: File | null = null;
-
-    try {
-      const response = await fetch(imageUrl);
-
-      if (!response.ok) {
-        throw new Error('Could not load the share image');
-      }
-
-      const blob = await response.blob();
-      file = new File([blob], target.fileName, { type: 'image/png' });
-    } catch {
-      // Fall back to a web intent below.
+  if (!supportsFileShare()) {
+    if (network === 'instagram' || intent === null) {
+      return Promise.resolve(openImageTab(imageUrl, captionWithUrl));
     }
+
+    if (typeof window !== 'undefined') {
+      window.open(intent, '_blank', 'noopener,noreferrer');
+    }
+
+    return Promise.resolve('intent');
+  }
+
+  return (async (): Promise<ShareResult> => {
+    const file = await prefetchShareImage(target);
 
     if (file && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({
           files: [file],
-          text: `${target.caption} ${pageUrl}`,
+          text: captionWithUrl,
           title: target.title,
         });
         return 'share-sheet';
@@ -115,27 +175,15 @@ export async function shareCard(
         }
       }
     }
-  }
 
-  if (network === 'instagram') {
+    if (network === 'instagram' || intent === null) {
+      return openImageTab(imageUrl, captionWithUrl);
+    }
+
     if (typeof window !== 'undefined') {
-      window.open(imageUrl, '_blank', 'noopener,noreferrer');
+      window.location.href = intent;
     }
 
-    try {
-      await navigator.clipboard.writeText(`${target.caption} ${pageUrl}`);
-    } catch {
-      // Clipboard may be unavailable; the image is still open.
-    }
-
-    return 'image';
-  }
-
-  const intent = buildIntent(network, target.caption, pageUrl);
-
-  if (intent && typeof window !== 'undefined') {
-    window.open(intent, '_blank', 'noopener,noreferrer');
-  }
-
-  return 'intent';
+    return 'intent';
+  })();
 }
