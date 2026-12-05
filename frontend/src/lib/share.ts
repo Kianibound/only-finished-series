@@ -78,6 +78,25 @@ function supportsFileShare(): boolean {
   }
 }
 
+/**
+ * True on desktop browsers (Windows/macOS/Linux with a mouse or trackpad).
+ * Their OS share sheet has no app that accepts an image file, so
+ * navigator.share is a dead end there — the sheet opens empty and the share
+ * dies when the user closes it. Those browsers go straight to the network's
+ * web intent instead.
+ */
+function isDesktopShare(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  try {
+    return window.matchMedia('(pointer: fine)').matches;
+  } catch {
+    return false;
+  }
+}
+
 const imageCache = new Map<string, Promise<File | null>>();
 
 /**
@@ -145,6 +164,20 @@ export function shareCard(
   const pageUrl = absolute(target.pagePath);
   const captionWithUrl = `${target.caption} ${pageUrl}`;
   const intent = buildIntent(network, target.caption, pageUrl);
+
+  // Desktop first: skip the native share sheet entirely — it cannot deliver
+  // an image file, so go straight to the network (or the image tab).
+  if (isDesktopShare()) {
+    if (network === 'instagram' || intent === null) {
+      return Promise.resolve(openImageTab(imageUrl, captionWithUrl));
+    }
+
+    if (typeof window !== 'undefined') {
+      window.open(intent, '_blank', 'noopener,noreferrer');
+    }
+
+    return Promise.resolve('intent');
+  }
 
   if (!supportsFileShare()) {
     if (network === 'instagram' || intent === null) {

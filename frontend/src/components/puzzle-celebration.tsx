@@ -21,6 +21,7 @@ import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
+import { PuzzleShareCard } from '@/components/puzzle-share-card';
 
 interface PuzzleCelebrationProps {
   open: boolean;
@@ -50,6 +51,7 @@ export function PuzzleCelebration({
   const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [previewVariant, setPreviewVariant] = useState<ShareVariant>('16x9');
+  const [previewFailed, setPreviewFailed] = useState(false);
 
   const cardData = useMemo(
     () => ({
@@ -76,6 +78,11 @@ export function PuzzleCelebration({
 
     prefetchPuzzleShare(cardData);
   }, [cardData, open]);
+
+  useEffect(() => {
+    // A new card (or a different size) gets a fresh preview attempt.
+    setPreviewFailed(false);
+  }, [cardData, previewVariant]);
 
   useEffect(() => {
     if (!open) {
@@ -254,16 +261,22 @@ export function PuzzleCelebration({
           </p>
         </div>
 
-        <div className="mt-5 flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={shareImagePath(cardData, previewVariant)}
-            alt="Puzzle share card preview"
-            width={SHARE_VARIANTS[previewVariant].width}
-            height={SHARE_VARIANTS[previewVariant].height}
-            className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
-          />
-        </div>
+        {previewFailed ? (
+          <PuzzleShareCard data={cardData} className="mt-5" />
+        ) : (
+          <div className="mt-5 flex justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={shareImagePath(cardData, previewVariant)}
+              src={shareImagePath(cardData, previewVariant)}
+              alt="Puzzle share card preview"
+              width={SHARE_VARIANTS[previewVariant].width}
+              height={SHARE_VARIANTS[previewVariant].height}
+              onError={() => setPreviewFailed(true)}
+              className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
+            />
+          </div>
+        )}
 
         <div className="mt-4 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (

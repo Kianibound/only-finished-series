@@ -18,11 +18,21 @@ export async function GET(request: Request): Promise<Response> {
   const avatar = await loadOgAvatar(data.avatar, data.guest);
   const compact = data.variant === '16x9';
   const tall = data.variant === '9x16';
-  const avatarSize = tall ? 168 : compact ? 96 : 116;
-  const scoreSize = tall ? 120 : compact ? 60 : 80;
-  const totalSize = tall ? 104 : compact ? 54 : 72;
-  const scoreLabelSize = tall ? 30 : 22;
-  const cardPadding = tall ? '38px 32px' : compact ? '18px 24px' : '26px 32px';
+  const avatarSize = tall ? 190 : compact ? 128 : 136;
+  const scoreSize = tall ? 150 : compact ? 104 : 116;
+  const totalSize = tall ? 132 : compact ? 92 : 100;
+  const scoreLabelSize = tall ? 34 : 26;
+  const cardPadding = tall ? '40px 36px' : compact ? '26px 32px' : '28px 32px';
+  const layoutGap = tall ? 100 : compact ? 48 : 52;
+  const canvasPadding = tall ? 110 : compact ? 64 : 80;
+  const eyebrowSize = tall ? 38 : compact ? 30 : 32;
+  const titleSize = tall ? 110 : compact ? 84 : 92;
+  const titleMarginTop = tall ? 36 : compact ? 22 : 24;
+  const nameSize = tall ? 56 : compact ? 46 : 44;
+  const roleSize = tall ? 32 : 26;
+  const siteSize = tall ? 44 : 32;
+  const hostSize = tall ? 30 : 22;
+  const watchedSize = tall ? 32 : 24;
 
   return new ImageResponse(
     <div
@@ -31,20 +41,20 @@ export async function GET(request: Request): Promise<Response> {
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: tall ? 'center' : 'space-between',
-        gap: tall ? 90 : 0,
+        justifyContent: 'center',
+        gap: layoutGap,
         background:
           'linear-gradient(135deg, #2b2110 0%, #141922 55%, #0b0e13 100%)',
         color: '#eef2f7',
         fontFamily: 'Poppins',
-        padding: tall ? 120 : compact ? 70 : 90,
+        padding: canvasPadding,
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div
           style={{
             display: 'flex',
-            fontSize: tall ? 34 : compact ? 26 : 30,
+            fontSize: eyebrowSize,
             fontWeight: 700,
             letterSpacing: tall ? 9 : 6,
             textTransform: 'uppercase',
@@ -56,8 +66,8 @@ export async function GET(request: Request): Promise<Response> {
         <div
           style={{
             display: 'flex',
-            marginTop: tall ? 34 : compact ? 18 : 30,
-            fontSize: tall ? 104 : compact ? 62 : 78,
+            marginTop: titleMarginTop,
+            fontSize: titleSize,
             fontWeight: 700,
             lineHeight: 1.1,
             maxWidth: 1300,
@@ -88,7 +98,7 @@ export async function GET(request: Request): Promise<Response> {
           <div
             style={{
               display: 'flex',
-              fontSize: tall ? 52 : 36,
+              fontSize: nameSize,
               fontWeight: 700,
             }}
           >
@@ -97,7 +107,7 @@ export async function GET(request: Request): Promise<Response> {
           <div
             style={{
               display: 'flex',
-              fontSize: tall ? 30 : 22,
+              fontSize: roleSize,
               color: '#9aa8ba',
             }}
           >
@@ -115,7 +125,7 @@ export async function GET(request: Request): Promise<Response> {
           <div
             style={{
               display: 'flex',
-              fontSize: tall ? 40 : 28,
+              fontSize: siteSize,
               fontWeight: 700,
               color: '#f5b83d',
             }}
@@ -125,7 +135,7 @@ export async function GET(request: Request): Promise<Response> {
           <div
             style={{
               display: 'flex',
-              fontSize: tall ? 28 : 20,
+              fontSize: hostSize,
               color: '#64748e',
             }}
           >
@@ -212,7 +222,7 @@ export async function GET(request: Request): Promise<Response> {
         <div
           style={{
             display: 'flex',
-            fontSize: tall ? 30 : 20,
+            fontSize: watchedSize,
             color: '#64748e',
           }}
         >
