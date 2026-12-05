@@ -8,63 +8,83 @@ import { AppModule } from '../app.module';
 import { AdminService } from './admin.service';
 
 const MIN_PASSWORD_LENGTH = 8;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function ask(rl: Interface, prompt: string): Promise<string> {
-  return new Promise((resolve) => rl.question(prompt, resolve));
-}
+function createPrompt(
+  rl: Interface,
+): (prompt: string) => Promise<string | null> {
+  const lines = rl[Symbol.asyncIterator]();
 
-async function askHidden(prompt: string): Promise<string> {
-  const rl = createInterface({ input: stdin, output: stdout, terminal: true });
-  const internal = rl as unknown as {
-    _writeToOutput: (text: string) => void;
+  return async (prompt: string) => {
+    stdout.write(prompt);
+
+    const next = await lines.next();
+
+    return next.done ? null : next.value;
   };
-  internal._writeToOutput = () => undefined;
-  stdout.write(prompt);
-
-  return new Promise((resolve) => {
-    rl.question('', (answer) => {
-      rl.close();
-      stdout.write('\n');
-      resolve(answer);
-    });
-  });
 }
 
 async function main(): Promise<void> {
   const logger = new Logger('CreateAdminScript');
+  const rl = createInterface({ input: stdin, output: stdout });
+  const ask = createPrompt(rl);
 
-  const emailPrompt = createInterface({ input: stdin, output: stdout });
   let email: string;
+  let password: string;
 
   try {
-    email = (await ask(emailPrompt, 'Admin email: ')).trim().toLowerCase();
+    const emailAnswer = await ask('Admin email: ');
+
+    if (emailAnswer === null) {
+      logger.error('No input received. Admin creation cancelled.');
+      process.exitCode = 1;
+      return;
+    }
+
+    email = emailAnswer.trim().toLowerCase();
+
+    if (!EMAIL_PATTERN.test(email)) {
+      logger.error('Invalid email address.');
+      process.exitCode = 1;
+      return;
+    }
+
+    while (true) {
+      const passwordAnswer = await ask(
+        `Password (min ${MIN_PASSWORD_LENGTH} characters, visible as you type): `,
+      );
+
+      if (passwordAnswer === null) {
+        logger.error('No input received. Admin creation cancelled.');
+        process.exitCode = 1;
+        return;
+      }
+
+      if (passwordAnswer.length < MIN_PASSWORD_LENGTH) {
+        logger.error(
+          `Password must be at least ${MIN_PASSWORD_LENGTH} characters. Please try again.`,
+        );
+        continue;
+      }
+
+      const confirmationAnswer = await ask('Confirm password: ');
+
+      if (confirmationAnswer === null) {
+        logger.error('No input received. Admin creation cancelled.');
+        process.exitCode = 1;
+        return;
+      }
+
+      if (passwordAnswer !== confirmationAnswer) {
+        logger.error('Passwords do not match. Please try again.');
+        continue;
+      }
+
+      password = passwordAnswer;
+      break;
+    }
   } finally {
-    emailPrompt.close();
-  }
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    logger.error('Invalid email address.');
-    process.exitCode = 1;
-    return;
-  }
-
-  const password = await askHidden(
-    `Password (min ${MIN_PASSWORD_LENGTH} chars): `,
-  );
-  const confirmation = await askHidden('Confirm password: ');
-
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    logger.error(
-      `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-    );
-    process.exitCode = 1;
-    return;
-  }
-
-  if (password !== confirmation) {
-    logger.error('Passwords do not match.');
-    process.exitCode = 1;
-    return;
+    rl.close();
   }
 
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -75,7 +95,7 @@ async function main(): Promise<void> {
     const adminService = app.get(AdminService);
     const result = await adminService.createOrPromote(email, password);
 
-    logger.log(
+    console.log(
       result === 'created'
         ? `Created admin user ${email}.`
         : `Promoted existing user ${email} to ADMIN.`,
