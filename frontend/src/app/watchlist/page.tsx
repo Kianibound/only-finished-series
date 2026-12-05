@@ -86,7 +86,11 @@ export default function WatchlistPage() {
       setTotalPages(0);
 
       try {
-        const result = await fetchWatchlist(1, PAGE_LIMIT, sort);
+        const result = await fetchWatchlist({
+          page: 1,
+          limit: PAGE_LIMIT,
+          sort,
+        });
 
         if (token !== requestTokenRef.current) {
           return;
@@ -134,7 +138,11 @@ export default function WatchlistPage() {
     setError(null);
 
     try {
-      const result = await fetchWatchlist(page + 1, PAGE_LIMIT, sort);
+      const result = await fetchWatchlist({
+        page: page + 1,
+        limit: PAGE_LIMIT,
+        sort,
+      });
 
       if (token !== requestTokenRef.current) {
         return;

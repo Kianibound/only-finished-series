@@ -246,7 +246,16 @@ export class DailyPickService {
           : { seriesId: { not: excludeSeriesId } }),
         series: {
           ...(dto.type ? { type: dto.type } : {}),
-          ...(dto.genre ? { genres: { some: { slug: dto.genre } } } : {}),
+          ...(dto.genre === 'anime'
+            ? {
+                AND: [
+                  { genres: { some: { slug: 'animation' } } },
+                  { originalLanguage: 'ja' },
+                ],
+              }
+            : dto.genre
+              ? { genres: { some: { slug: dto.genre } } }
+              : {}),
           watchedBy: { none: { userId } },
         },
       },

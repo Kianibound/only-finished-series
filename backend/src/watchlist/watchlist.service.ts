@@ -6,6 +6,7 @@ import {
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { BadgesService } from '../badges/badges.service';
+import { buildSeriesWhere } from '../series/series.query';
 import type { AddWatchlistItemDto } from './dto/add-watchlist-item.dto';
 import type { ListWatchlistQueryDto } from './dto/list-watchlist-query.dto';
 import type { WatchlistSort } from './dto/list-watchlist-query.dto';
@@ -52,6 +53,22 @@ function buildOrderBy(
         { series: { voteAverage: 'asc' } },
         { series: { voteCount: 'desc' } },
         { id: 'asc' },
+      ];
+    case 'popular':
+      return [
+        { series: { voteCount: 'desc' } },
+        { series: { voteAverage: 'desc' } },
+        { id: 'asc' },
+      ];
+    case 'newest':
+      return [
+        { series: { firstAirYear: { sort: 'desc', nulls: 'last' } } },
+        { series: { tmdbId: 'desc' } },
+      ];
+    case 'oldest':
+      return [
+        { series: { firstAirYear: { sort: 'asc', nulls: 'last' } } },
+        { series: { tmdbId: 'asc' } },
       ];
     case 'recent':
     default:
@@ -118,10 +135,28 @@ export class WatchlistService {
   ): Promise<PaginatedWatchlistResponse> {
     const page = query.page ?? DEFAULT_PAGE;
     const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+    const hasSeriesFilter =
+      query.genre !== undefined ||
+      query.network !== undefined ||
+      query.type !== undefined ||
+      query.year !== undefined ||
+      query.minRating !== undefined;
+    const where: Prisma.WatchlistItemWhereInput = hasSeriesFilter
+      ? {
+          userId,
+          series: buildSeriesWhere({
+            genre: query.genre ? [query.genre] : undefined,
+            network: query.network ? [query.network] : undefined,
+            type: query.type,
+            year: query.year,
+            minRating: query.minRating,
+          }),
+        }
+      : { userId };
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.watchlistItem.findMany({
-        where: { userId },
+        where,
         orderBy: buildOrderBy(query.sort),
         skip: (page - 1) * limit,
         take: limit,
@@ -132,7 +167,7 @@ export class WatchlistService {
         },
       }),
       this.prisma.watchlistItem.count({
-        where: { userId },
+        where,
       }),
     ]);
 

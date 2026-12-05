@@ -158,6 +158,30 @@ describe('DailyPickService', () => {
     );
   });
 
+  it('maps the virtual anime genre to animation + Japanese origin', async () => {
+    dailyPickFindUnique.mockResolvedValue(null);
+    watchlistCount.mockResolvedValue(1);
+    watchlistFindMany.mockResolvedValue([{ seriesId: 1, series: seriesA }]);
+    dailyPickCreate.mockResolvedValue(pickRow(seriesA));
+
+    await service.draw(7, { genre: 'anime' }, NOW);
+
+    expect(watchlistFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: 7,
+          series: {
+            AND: [
+              { genres: { some: { slug: 'animation' } } },
+              { originalLanguage: 'ja' },
+            ],
+            watchedBy: { none: { userId: 7 } },
+          },
+        }),
+      }),
+    );
+  });
+
   it('reports an empty watchlist without creating a pick', async () => {
     dailyPickFindUnique.mockResolvedValue(null);
     watchlistCount.mockResolvedValue(0);

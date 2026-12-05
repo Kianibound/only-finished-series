@@ -1,16 +1,52 @@
 import { apiFetch } from './api-client';
 import type { PaginatedWatchlistResponse } from './series-detail-data';
 
-export type WatchlistSort = 'recent' | 'rating' | 'rating-asc';
+export type WatchlistSort =
+  'recent' | 'popular' | 'rating' | 'rating-asc' | 'newest' | 'oldest';
+
+export interface WatchlistListParams {
+  page?: number;
+  limit?: number;
+  sort?: WatchlistSort;
+  genre?: string;
+  network?: string;
+  type?: string;
+  year?: string;
+  minRating?: string;
+}
 
 export function fetchWatchlist(
-  page = 1,
-  limit = 50,
-  sort: WatchlistSort = 'recent',
+  params: WatchlistListParams = {},
 ): Promise<PaginatedWatchlistResponse> {
-  return apiFetch<PaginatedWatchlistResponse>(
-    `/watchlist?page=${page}&limit=${limit}&sort=${sort}`,
-  );
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 50));
+
+  if (params.sort) {
+    query.set('sort', params.sort);
+  }
+
+  if (params.genre) {
+    query.set('genre', params.genre);
+  }
+
+  if (params.network) {
+    query.set('network', params.network);
+  }
+
+  if (params.type) {
+    query.set('type', params.type);
+  }
+
+  if (params.year) {
+    query.set('year', params.year);
+  }
+
+  if (params.minRating) {
+    query.set('minRating', params.minRating);
+  }
+
+  return apiFetch<PaginatedWatchlistResponse>(`/watchlist?${query.toString()}`);
 }
 
 export function addToWatchlist(tmdbId: number): Promise<{ seriesId: number }> {

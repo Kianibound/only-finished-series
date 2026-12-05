@@ -26,7 +26,7 @@ function emit(): void {
 
 async function fetchAllIds(): Promise<Set<number>> {
   const ids = new Set<number>();
-  const first = await fetchWatchlist(1, PAGE_SIZE);
+  const first = await fetchWatchlist({ page: 1, limit: PAGE_SIZE });
 
   for (const item of first.items) {
     ids.add(item.tmdbId);
@@ -35,7 +35,7 @@ async function fetchAllIds(): Promise<Set<number>> {
   const lastPage = Math.min(first.totalPages, MAX_PAGES);
 
   for (let page = 2; page <= lastPage; page += 1) {
-    const result = await fetchWatchlist(page, PAGE_SIZE);
+    const result = await fetchWatchlist({ page, limit: PAGE_SIZE });
 
     for (const item of result.items) {
       ids.add(item.tmdbId);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { SeriesLinkCard } from '@/components/series-link-card';
@@ -215,11 +215,21 @@ export function DailyPickCard({
           className="max-w-48 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none disabled:opacity-50"
         >
           <option value="">All genres</option>
-          {genres.map((item) => (
-            <option key={item.slug} value={item.slug}>
-              {item.name}
-            </option>
-          ))}
+          {genres.map((item) =>
+            item.slug === 'animation' ? (
+              <Fragment key="anime-animation">
+                <option value="anime">Anime</option>
+                <option value={item.slug}>{item.name}</option>
+              </Fragment>
+            ) : (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ),
+          )}
+          {genres.some((item) => item.slug === 'animation') ? null : (
+            <option value="anime">Anime</option>
+          )}
         </select>
       </label>
     </div>

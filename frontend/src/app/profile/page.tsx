@@ -15,6 +15,7 @@ import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { DailyPickCard } from '@/components/daily-pick-card';
+import { Filters } from '@/components/filters';
 import { PuzzleGame } from '@/components/puzzle-game';
 import { PuzzleStatsPanel } from '@/components/puzzle-stats-panel';
 import { RecapsPanel } from '@/components/recaps-panel';
@@ -27,6 +28,7 @@ import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { UserAvatar } from '@/components/user-avatar';
 import { WatchedButton } from '@/components/watched-button';
 import type { SeriesSummary } from '@/lib/series-api';
+import { fetchGenres, type Genre } from '@/lib/series-api';
 import { logout } from '@/lib/logout';
 import { formatMembershipDuration } from '@/lib/membership';
 import { refreshCurrentUser } from '@/lib/use-current-user';
@@ -38,6 +40,7 @@ import {
 } from '@/lib/watched-api';
 import { useWatchedState } from '@/lib/watched-state';
 import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
+import type { WatchlistSort } from '@/lib/watchlist-api';
 import {
   deleteComment,
   fetchMyComments,
@@ -234,6 +237,22 @@ function ProfileContent() {
   const [watchlist, setWatchlist] = useState<SeriesSummary[]>([]);
   const [watchlistTotal, setWatchlistTotal] = useState(0);
   const [watchlistLoading, setWatchlistLoading] = useState(true);
+  const [watchlistGenres, setWatchlistGenres] = useState<Genre[]>([]);
+  const [watchlistFilters, setWatchlistFilters] = useState<{
+    genre: string;
+    network: string;
+    type: string;
+    year: string;
+    minRating: string;
+    sort: WatchlistSort;
+  }>({
+    genre: '',
+    network: '',
+    type: '',
+    year: '',
+    minRating: '',
+    sort: 'popular',
+  });
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [watchedSeries, setWatchedSeries] = useState<WatchedSeriesItem[]>([]);
   const [watchedSeriesTotal, setWatchedSeriesTotal] = useState(0);
@@ -358,35 +377,58 @@ function ProfileContent() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+
+    fetchGenres()
+      .then((result) => {
+        if (!cancelled) {
+          setWatchlistGenres(result);
+        }
+      })
+      .catch(() => {
+        // Filters still render with the network and sort options.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       return;
     }
 
     let cancelled = false;
 
-    fetchWatchlist(1, 20)
-      .then((result) => {
-        if (!cancelled) {
-          setWatchlist(result.items);
-          setWatchlistTotal(result.total);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setWatchlist([]);
-          setWatchlistTotal(0);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setWatchlistLoading(false);
-        }
-      });
+    const timer = setTimeout(() => {
+      setWatchlistLoading(true);
+
+      fetchWatchlist({ page: 1, limit: 50, ...watchlistFilters })
+        .then((result) => {
+          if (!cancelled) {
+            setWatchlist(result.items);
+            setWatchlistTotal(result.total);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setWatchlist([]);
+            setWatchlistTotal(0);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setWatchlistLoading(false);
+          }
+        });
+    }, 0);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [user]);
+  }, [user, watchlistFilters]);
 
   useEffect(() => {
     if (!user) {
@@ -831,6 +873,64 @@ function ProfileContent() {
                   watchlistTotal={watchlistTotal}
                   watchlistLoading={watchlistLoading}
                 />
+
+                <div className="mt-6">
+                  <Filters
+                    genre={watchlistFilters.genre}
+                    network={watchlistFilters.network}
+                    type={watchlistFilters.type}
+                    year={watchlistFilters.year}
+                    minRating={watchlistFilters.minRating}
+                    sort={watchlistFilters.sort}
+                    genres={watchlistGenres}
+                    onGenreChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        genre: value,
+                      }))
+                    }
+                    onNetworkChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        network: value,
+                      }))
+                    }
+                    onTypeChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        type: value,
+                      }))
+                    }
+                    onYearChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        year: value,
+                      }))
+                    }
+                    onMinRatingChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        minRating: value,
+                      }))
+                    }
+                    onSortChange={(value) =>
+                      setWatchlistFilters((current) => ({
+                        ...current,
+                        sort: value as WatchlistSort,
+                      }))
+                    }
+                    onReset={() =>
+                      setWatchlistFilters({
+                        genre: '',
+                        network: '',
+                        type: '',
+                        year: '',
+                        minRating: '',
+                        sort: 'popular',
+                      })
+                    }
+                  />
+                </div>
 
                 <div className="mt-6 flex items-baseline justify-between gap-3">
                   <h2 className="text-lg font-semibold">Your watchlist</h2>
