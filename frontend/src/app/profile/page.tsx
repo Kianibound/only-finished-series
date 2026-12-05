@@ -16,6 +16,7 @@ import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { DailyPickCard } from '@/components/daily-pick-card';
 import { PuzzleGame } from '@/components/puzzle-game';
+import { PuzzleStatsPanel } from '@/components/puzzle-stats-panel';
 import { RecapsPanel } from '@/components/recaps-panel';
 import { WatchChallengeCard } from '@/components/watch-challenge-card';
 import { PENDING_SHARE_KEY } from '@/lib/puzzle-share';
@@ -259,6 +260,7 @@ function ProfileContent() {
     null,
   );
   const [watchedStatsError, setWatchedStatsError] = useState(false);
+  const [puzzleStatsVersion, setPuzzleStatsVersion] = useState(0);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarToastVisible, setAvatarToastVisible] = useState(false);
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
@@ -962,7 +964,14 @@ function ProfileContent() {
                 aria-labelledby="profile-tab-puzzle"
                 className="mt-6"
               >
-                <PuzzleGame />
+                <PuzzleStatsPanel refreshKey={puzzleStatsVersion} />
+                <div className="mt-6">
+                  <PuzzleGame
+                    onFinished={() =>
+                      setPuzzleStatsVersion((version) => version + 1)
+                    }
+                  />
+                </div>
               </div>
             ) : null}
 

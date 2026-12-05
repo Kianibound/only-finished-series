@@ -27,6 +27,7 @@ import { fetchWatchedStats } from '@/lib/watched-api';
 
 interface PuzzleGameProps {
   onSolved?: (result: GuessPuzzleResponse) => void;
+  onFinished?: () => void;
   className?: string;
   openCelebration?: boolean;
 }
@@ -49,6 +50,7 @@ function weekRange(publishAt: string, closesAt: string): string {
 
 export function PuzzleGame({
   onSolved,
+  onFinished,
   className = '',
   openCelebration = false,
 }: PuzzleGameProps) {
@@ -263,6 +265,7 @@ export function PuzzleGame({
       });
 
       if (result.finished) {
+        onFinished?.();
         setResultOpen(true);
         await refresh();
       }
@@ -351,6 +354,9 @@ export function PuzzleGame({
       if (result.correct) {
         setMissedHint(null);
         onSolved?.(result);
+        if (result.finished) {
+          onFinished?.();
+        }
         await refresh();
         setCelebrationOpen(true);
       } else {
@@ -363,6 +369,7 @@ export function PuzzleGame({
         );
 
         if (result.finished) {
+          onFinished?.();
           setResultOpen(true);
           await refresh();
         }

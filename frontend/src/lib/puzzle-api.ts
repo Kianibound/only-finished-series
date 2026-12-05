@@ -60,6 +60,8 @@ export interface SkipHintResponse {
 export interface PuzzleStatsResponse {
   totalPoints: number;
   played: number;
+  won: number;
+  lost: number;
   currentStreak: number;
   bestStreak: number;
 }

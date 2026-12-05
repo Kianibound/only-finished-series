@@ -486,6 +486,7 @@ export class PuzzlesService {
       where: { userId, finishedAt: { not: null } },
       select: {
         points: true,
+        solved: true,
         puzzle: { select: { publishAt: true } },
       },
     });
@@ -494,6 +495,7 @@ export class PuzzlesService {
       (sum, attempt) => sum + attempt.points,
       0,
     );
+    const won = attempts.filter((attempt) => attempt.solved).length;
     const weeks = new Set(
       attempts.map((attempt) => weekIndex(attempt.puzzle.publishAt)),
     );
@@ -502,6 +504,8 @@ export class PuzzlesService {
     return {
       totalPoints,
       played: attempts.length,
+      won,
+      lost: attempts.length - won,
       currentStreak: this.walkStreak(weeks, currentWeek),
       bestStreak: this.bestStreak(weeks),
     };

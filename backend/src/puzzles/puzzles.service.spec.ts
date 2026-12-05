@@ -395,19 +395,38 @@ describe('PuzzlesService', () => {
       );
 
     attemptFindMany.mockResolvedValue([
-      { points: 100, puzzle: { publishAt: dateFor(current) } },
-      { points: 80, puzzle: { publishAt: dateFor(current - 1) } },
-      { points: 60, puzzle: { publishAt: dateFor(current - 3) } },
+      { points: 100, solved: true, puzzle: { publishAt: dateFor(current) } },
+      {
+        points: 80,
+        solved: true,
+        puzzle: { publishAt: dateFor(current - 1) },
+      },
+      {
+        points: 60,
+        solved: false,
+        puzzle: { publishAt: dateFor(current - 3) },
+      },
     ]);
 
     const withGrace = await service.stats(1);
     expect(withGrace.currentStreak).toBe(3);
     expect(withGrace.totalPoints).toBe(240);
+    expect(withGrace.played).toBe(3);
+    expect(withGrace.won).toBe(2);
+    expect(withGrace.lost).toBe(1);
 
     attemptFindMany.mockResolvedValue([
-      { points: 100, puzzle: { publishAt: dateFor(current) } },
-      { points: 80, puzzle: { publishAt: dateFor(current - 1) } },
-      { points: 60, puzzle: { publishAt: dateFor(current - 4) } },
+      { points: 100, solved: true, puzzle: { publishAt: dateFor(current) } },
+      {
+        points: 80,
+        solved: true,
+        puzzle: { publishAt: dateFor(current - 1) },
+      },
+      {
+        points: 60,
+        solved: false,
+        puzzle: { publishAt: dateFor(current - 4) },
+      },
     ]);
 
     const reset = await service.stats(1);
