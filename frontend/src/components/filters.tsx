@@ -171,7 +171,7 @@ export function Filters({
         <button
           type="button"
           onClick={onReset}
-          className="text-xs text-zinc-400 underline-offset-4 transition hover:text-zinc-200 hover:underline"
+          className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
         >
           Reset filters
         </button>

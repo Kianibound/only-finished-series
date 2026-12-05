@@ -298,6 +298,34 @@ export function HomeClient() {
     router.push(query ? `/browse?${query}` : '/browse');
   }
 
+  function renderFilters(withFind: boolean) {
+    return (
+      <Filters
+        genre={textParam(searchParams.get('genre'))}
+        network={textParam(searchParams.get('network'))}
+        type={textParam(searchParams.get('type'))}
+        year={textParam(searchParams.get('year'))}
+        minRating={textParam(searchParams.get('minRating'))}
+        sort={textParam(searchParams.get('sort')) || 'popular'}
+        genres={genres}
+        onGenreChange={(value) => updateParams({ genre: value || undefined })}
+        onNetworkChange={(value) =>
+          updateParams({ network: value || undefined })
+        }
+        onTypeChange={(value) => updateParams({ type: value || undefined })}
+        onYearChange={(value) => updateParams({ year: value || undefined })}
+        onMinRatingChange={(value) =>
+          updateParams({ minRating: value || undefined })
+        }
+        onSortChange={(value) =>
+          updateParams({ sort: value === 'popular' ? undefined : value })
+        }
+        onReset={handleReset}
+        onFind={withFind ? handleFind : undefined}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <SiteHeader searchQuery={urlQ} />
@@ -312,33 +340,7 @@ export function HomeClient() {
         <HomePuzzleCard className="mb-6" />
         <HomeWatchGoalWidget className="mb-6" />
 
-        <div className="mb-8">
-          <Filters
-            genre={textParam(searchParams.get('genre'))}
-            network={textParam(searchParams.get('network'))}
-            type={textParam(searchParams.get('type'))}
-            year={textParam(searchParams.get('year'))}
-            minRating={textParam(searchParams.get('minRating'))}
-            sort={textParam(searchParams.get('sort')) || 'popular'}
-            genres={genres}
-            onGenreChange={(value) =>
-              updateParams({ genre: value || undefined })
-            }
-            onNetworkChange={(value) =>
-              updateParams({ network: value || undefined })
-            }
-            onTypeChange={(value) => updateParams({ type: value || undefined })}
-            onYearChange={(value) => updateParams({ year: value || undefined })}
-            onMinRatingChange={(value) =>
-              updateParams({ minRating: value || undefined })
-            }
-            onSortChange={(value) =>
-              updateParams({ sort: value === 'popular' ? undefined : value })
-            }
-            onReset={handleReset}
-            onFind={handleFind}
-          />
-        </div>
+        <div className="mb-8">{renderFilters(true)}</div>
 
         {urlQ ? (
           <section className="mb-8" aria-labelledby="search-results-heading">
@@ -390,6 +392,8 @@ export function HomeClient() {
         ) : null}
 
         <HomeRails />
+
+        <div className="mb-6 mt-6">{renderFilters(false)}</div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-sm text-zinc-400">

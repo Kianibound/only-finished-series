@@ -323,12 +323,6 @@ export function BrowseClient() {
     });
   }
 
-  function handleFind() {
-    document
-      .getElementById('browse-results')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   return (
     <div className="min-h-screen">
       <SiteHeader />
@@ -391,7 +385,6 @@ export function BrowseClient() {
               updateParams({ sort: value === 'popular' ? undefined : value })
             }
             onReset={resetFilters}
-            onFind={handleFind}
           />
         </div>
 
