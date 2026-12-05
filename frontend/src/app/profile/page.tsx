@@ -758,328 +758,361 @@ function ProfileContent() {
             })}
           </nav>
 
-          {activeTab === 'overview' ? (
-            <div
-              id="profile-panel-overview"
-              role="tabpanel"
-              aria-labelledby="profile-tab-overview"
-              className="mt-6 space-y-6"
-            >
-              <section
-                className="rounded-2xl border border-emerald-800/60 bg-gradient-to-br from-emerald-950/70 via-zinc-900 to-zinc-900 p-5"
-                aria-labelledby="watched-stats-heading"
+          <div className="min-h-[700px]">
+            {activeTab === 'overview' ? (
+              <div
+                id="profile-panel-overview"
+                role="tabpanel"
+                aria-labelledby="profile-tab-overview"
+                className="mt-6 space-y-6"
               >
-                <h2
-                  id="watched-stats-heading"
-                  className="text-xs font-medium uppercase tracking-wide text-emerald-400"
+                <section
+                  className="rounded-2xl border border-emerald-800/60 bg-gradient-to-br from-emerald-950/70 via-zinc-900 to-zinc-900 p-5"
+                  aria-labelledby="watched-stats-heading"
                 >
-                  Your watch time
-                </h2>
-
-                {watchedStats ? (
-                  <>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
-                      {watchedStats.watchedCount.toLocaleString('en-US')} series
-                      <span className="mx-2 text-zinc-600">·</span>
-                      <span className="text-emerald-300">
-                        ≈ {formatWatchedHours(watchedStats.totalMinutes)} hours
-                      </span>
-                    </p>
-                    <p className="mt-1 text-sm text-emerald-200/80">
-                      ≈ {formatWatchedDays(watchedStats.totalMinutes)} days of
-                      non-stop watching
-                    </p>
-                    <p className="mt-3 text-xs text-zinc-500">
-                      Estimated from episode runtimes — series without runtime
-                      data are excluded from hours.
-                    </p>
-                  </>
-                ) : watchedStatsError ? (
-                  <p className="mt-2 text-sm text-zinc-400">
-                    Your watch-time estimate is unavailable right now.
-                  </p>
-                ) : (
-                  <p className="mt-2 text-sm text-zinc-400">
-                    Loading your watch time…
-                  </p>
-                )}
-              </section>
-
-              <WatchChallengeCard watchedTotal={watchedTotal} />
-
-              <TrophyShelf />
-
-              <ContributorBadges />
-
-              <ActivityHeatmap />
-            </div>
-          ) : null}
-
-          {activeTab === 'watchlist' ? (
-            <div
-              id="profile-panel-watchlist"
-              role="tabpanel"
-              aria-labelledby="profile-tab-watchlist"
-              className="mt-6"
-            >
-              <DailyPickCard
-                watchlistTotal={watchlistTotal}
-                watchlistLoading={watchlistLoading}
-              />
-
-              <div className="mt-6 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold">Your watchlist</h2>
-                <span className="text-xs text-zinc-400">
-                  {watchlistTotal} saved
-                </span>
-              </div>
-
-              {watchlistLoading ? (
-                <p className="mt-3 text-sm text-zinc-400">
-                  Loading your watchlist…
-                </p>
-              ) : watchlist.length > 0 ? (
-                <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {watchlist.map((item) => (
-                    <div
-                      key={item.tmdbId}
-                      className="flex h-full flex-col gap-2"
-                    >
-                      <SeriesLinkCard series={item} />
-                      <div className="mt-auto grid grid-cols-2 items-stretch gap-2">
-                        <WatchedButton
-                          tmdbId={item.tmdbId}
-                          variant="chip"
-                          fullWidth
-                          showFlag={false}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemove(item.tmdbId)}
-                          disabled={removingId === item.tmdbId}
-                          className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {removingId === item.tmdbId ? 'Removing…' : 'Remove'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="Your watchlist is empty."
-                  message="Browse finished series and save something to watch later."
-                />
-              )}
-            </div>
-          ) : null}
-
-          {activeTab === 'watched' ? (
-            <div
-              id="profile-panel-watched"
-              role="tabpanel"
-              aria-labelledby="profile-tab-watched"
-              className="mt-6"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold">Watched</h2>
-                <span className="text-xs text-zinc-400">
-                  {watchedSeriesTotal} series
-                </span>
-              </div>
-
-              {watchedSeriesLoading ? (
-                <p className="mt-3 text-sm text-zinc-400">
-                  Loading your watched series…
-                </p>
-              ) : watchedSeries.length > 0 ? (
-                <>
-                  <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {watchedSeries.map((item) => (
-                      <SeriesLinkCard
-                        key={item.tmdbId}
-                        series={item}
-                        showBookmark={false}
-                      />
-                    ))}
-                  </div>
-
-                  <div
-                    ref={watchedSentinelRef}
-                    aria-hidden="true"
-                    className="h-1"
-                  />
-
-                  {loadingMoreWatched ? (
-                    <p className="mt-6 text-center text-sm text-zinc-400">
-                      Loading more watched series…
-                    </p>
-                  ) : null}
-
-                  {!loadingMoreWatched &&
-                  watchedPage >= watchedTotalPages &&
-                  watchedTotalPages > 0 ? (
-                    <p className="mt-6 text-center text-sm text-zinc-500">
-                      You have reached the end.
-                    </p>
-                  ) : null}
-                </>
-              ) : (
-                <EmptyState
-                  title="You haven't marked anything watched yet."
-                  message="Use the check button on any poster to start your watched list."
-                />
-              )}
-            </div>
-          ) : null}
-
-          {activeTab === 'puzzle' ? (
-            <div
-              id="profile-panel-puzzle"
-              role="tabpanel"
-              aria-labelledby="profile-tab-puzzle"
-              className="mt-6"
-            >
-              <PuzzleGame />
-            </div>
-          ) : null}
-
-          {activeTab === 'recaps' ? <RecapsPanel user={user} /> : null}
-
-          {activeTab === 'settings' ? (
-            <div
-              id="profile-panel-settings"
-              role="tabpanel"
-              aria-labelledby="profile-tab-settings"
-              className="mt-6 space-y-6"
-            >
-              <section aria-labelledby="profile-account-heading">
-                <h2
-                  id="profile-account-heading"
-                  className="text-lg font-semibold"
-                >
-                  Account
-                </h2>
-                <dl className="mt-3 space-y-3 text-sm">
-                  <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
-                    <dt className="text-zinc-400">Email</dt>
-                    <dd className="truncate text-zinc-200">{user.email}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-zinc-400">Name</dt>
-                    <dd className="text-zinc-200">{user.name ?? 'No name'}</dd>
-                  </div>
-                </dl>
-
-                <form className="mt-4 space-y-3" onSubmit={handleUpdate}>
-                  <label className="block text-sm text-zinc-300" htmlFor="name">
-                    Change name
-                  </label>
-                  <input
-                    id="name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={50}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {saving ? 'Saving…' : 'Save name'}
-                  </button>
-                </form>
-
-                {message ? (
-                  <p className="mt-4 rounded-lg bg-emerald-950/50 px-3 py-2 text-sm text-emerald-300">
-                    {message}
-                  </p>
-                ) : null}
-                {error ? (
-                  <p
-                    className="mt-4 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
-                    role="alert"
-                  >
-                    {error}
-                  </p>
-                ) : null}
-              </section>
-            </div>
-          ) : null}
-
-          {activeTab === 'comments' ? (
-            <div
-              id="profile-panel-comments"
-              role="tabpanel"
-              aria-labelledby="profile-tab-comments"
-              className="mt-6"
-            >
-              <section aria-labelledby="profile-comments-heading">
-                <div className="flex items-baseline justify-between gap-3">
                   <h2
-                    id="profile-comments-heading"
-                    className="text-lg font-semibold"
+                    id="watched-stats-heading"
+                    className="text-xs font-medium uppercase tracking-wide text-emerald-400"
                   >
-                    My comments
+                    Your watch time
                   </h2>
+
+                  {watchedStats ? (
+                    <>
+                      <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
+                        {watchedStats.watchedCount.toLocaleString('en-US')}{' '}
+                        series
+                        <span className="mx-2 text-zinc-600">·</span>
+                        <span className="text-emerald-300">
+                          ≈ {formatWatchedHours(watchedStats.totalMinutes)}{' '}
+                          hours
+                        </span>
+                      </p>
+                      <p className="mt-1 text-sm text-emerald-200/80">
+                        ≈ {formatWatchedDays(watchedStats.totalMinutes)} days of
+                        non-stop watching
+                      </p>
+                      <p className="mt-3 text-xs text-zinc-500">
+                        Estimated from episode runtimes — series without runtime
+                        data are excluded from hours.
+                      </p>
+                    </>
+                  ) : watchedStatsError ? (
+                    <p className="mt-2 text-sm text-zinc-400">
+                      Your watch-time estimate is unavailable right now.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-sm text-zinc-400">
+                      Loading your watch time…
+                    </p>
+                  )}
+                </section>
+
+                <WatchChallengeCard watchedTotal={watchedTotal} />
+
+                <TrophyShelf />
+
+                <ContributorBadges />
+
+                <ActivityHeatmap />
+              </div>
+            ) : null}
+
+            {activeTab === 'watchlist' ? (
+              <div
+                id="profile-panel-watchlist"
+                role="tabpanel"
+                aria-labelledby="profile-tab-watchlist"
+                className="mt-6"
+              >
+                <DailyPickCard
+                  watchlistTotal={watchlistTotal}
+                  watchlistLoading={watchlistLoading}
+                />
+
+                <div className="mt-6 flex items-baseline justify-between gap-3">
+                  <h2 className="text-lg font-semibold">Your watchlist</h2>
                   <span className="text-xs text-zinc-400">
-                    {myCommentsTotal} total
+                    {watchlistTotal} saved
                   </span>
                 </div>
 
-                {commentsError ? (
-                  <p
-                    className="mt-3 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
-                    role="alert"
-                  >
-                    {commentsError}
-                  </p>
-                ) : null}
-
-                {myCommentsLoading ? (
-                  <p className="mt-3 text-sm text-zinc-400">
-                    Loading your comments…
-                  </p>
-                ) : myComments.length > 0 ? (
-                  <div className="mt-4 space-y-3">
-                    {myComments.map((comment) => (
-                      <ProfileCommentCard
-                        key={comment.id}
-                        comment={comment}
-                        deleting={deletingCommentId === comment.id}
-                        onDelete={(commentId) =>
-                          setPendingDeleteCommentId(commentId)
-                        }
-                        onEdit={handleEditComment}
-                      />
-                    ))}
-
-                    {myCommentsPage < myCommentsTotalPages ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleLoadMoreComments()}
-                        disabled={loadingMoreComments}
-                        className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
+                {watchlistLoading ? (
+                  <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {Array.from({ length: 20 }, (_, index) => (
+                      <div
+                        key={index}
+                        className="flex h-full flex-col gap-2"
+                        aria-hidden="true"
                       >
-                        {loadingMoreComments
-                          ? 'Loading…'
-                          : 'Load more comments'}
-                      </button>
-                    ) : null}
+                        <div className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900" />
+                        <div className="h-8 animate-pulse rounded-lg bg-zinc-900" />
+                      </div>
+                    ))}
+                  </div>
+                ) : watchlist.length > 0 ? (
+                  <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {watchlist.map((item) => (
+                      <div
+                        key={item.tmdbId}
+                        className="flex h-full flex-col gap-2"
+                      >
+                        <SeriesLinkCard series={item} />
+                        <div className="mt-auto grid grid-cols-2 items-stretch gap-2">
+                          <WatchedButton
+                            tmdbId={item.tmdbId}
+                            variant="chip"
+                            fullWidth
+                            showFlag={false}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemove(item.tmdbId)}
+                            disabled={removingId === item.tmdbId}
+                            className="min-w-0 flex-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {removingId === item.tmdbId
+                              ? 'Removing…'
+                              : 'Remove'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <EmptyState
-                    title="You haven't commented yet."
-                    message="Open any series and join the conversation."
+                    title="Your watchlist is empty."
+                    message="Browse finished series and save something to watch later."
                   />
                 )}
-              </section>
-            </div>
-          ) : null}
+              </div>
+            ) : null}
+
+            {activeTab === 'watched' ? (
+              <div
+                id="profile-panel-watched"
+                role="tabpanel"
+                aria-labelledby="profile-tab-watched"
+                className="mt-6"
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-lg font-semibold">Watched</h2>
+                  <span className="text-xs text-zinc-400">
+                    {watchedSeriesTotal} series
+                  </span>
+                </div>
+
+                {watchedSeriesLoading ? (
+                  <div
+                    className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: 20 }, (_, index) => (
+                      <div
+                        key={index}
+                        className="aspect-[2/3] animate-pulse rounded-xl border border-zinc-800 bg-zinc-900"
+                      />
+                    ))}
+                  </div>
+                ) : watchedSeries.length > 0 ? (
+                  <>
+                    <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {watchedSeries.map((item) => (
+                        <SeriesLinkCard
+                          key={item.tmdbId}
+                          series={item}
+                          showBookmark={false}
+                        />
+                      ))}
+                    </div>
+
+                    <div
+                      ref={watchedSentinelRef}
+                      aria-hidden="true"
+                      className="h-1"
+                    />
+
+                    {loadingMoreWatched ? (
+                      <p className="mt-6 text-center text-sm text-zinc-400">
+                        Loading more watched series…
+                      </p>
+                    ) : null}
+
+                    {!loadingMoreWatched &&
+                    watchedPage >= watchedTotalPages &&
+                    watchedTotalPages > 0 ? (
+                      <p className="mt-6 text-center text-sm text-zinc-500">
+                        You have reached the end.
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <EmptyState
+                    title="You haven't marked anything watched yet."
+                    message="Use the check button on any poster to start your watched list."
+                  />
+                )}
+              </div>
+            ) : null}
+
+            {activeTab === 'puzzle' ? (
+              <div
+                id="profile-panel-puzzle"
+                role="tabpanel"
+                aria-labelledby="profile-tab-puzzle"
+                className="mt-6"
+              >
+                <PuzzleGame />
+              </div>
+            ) : null}
+
+            {activeTab === 'recaps' ? <RecapsPanel user={user} /> : null}
+
+            {activeTab === 'settings' ? (
+              <div
+                id="profile-panel-settings"
+                role="tabpanel"
+                aria-labelledby="profile-tab-settings"
+                className="mt-6 space-y-6"
+              >
+                <section aria-labelledby="profile-account-heading">
+                  <h2
+                    id="profile-account-heading"
+                    className="text-lg font-semibold"
+                  >
+                    Account
+                  </h2>
+                  <dl className="mt-3 space-y-3 text-sm">
+                    <div className="flex justify-between gap-4 border-b border-zinc-800 pb-3">
+                      <dt className="text-zinc-400">Email</dt>
+                      <dd className="truncate text-zinc-200">{user.email}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-zinc-400">Name</dt>
+                      <dd className="text-zinc-200">
+                        {user.name ?? 'No name'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <form className="mt-4 space-y-3" onSubmit={handleUpdate}>
+                    <label
+                      className="block text-sm text-zinc-300"
+                      htmlFor="name"
+                    >
+                      Change name
+                    </label>
+                    <input
+                      id="name"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={50}
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-3 text-zinc-100 outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {saving ? 'Saving…' : 'Save name'}
+                    </button>
+                  </form>
+
+                  {message ? (
+                    <p className="mt-4 rounded-lg bg-emerald-950/50 px-3 py-2 text-sm text-emerald-300">
+                      {message}
+                    </p>
+                  ) : null}
+                  {error ? (
+                    <p
+                      className="mt-4 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  ) : null}
+                </section>
+              </div>
+            ) : null}
+
+            {activeTab === 'comments' ? (
+              <div
+                id="profile-panel-comments"
+                role="tabpanel"
+                aria-labelledby="profile-tab-comments"
+                className="mt-6"
+              >
+                <section aria-labelledby="profile-comments-heading">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2
+                      id="profile-comments-heading"
+                      className="text-lg font-semibold"
+                    >
+                      My comments
+                    </h2>
+                    <span className="text-xs text-zinc-400">
+                      {myCommentsTotal} total
+                    </span>
+                  </div>
+
+                  {commentsError ? (
+                    <p
+                      className="mt-3 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
+                      role="alert"
+                    >
+                      {commentsError}
+                    </p>
+                  ) : null}
+
+                  {myCommentsLoading ? (
+                    <div className="mt-4 space-y-3" aria-hidden="true">
+                      {Array.from({ length: 10 }, (_, index) => (
+                        <div
+                          key={index}
+                          className="h-24 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/50"
+                        />
+                      ))}
+                    </div>
+                  ) : myComments.length > 0 ? (
+                    <div className="mt-4 space-y-3">
+                      {myComments.map((comment) => (
+                        <ProfileCommentCard
+                          key={comment.id}
+                          comment={comment}
+                          deleting={deletingCommentId === comment.id}
+                          onDelete={(commentId) =>
+                            setPendingDeleteCommentId(commentId)
+                          }
+                          onEdit={handleEditComment}
+                        />
+                      ))}
+
+                      {myCommentsPage < myCommentsTotalPages ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleLoadMoreComments()}
+                          disabled={loadingMoreComments}
+                          className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-emerald-500 disabled:opacity-50"
+                        >
+                          {loadingMoreComments
+                            ? 'Loading…'
+                            : 'Load more comments'}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="You haven't commented yet."
+                      message="Open any series and join the conversation."
+                    />
+                  )}
+                </section>
+              </div>
+            ) : null}
+          </div>
 
           <div className="mt-8 border-t border-zinc-800 pt-6">
             <BackToHome variant="inline" label="Back to home" />

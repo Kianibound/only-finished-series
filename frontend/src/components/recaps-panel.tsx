@@ -105,8 +105,16 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
 
   if (loadingPeriods) {
     return (
-      <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 text-sm text-zinc-400">
-        Loading your recaps…
+      <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+        <div className="flex flex-wrap gap-2" aria-hidden="true">
+          <div className="h-9 w-36 animate-pulse rounded-full bg-zinc-800" />
+          <div className="h-9 w-36 animate-pulse rounded-full bg-zinc-800" />
+          <div className="h-9 w-28 animate-pulse rounded-full bg-zinc-800" />
+        </div>
+        <div
+          className="mt-5 h-[420px] animate-pulse rounded-xl bg-zinc-900"
+          aria-hidden="true"
+        />
       </section>
     );
   }
