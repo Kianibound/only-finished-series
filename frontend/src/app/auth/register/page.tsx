@@ -37,7 +37,7 @@ export default function RegisterPage() {
         }),
       });
       invalidateAuthCache();
-      router.push('/profile');
+      router.push('/');
       router.refresh();
     } catch (error) {
       setError(authErrorMessage(error, 'register'));

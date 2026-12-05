@@ -32,7 +32,7 @@ function LoginContent() {
 
   const next = searchParams.get('next');
   const safeNext =
-    next && next.startsWith('/') && !next.startsWith('//') ? next : '/profile';
+    next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
   const showWatchlistNotice =
     safeNext === '/watchlist' || searchParams.get('reason') === 'watchlist';
 
