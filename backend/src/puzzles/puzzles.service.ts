@@ -335,7 +335,20 @@ export class PuzzlesService {
         throw new NotFoundException('Series not found');
       }
 
-      const correct = guessed.id === puzzle.seriesId;
+      let correct = guessed.id === puzzle.seriesId;
+
+      if (!correct) {
+        // Same-title fallback (ticket 103): the player guesses by title, and
+        // remakes share one title (Charmed 1998 vs Charmed 2018). The answer
+        // series is excluded from suggestions, so the only "Charmed" the
+        // player can pick is the reboot — naming the answer's title still
+        // scores. The answer's title is only read server-side.
+        correct = await this.isSameTitleAsAnswer(
+          tx,
+          guessed.title,
+          puzzle.seriesId,
+        );
+      }
       const turnsUsed = fresh.turnsUsed + 1;
       const log = Array.isArray(fresh.guessLog)
         ? ([
@@ -423,7 +436,10 @@ export class PuzzlesService {
 
       const hintsOpened = fresh.hintsOpened + 1;
       const turnsUsed = fresh.turnsUsed + 1;
-      const finished = turnsUsed >= MAX_TURNS || hintsOpened >= TOTAL_HINTS;
+      // Ticket 103 (overrides ticket 84): the last hint does not end the
+      // attempt — the player keeps the final guess (turn 5, 20 points).
+      // The attempt only ends when the turns run out.
+      const finished = turnsUsed >= MAX_TURNS;
 
       await tx.puzzleAttempt.update({
         where: { id: fresh.id },
@@ -747,6 +763,33 @@ export class PuzzlesService {
 
       throw error;
     }
+  }
+
+  /**
+   * True when the guessed series shares the answer's normalized title
+   * (title or originalTitle). Remakes/reboots carry the same title, so
+   * picking the other series still names the answer.
+   */
+  private async isSameTitleAsAnswer(
+    tx: Prisma.TransactionClient,
+    guessedTitle: string,
+    answerSeriesId: number,
+  ): Promise<boolean> {
+    const answer = await tx.series.findUnique({
+      where: { id: answerSeriesId },
+      select: { title: true, originalTitle: true },
+    });
+
+    if (!answer) {
+      return false;
+    }
+
+    const normalized = normalizeSeriesTitle(guessedTitle);
+
+    return (
+      normalizeSeriesTitle(answer.title) === normalized ||
+      normalizeSeriesTitle(answer.originalTitle) === normalized
+    );
   }
 
   private async findSeriesSummary(

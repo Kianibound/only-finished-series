@@ -180,10 +180,15 @@ describe('PuzzlesService', () => {
       finishedAt: null,
       guessLog: [],
     });
-    seriesFindUnique.mockResolvedValue({
-      id: 7,
-      tmdbId: 1,
-      title: 'Something Else',
+    seriesFindUnique.mockImplementation(async (args: unknown) => {
+      const where = (args as { where: { tmdbId?: number; id?: number } })
+        .where;
+
+      if (where.id === 42) {
+        return answer;
+      }
+
+      return { id: 7, tmdbId: 1, title: 'Something Else' };
     });
 
     const result = await service.guess(1, null, 3, { seriesId: 999 });
@@ -251,7 +256,7 @@ describe('PuzzlesService', () => {
     });
   });
 
-  it('ends the attempt with 0 points after the fourth hint', async () => {
+  it('leaves a final guess after the fourth hint', async () => {
     attemptFindUnique.mockResolvedValue({
       id: 9,
       turnsUsed: 3,
@@ -269,14 +274,14 @@ describe('PuzzlesService', () => {
       hintsOpened: 4,
       turnsUsed: 4,
       turnsLeft: 1,
-      finished: true,
+      finished: false,
     });
     expect(attemptUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           hintsOpened: 4,
           turnsUsed: 4,
-          finishedAt: expect.any(Date),
+          finishedAt: null,
         }),
       }),
     );
@@ -298,20 +303,25 @@ describe('PuzzlesService', () => {
     );
   });
 
-  it('rejects guesses after all hints are used', async () => {
+  it('allows the final guess after all hints are used and awards 20 points', async () => {
     attemptFindUnique.mockResolvedValue({
       id: 9,
       turnsUsed: 4,
       hintsOpened: 4,
       solved: false,
       points: 0,
-      finishedAt: new Date(),
+      finishedAt: null,
       guessLog: [],
     });
 
-    await expect(
-      service.guess(1, null, 3, { seriesId: 1396 }),
-    ).rejects.toBeInstanceOf(ConflictException);
+    const result = await service.guess(1, null, 3, { seriesId: 1396 });
+
+    expect(result).toMatchObject({
+      correct: true,
+      points: 20,
+      finished: true,
+      turnsLeft: 0,
+    });
   });
 
   it('accepts diacritic and typography variants of a correct title', async () => {
@@ -345,6 +355,37 @@ describe('PuzzlesService', () => {
     });
 
     expect(result).toMatchObject({ correct: true, finished: true });
+  });
+
+  it('scores the remake picked from suggestions when the title matches', async () => {
+    seriesFindUnique.mockImplementation(async (args: unknown) => {
+      const where = (args as { where: { tmdbId?: number; id?: number } })
+        .where;
+
+      if (where.tmdbId === 79611) {
+        return { id: 7, tmdbId: 79611, title: 'Charmed' };
+      }
+
+      if (where.id === 42) {
+        return {
+          id: 42,
+          tmdbId: 1981,
+          title: 'Charmed',
+          originalTitle: 'Charmed',
+        };
+      }
+
+      return null;
+    });
+
+    const result = await service.guess(1, null, 3, { seriesId: 79611 });
+
+    expect(result).toMatchObject({
+      correct: true,
+      points: 100,
+      finished: true,
+    });
+    expect(result.answer?.title).toBe('Charmed');
   });
 
   it('keeps a wrong title as a miss and spends a turn', async () => {

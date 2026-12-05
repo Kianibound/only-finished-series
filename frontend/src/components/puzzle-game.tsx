@@ -32,9 +32,6 @@ interface PuzzleGameProps {
   openCelebration?: boolean;
 }
 
-const POINTS_BY_TURN = [100, 80, 60, 40, 20] as const;
-/** Value of the turn the final hint consumes (ticket 84). */
-const POINTS_LOST_WHEN_EXHAUSTED = POINTS_BY_TURN[3];
 const DEFAULT_TOTAL_HINTS = 4;
 
 function weekRange(publishAt: string, closesAt: string): string {
@@ -627,7 +624,12 @@ export function PuzzleGame({
                           />
                         ) : null}
                       </span>
-                      <span className="truncate">{series.title}</span>
+                      <span className="truncate">
+                        {series.title}
+                        {series.firstAirYear
+                          ? ` (${series.firstAirYear})`
+                          : ''}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -804,24 +806,12 @@ export function PuzzleGame({
               id="puzzle-result-title"
               className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
             >
-              {hintsOpened >= totalHints
-                ? 'You used all the hints'
-                : 'Out of turns'}
+              Out of turns
             </h2>
             <p className="mt-2 text-sm text-zinc-400">
               You earned{' '}
               <span className="font-semibold text-zinc-200">0 points</span> for
               this puzzle.
-              {hintsOpened >= totalHints ? (
-                <>
-                  {' '}
-                  Using the final hint cost you{' '}
-                  <span className="font-semibold text-red-300">
-                    {POINTS_LOST_WHEN_EXHAUSTED} points
-                  </span>
-                  .
-                </>
-              ) : null}
             </p>
 
             {answer ? (
