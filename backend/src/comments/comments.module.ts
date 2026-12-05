@@ -18,5 +18,6 @@ import { SpamFilterService } from './spam-filter.service';
     JwtAuthGuard,
     AdminGuard,
   ],
+  exports: [SpamFilterService],
 })
 export class CommentsModule {}

@@ -18,6 +18,19 @@ export interface TmdbDiscoverResponse {
   total_pages: number;
 }
 
+export interface TmdbSearchItem {
+  id: number;
+  name?: string;
+  original_name?: string;
+  first_air_date?: string | null;
+}
+
+export interface TmdbSearchResponse {
+  page: number;
+  results: TmdbSearchItem[];
+  total_pages: number;
+}
+
 export interface TmdbGenre {
   id: number;
   name: string;

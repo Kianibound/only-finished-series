@@ -12,6 +12,7 @@ import { PicksModule } from './picks/picks.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
 import { RecapsModule } from './recaps/recaps.module';
 import { SeriesModule } from './series/series.module';
+import { SuggestionsModule } from './suggestions/suggestions.module';
 import { UsersModule } from './users/users.module';
 import { VerdictsModule } from './verdicts/verdicts.module';
 import { WatchedModule } from './watched/watched.module';
@@ -55,6 +56,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     PuzzlesModule,
     PicksModule,
     RecapsModule,
+    SuggestionsModule,
   ],
   providers: [
     {

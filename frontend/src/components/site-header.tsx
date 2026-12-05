@@ -71,6 +71,12 @@ export function SiteHeader({
         ) : user ? (
           <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
             <Link
+              href="/suggest"
+              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
+            >
+              Suggest a series
+            </Link>
+            <Link
               href="/profile"
               aria-label="Your profile"
               className="rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
@@ -99,6 +105,12 @@ export function SiteHeader({
           </nav>
         ) : (
           <nav className="order-2 flex items-center gap-3 text-sm sm:order-3">
+            <Link
+              href="/suggest"
+              className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"
+            >
+              Suggest a series
+            </Link>
             <Link
               href="/auth/register"
               className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition hover:border-emerald-500"

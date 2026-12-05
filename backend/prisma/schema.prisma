@@ -39,6 +39,12 @@ enum OAuthProvider {
   GITHUB
 }
 
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Series {
   id               Int             @id @default(autoincrement())
   tmdbId           Int             @unique
@@ -360,4 +366,24 @@ model CommentVote {
 
   @@unique([userId, commentId])
   @@index([commentId])
+}
+
+model SeriesSuggestion {
+  id             Int              @id @default(autoincrement())
+  nameNormalized String
+  nameTitle      String
+  tmdbRef        String?
+  endYear        Int?
+  email          String
+  status         SuggestionStatus @default(PENDING)
+  resolvedTmdbId Int?
+  importedAt     DateTime?
+  reviewedAt     DateTime?
+  ip             String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status])
+  @@index([nameNormalized])
+  @@map("series_suggestions")
 }

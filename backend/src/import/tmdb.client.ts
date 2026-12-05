@@ -4,6 +4,7 @@ import type {
   TmdbCreditsResponse,
   TmdbDiscoverItem,
   TmdbDiscoverResponse,
+  TmdbSearchResponse,
   TmdbSeriesDetailsWithCredits,
   TmdbTvDetails,
   TmdbVideosResponse,
@@ -248,6 +249,17 @@ export class TmdbClient {
 
     return { ...details, credits, videos };
   }
+
+  async searchSeriesByTitle(title: string): Promise<number | null> {
+    const response = await this.request<TmdbSearchResponse>('/search/tv', {
+      query: title,
+      language: 'en-US',
+      page: 1,
+    });
+
+    return response.results?.[0]?.id ?? null;
+  }
+
   private async request<T>(
     path: string,
     params: Record<string, string | number>,

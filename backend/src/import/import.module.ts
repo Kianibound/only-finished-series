@@ -41,5 +41,6 @@ import { TvmazeClient } from './tvmaze.client';
     RuntimeBackfillService,
     TrailerBackfillService,
   ],
+  exports: [TmdbClient, ImportVerificationService, ImportService],
 })
 export class ImportModule {}
