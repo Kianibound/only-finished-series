@@ -28,6 +28,7 @@ const USER_PROFILE_SELECT = {
   id: true,
   email: true,
   name: true,
+  role: true,
   createdAt: true,
   avatarSource: true,
   avatarStarter: true,
@@ -147,7 +148,14 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    return this.withAvatar(user);
+    const profile = await this.withAvatar(user);
+    const adminSecret = process.env.ADMIN_PATH_SECRET?.trim();
+
+    if (profile.role === 'ADMIN' && adminSecret) {
+      return { ...profile, adminPanelPath: `/${adminSecret}/comments` };
+    }
+
+    return profile;
   }
 
   async updateName(
@@ -308,6 +316,7 @@ export class UsersService {
       id: user.id,
       email: user.email,
       name: user.name,
+      role: user.role,
       createdAt: user.createdAt,
       avatar: {
         source: user.avatarSource,

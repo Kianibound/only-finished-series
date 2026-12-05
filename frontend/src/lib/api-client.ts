@@ -9,6 +9,8 @@ export interface UserProfile {
   id: number;
   email: string;
   name: string | null;
+  role?: 'USER' | 'ADMIN';
+  adminPanelPath?: string;
   createdAt: string;
   avatar?: UserAvatar;
 }

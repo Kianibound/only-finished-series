@@ -23,6 +23,7 @@ const user = {
   id: 7,
   email: 'reader@example.com',
   name: 'Reader',
+  role: 'USER' as const,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
 };
 
@@ -230,7 +231,13 @@ describe('OAuthService', () => {
           },
         },
       },
-      select: { id: true, email: true, name: true, createdAt: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true,
+      },
     });
     expect(result).toBe(session);
   });

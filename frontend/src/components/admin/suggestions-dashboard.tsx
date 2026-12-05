@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
@@ -13,12 +12,9 @@ import {
   type AdminSuggestionStatus,
   type AdminSuggestionsResponse,
 } from '@/lib/suggestions-api';
-import { BackToHome } from '@/components/back-to-home';
 import { ConfirmModal } from '@/components/confirm-modal';
-import { SiteHeader } from '@/components/site-header';
-import { logout } from '@/lib/logout';
 
-interface SuggestionsDashboardProps {
+interface SuggestionsTabProps {
   adminPath: string;
 }
 
@@ -45,13 +41,35 @@ function StatusBadge({ status }: { status: AdminSuggestionStatus }) {
         : 'border-red-800 bg-red-950/60 text-red-300';
 
   return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs ${classes}`}>
+    <span
+      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}
+    >
       {status.charAt(0) + status.slice(1).toLowerCase()}
     </span>
   );
 }
 
-export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
+function tmdbHref(item: AdminSuggestionItem): string | null {
+  if (item.resolvedTmdbId) {
+    return `https://www.themoviedb.org/tv/${item.resolvedTmdbId}`;
+  }
+
+  const ref = item.tmdbRef?.trim();
+
+  if (!ref) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(ref)) {
+    return ref;
+  }
+
+  const match = /(\d{1,10})/.exec(ref);
+
+  return match ? `https://www.themoviedb.org/tv/${match[1]}` : null;
+}
+
+export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
   const router = useRouter();
   const [filter, setFilter] = useState<AdminSuggestionFilter>('pending');
   const [page, setPage] = useState(1);
@@ -63,19 +81,6 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
   const [rejectTarget, setRejectTarget] = useState<AdminSuggestionItem | null>(
     null,
   );
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  async function handleLogout() {
-    setLoggingOut(true);
-
-    try {
-      await logout();
-      router.push('/');
-      router.refresh();
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   const load = useCallback(
     async (nextPage: number) => {
@@ -158,38 +163,9 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <SiteHeader authRequired />
-
-      <main className="mx-auto max-w-4xl px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-            Series suggestions
-          </h1>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-xs text-zinc-400">
-              {data?.counts.pending ?? 0} pending · {data?.counts.approved ?? 0}{' '}
-              approved · {data?.counts.rejected ?? 0} rejected
-            </p>
-            <Link
-              href={`/${adminPath}/comments`}
-              className="rounded-lg border border-emerald-700 bg-emerald-950/40 px-4 py-2 text-sm font-medium text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200"
-            >
-              Comments
-            </Link>
-            <BackToHome variant="inline" label="Home" />
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loggingOut ? 'Logging out…' : 'Logout'}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
+    <>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
           {(
             Object.entries(FILTER_LABELS) as [
               Exclude<AdminSuggestionFilter, 'all'>,
@@ -200,7 +176,7 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
               key={value}
               type="button"
               onClick={() => setFilter(value)}
-              className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+              className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition ${
                 filter === value
                   ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300'
                   : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
@@ -211,56 +187,86 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
           ))}
         </div>
 
-        {notice ? (
-          <p
-            className="mt-3 rounded-lg border border-emerald-900/60 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-300"
-            role="status"
-          >
-            {notice}
-          </p>
-        ) : null}
+        <p className="shrink-0 text-xs text-zinc-400">
+          {data?.counts.pending ?? 0} pending · {data?.counts.approved ?? 0}{' '}
+          approved · {data?.counts.rejected ?? 0} rejected
+        </p>
+      </div>
 
-        {error ? (
-          <p
-            className="mt-3 rounded-lg border border-red-900/60 bg-red-950/50 px-3 py-2 text-sm text-red-300"
-            role="alert"
-          >
-            {error}
-          </p>
-        ) : null}
+      {notice ? (
+        <p
+          className="mt-3 rounded-lg border border-emerald-900/60 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-300"
+          role="status"
+        >
+          {notice}
+        </p>
+      ) : null}
 
-        <div className="mt-4 space-y-2">
-          {loading ? (
-            <p className="text-sm text-zinc-400">Loading suggestions…</p>
-          ) : data && data.items.length > 0 ? (
-            data.items.map((item) => (
+      {error ? (
+        <p
+          className="mt-3 rounded-lg border border-red-900/60 bg-red-950/50 px-3 py-2 text-sm text-red-300"
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-4 space-y-3">
+        {loading ? (
+          <p className="text-sm text-zinc-400">Loading suggestions…</p>
+        ) : data && data.items.length > 0 ? (
+          data.items.map((item) => {
+            const href = tmdbHref(item);
+
+            return (
               <article
                 key={item.id}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate font-semibold text-zinc-100">
+                      <h2 className="text-lg font-semibold text-zinc-100">
                         {item.name}
                       </h2>
                       <StatusBadge status={item.status} />
                     </div>
-                    <p className="mt-1 text-xs text-zinc-400">
-                      End year: {item.endYear ?? '—'} · TMDB:{' '}
-                      {item.resolvedTmdbId ?? item.tmdbRef ?? '—'} · Submitted{' '}
+                    <p className="mt-2 text-sm text-zinc-400">
+                      End year: {item.endYear ?? '—'} · Submitted{' '}
                       {formatDate(item.createdAt)}
                     </p>
                     {item.importedAt ? (
-                      <p className="mt-1 text-xs text-emerald-300">
+                      <p className="mt-1 text-sm text-emerald-300">
                         Imported {formatDate(item.importedAt)}
                       </p>
                     ) : null}
                     {item.status === 'REJECTED' && item.reviewedAt ? (
-                      <p className="mt-1 text-xs text-zinc-500">
+                      <p className="mt-1 text-sm text-zinc-500">
                         Reviewed {formatDate(item.reviewedAt)}
                       </p>
                     ) : null}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-950/40 px-3 py-1.5 text-sm font-medium text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200"
+                        >
+                          TMDB Link ↗
+                        </a>
+                      ) : item.tmdbRef ? (
+                        <span className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-400">
+                          TMDB: {item.tmdbRef}
+                        </span>
+                      ) : null}
+                      {item.resolvedTmdbId ? (
+                        <span className="text-xs text-zinc-500">
+                          TMDB {item.resolvedTmdbId}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   {item.status === 'PENDING' ? (
@@ -269,7 +275,7 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
                         type="button"
                         onClick={() => void handleApprove(item)}
                         disabled={busyId === item.id}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {busyId === item.id ? 'Working…' : 'Approve'}
                       </button>
@@ -277,7 +283,7 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
                         type="button"
                         onClick={() => setRejectTarget(item)}
                         disabled={busyId === item.id}
-                        className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Reject
                       </button>
@@ -285,38 +291,38 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
                   ) : null}
                 </div>
               </article>
-            ))
-          ) : (
-            <p className="text-sm text-zinc-400">
-              No {filter === 'all' ? '' : filter} suggestions found.
-            </p>
-          )}
-        </div>
+            );
+          })
+        ) : (
+          <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 text-sm text-zinc-400">
+            No {filter === 'all' ? '' : filter} suggestions found.
+          </p>
+        )}
+      </div>
 
-        {data && data.totalPages > 1 ? (
-          <div className="mt-4 flex items-center justify-between text-sm text-zinc-400">
-            <button
-              type="button"
-              onClick={() => void load(page - 1)}
-              disabled={page <= 1 || loading}
-              className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <span>
-              Page {data.page} of {data.totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => void load(page + 1)}
-              disabled={page >= data.totalPages || loading}
-              className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        ) : null}
-      </main>
+      {data && data.totalPages > 1 ? (
+        <div className="mt-4 flex items-center justify-between text-sm text-zinc-400">
+          <button
+            type="button"
+            onClick={() => void load(page - 1)}
+            disabled={page <= 1 || loading}
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
+          >
+            Previous
+          </button>
+          <span>
+            Page {data.page} of {data.totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => void load(page + 1)}
+            disabled={page >= data.totalPages || loading}
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 transition hover:border-emerald-500 disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+      ) : null}
 
       <ConfirmModal
         open={rejectTarget !== null}
@@ -335,6 +341,6 @@ export function SuggestionsDashboard({ adminPath }: SuggestionsDashboardProps) {
         }}
         onCancel={() => setRejectTarget(null)}
       />
-    </div>
+    </>
   );
 }

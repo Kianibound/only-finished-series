@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { AdminDashboard } from '@/components/admin/admin-dashboard';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import { isAdminPath } from '@/lib/admin-path';
 
 export const instant = false;
@@ -12,18 +12,18 @@ export const metadata: Metadata = {
   },
 };
 
-interface AdminDashboardPageProps {
+interface AdminCommentsPageProps {
   params: Promise<{ adminPath: string }>;
 }
 
-export default async function AdminDashboardPage({
+export default async function AdminCommentsPage({
   params,
-}: AdminDashboardPageProps) {
+}: AdminCommentsPageProps) {
   const { adminPath } = await params;
 
   if (!isAdminPath(adminPath)) {
     notFound();
   }
 
-  return <AdminDashboard adminPath={adminPath} />;
+  return <AdminPanel adminPath={adminPath} tab="comments" />;
 }

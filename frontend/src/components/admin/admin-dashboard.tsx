@@ -1,7 +1,6 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -15,12 +14,9 @@ import {
 } from '@/lib/admin-api';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
-import { BackToHome } from '@/components/back-to-home';
 import { ConfirmModal } from '@/components/confirm-modal';
-import { SiteHeader } from '@/components/site-header';
-import { logout } from '@/lib/logout';
 
-interface AdminDashboardProps {
+interface AdminCommentsTabProps {
   adminPath: string;
 }
 
@@ -53,13 +49,15 @@ function StatusBadge({
         : 'border-zinc-700 bg-zinc-800 text-zinc-300';
 
   return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs ${classes}`}>
+    <span
+      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}
+    >
       {children}
     </span>
   );
 }
 
-export function AdminDashboard({ adminPath }: AdminDashboardProps) {
+export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
   const router = useRouter();
   const [filter, setFilter] = useState<AdminCommentFilter>('all');
   const [seriesId, setSeriesId] = useState<number | undefined>(undefined);
@@ -72,19 +70,6 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
     null,
   );
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  async function handleLogout() {
-    setLoggingOut(true);
-
-    try {
-      await logout();
-      router.push('/');
-      router.refresh();
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   const load = useCallback(
     async (nextPage: number) => {
@@ -183,87 +168,65 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <SiteHeader authRequired />
-
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-6 md:grid-cols-[380px_1fr]">
-        <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-2">
-          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-            Comment moderation
-          </h1>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-xs text-zinc-400">
-              {data?.counts.all ?? 0} total · {data?.counts.reported ?? 0}{' '}
-              reported · {data?.counts.hidden ?? 0} hidden
-            </p>
-            <Link
-              href={`/${adminPath}/suggestions`}
-              className="rounded-lg border border-emerald-700 bg-emerald-950/40 px-4 py-2 text-sm font-medium text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200"
-            >
-              Suggestions
-            </Link>
-            <BackToHome variant="inline" label="Home" />
+    <>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
+          {(
+            Object.entries(FILTER_LABELS) as [
+              Exclude<AdminCommentFilter, 'series'>,
+              string,
+            ][]
+          ).map(([value, label]) => (
             <button
+              key={value}
               type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:border-red-500 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => {
+                setSeriesId(undefined);
+                setFilter(value);
+              }}
+              className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition ${
+                filter === value
+                  ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300'
+                  : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
+              }`}
             >
-              {loggingOut ? 'Logging out…' : 'Logout'}
+              {label}
             </button>
-          </div>
+          ))}
+
+          <select
+            aria-label="Filter by series"
+            value={filter === 'series' ? String(seriesId ?? '') : ''}
+            onChange={handleSeriesFilter}
+            className="max-w-[200px] shrink-0 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+          >
+            <option value="">By series…</option>
+            {data?.seriesOptions.map((option) => (
+              <option key={option.tmdbId} value={option.tmdbId}>
+                {option.title}
+              </option>
+            ))}
+          </select>
         </div>
 
+        <p className="shrink-0 text-xs text-zinc-400">
+          {data?.counts.all ?? 0} total · {data?.counts.reported ?? 0} reported
+          · {data?.counts.hidden ?? 0} hidden
+        </p>
+      </div>
+
+      {error ? (
+        <p
+          className="mt-3 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <section>
-          <div className="flex flex-wrap gap-2">
-            {(
-              Object.entries(FILTER_LABELS) as [
-                Exclude<AdminCommentFilter, 'series'>,
-                string,
-              ][]
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => {
-                  setSeriesId(undefined);
-                  setFilter(value);
-                }}
-                className={`rounded-lg border px-3 py-1.5 text-sm transition ${
-                  filter === value
-                    ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300'
-                    : 'border-zinc-700 text-zinc-300 hover:border-zinc-500'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-
-            <select
-              aria-label="Filter by series"
-              value={filter === 'series' ? String(seriesId ?? '') : ''}
-              onChange={handleSeriesFilter}
-              className="max-w-[180px] rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-200 outline-none focus:border-emerald-500"
-            >
-              <option value="">By series…</option>
-              {data?.seriesOptions.map((option) => (
-                <option key={option.tmdbId} value={option.tmdbId}>
-                  {option.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {error ? (
-            <p
-              className="mt-3 rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
-
-          <div className="mt-4 space-y-2">
+          <div className="space-y-3">
             {loading ? (
               <p className="text-sm text-zinc-400">Loading comments…</p>
             ) : data && data.items.length > 0 ? (
@@ -272,24 +235,24 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                   key={comment.id}
                   type="button"
                   onClick={() => setSelectedId(comment.id)}
-                  className={`w-full rounded-xl border p-3 text-left transition ${
+                  className={`w-full rounded-xl border p-4 text-left transition ${
                     selectedId === comment.id
                       ? 'border-emerald-500 bg-zinc-900'
                       : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-zinc-200">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate text-base font-semibold text-zinc-100">
                       {comment.user.name ?? 'Reader'}
                     </span>
                     <span className="shrink-0 text-xs text-zinc-500">
                       {formatDate(comment.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-zinc-300">
+                  <p className="mt-2 line-clamp-3 text-base leading-6 text-zinc-300">
                     {comment.body}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     {comment.isHidden ? (
                       <StatusBadge tone="red">Hidden</StatusBadge>
                     ) : null}
@@ -301,14 +264,16 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                     {comment.isSpoiler ? (
                       <StatusBadge tone="zinc">Spoiler</StatusBadge>
                     ) : null}
-                    <span className="truncate text-xs text-zinc-500">
+                    <span className="truncate text-sm text-zinc-400">
                       {comment.series.title}
                     </span>
                   </div>
                 </button>
               ))
             ) : (
-              <p className="text-sm text-zinc-400">No comments found.</p>
+              <p className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5 text-sm text-zinc-400">
+                No comments found.
+              </p>
             )}
           </div>
 
@@ -345,13 +310,13 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
           }
         >
           {selected ? (
-            <article className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 md:sticky md:top-4">
+            <article className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 md:sticky md:top-0">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium text-zinc-200">
+                  <p className="text-base font-semibold text-zinc-100">
                     {selected.user.name ?? 'Reader'}
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-sm text-zinc-500">
                     {formatDate(selected.createdAt)}
                   </p>
                 </div>
@@ -372,27 +337,34 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-zinc-700 px-2 py-1 text-xs text-zinc-300 transition hover:border-emerald-500"
+                className="mt-4 flex max-w-full items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-zinc-200 transition hover:border-emerald-500"
               >
-                <span className="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
+                <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">
                   {selected.series.posterPath ? (
                     <Image
                       src={`${TMDB_POSTER_BASE}${selected.series.posterPath}`}
                       alt=""
                       fill
-                      sizes="24px"
+                      sizes="44px"
                       className="object-cover"
                     />
                   ) : null}
                 </span>
-                <span className="truncate">{selected.series.title}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">
+                    {selected.series.title}
+                  </span>
+                  <span className="text-xs text-zinc-500">
+                    Open series page
+                  </span>
+                </span>
               </a>
 
-              <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-200">
+              <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-zinc-200">
                 {selected.body}
               </p>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 {selected.isHidden ? (
                   <StatusBadge tone="red">Hidden</StatusBadge>
                 ) : null}
@@ -406,12 +378,12 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                 ) : null}
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-5 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => void toggleHidden(selected)}
                   disabled={busyId === selected.id}
-                  className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 transition hover:border-emerald-500 disabled:opacity-50"
+                  className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {selected.isHidden ? 'Unhide' : 'Hide'}
                 </button>
@@ -419,7 +391,7 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
                   type="button"
                   onClick={() => setDeleteTarget(selected)}
                   disabled={busyId === selected.id}
-                  className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-red-500 hover:text-red-300 disabled:opacity-50"
+                  className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Delete
                 </button>
@@ -431,7 +403,7 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
             </p>
           )}
         </section>
-      </main>
+      </div>
 
       <ConfirmModal
         open={deleteTarget !== null}
@@ -456,6 +428,6 @@ export function AdminDashboard({ adminPath }: AdminDashboardProps) {
           void remove(target);
         }}
       />
-    </div>
+    </>
   );
 }

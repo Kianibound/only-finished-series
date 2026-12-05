@@ -14,6 +14,7 @@ const baseUser = {
   id: 7,
   email: 'reader@example.com',
   name: 'Reader',
+  role: 'USER' as const,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   avatarSource: 'starter',
   avatarStarter: 'dark-raincoat.webp',

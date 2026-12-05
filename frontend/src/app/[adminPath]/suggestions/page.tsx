@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { SuggestionsDashboard } from '@/components/admin/suggestions-dashboard';
+import { AdminPanel } from '@/components/admin/admin-panel';
 import { isAdminPath } from '@/lib/admin-path';
 
 export const instant = false;
@@ -25,5 +25,5 @@ export default async function AdminSuggestionsPage({
     notFound();
   }
 
-  return <SuggestionsDashboard adminPath={adminPath} />;
+  return <AdminPanel adminPath={adminPath} tab="suggestions" />;
 }

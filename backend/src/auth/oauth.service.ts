@@ -123,7 +123,13 @@ export class OAuthService {
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, name: true, createdAt: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        createdAt: true,
+      },
     });
 
     if (existingUser) {
@@ -153,7 +159,13 @@ export class OAuthService {
             },
           },
         },
-        select: { id: true, email: true, name: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          createdAt: true,
+        },
       });
     } catch (error) {
       if (!isUniqueConstraintError(error)) {
@@ -171,7 +183,13 @@ export class OAuthService {
 
       const user = await this.prisma.user.findUnique({
         where: { email },
-        select: { id: true, email: true, name: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          createdAt: true,
+        },
       });
 
       if (user) {
@@ -193,7 +211,13 @@ export class OAuthService {
       select: {
         photoUrl: true,
         user: {
-          select: { id: true, email: true, name: true, createdAt: true },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            createdAt: true,
+          },
         },
       },
     });
