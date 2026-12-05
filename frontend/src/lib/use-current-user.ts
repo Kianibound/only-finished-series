@@ -47,6 +47,15 @@ export function invalidateAuthCache(): void {
   cache = null;
 }
 
+/**
+ * Marks the shared auth state as signed out and notifies every mounted hook
+ * so headers and other consumers update immediately after logout.
+ */
+export function clearCurrentUser(): void {
+  cache = { user: null, loadedAt: Date.now() };
+  emit();
+}
+
 export function refreshCurrentUser(): void {
   cache = null;
   void loadAuth(true);

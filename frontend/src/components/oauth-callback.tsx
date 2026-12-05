@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { completeOAuth, takeOAuthNext } from '@/lib/oauth-api';
 import type { OAuthProviderName } from '@/lib/oauth-api';
+import { invalidateAuthCache } from '@/lib/use-current-user';
 
 const PROVIDER_LABEL: Record<OAuthProviderName, string> = {
   google: 'Google',
@@ -38,6 +39,7 @@ export function OAuthCallback({ provider }: OAuthCallbackProps) {
 
     completeOAuth(provider, code, state)
       .then(() => {
+        invalidateAuthCache();
         router.replace(takeOAuthNext());
         router.refresh();
       })
