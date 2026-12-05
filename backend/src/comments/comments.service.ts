@@ -397,7 +397,7 @@ export class CommentsService {
   ): Promise<CommentVoteResponse> {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
 
     if (!comment) {
@@ -408,6 +408,12 @@ export class CommentsService {
       where: { userId_commentId: { userId, commentId } },
       select: { value: true },
     });
+
+    // Self-voting is not allowed, but a pre-existing self-vote (created before
+    // this rule) must still be removable by sending the same value again.
+    if (comment.userId === userId && !(existing && existing.value === value)) {
+      throw new ForbiddenException('You cannot vote on your own comment');
+    }
 
     let myVote: CommentVoteValue | null;
 

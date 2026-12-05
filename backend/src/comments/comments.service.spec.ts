@@ -455,6 +455,30 @@ describe('CommentsService', () => {
     expect(result).toEqual({ likes: 0, dislikes: 0, myVote: null });
   });
 
+  it('forbids voting on your own comment', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10, userId: 2 });
+    commentVoteFindUnique.mockResolvedValue(null);
+
+    await expect(service.vote(2, 10, 'LIKE')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(commentVoteCreate).not.toHaveBeenCalled();
+    expect(commentVoteUpdate).not.toHaveBeenCalled();
+  });
+
+  it('allows removing a pre-existing self-vote', async () => {
+    commentFindUnique.mockResolvedValue({ id: 10, userId: 2 });
+    commentVoteFindUnique.mockResolvedValue({ value: 'LIKE' });
+    commentVoteDelete.mockResolvedValue({});
+
+    const result = await service.vote(2, 10, 'LIKE');
+
+    expect(commentVoteDelete).toHaveBeenCalledWith({
+      where: { userId_commentId: { userId: 2, commentId: 10 } },
+    });
+    expect(result).toEqual({ likes: 0, dislikes: 0, myVote: null });
+  });
+
   it('forbids deleting another user comment', async () => {
     commentFindUnique.mockResolvedValue({ userId: 1 });
     userFindUnique.mockResolvedValue({ role: 'USER' });

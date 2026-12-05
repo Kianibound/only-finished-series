@@ -35,6 +35,7 @@ interface CommentCardProps {
   comment: CommentItem;
   canDelete: boolean;
   canEdit: boolean;
+  canVote: boolean;
   autoEdit: boolean;
   deleting: boolean;
   myVote: CommentVoteValue | null;
@@ -94,7 +95,7 @@ function actionErrorMessage(error: unknown): string {
     }
 
     if (error.status === 403) {
-      return 'You can only delete your own comments.';
+      return error.message || 'You cannot vote on your own comment.';
     }
 
     if (error.status === 404) {
@@ -113,6 +114,7 @@ function CommentCard({
   comment,
   canDelete,
   canEdit,
+  canVote,
   autoEdit,
   deleting,
   myVote,
@@ -300,12 +302,12 @@ function CommentCard({
         <button
           type="button"
           onClick={() => onVote(comment.id, 'LIKE')}
-          disabled={voting}
+          disabled={voting || !canVote}
           aria-pressed={myVote === 'LIKE'}
           aria-label={
             myVote === 'LIKE' ? 'Remove like from comment' : 'Like comment'
           }
-          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:opacity-50 ${
+          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
             myVote === 'LIKE'
               ? 'text-emerald-400'
               : 'text-zinc-500 hover:text-zinc-300'
@@ -317,14 +319,14 @@ function CommentCard({
         <button
           type="button"
           onClick={() => onVote(comment.id, 'DISLIKE')}
-          disabled={voting}
+          disabled={voting || !canVote}
           aria-pressed={myVote === 'DISLIKE'}
           aria-label={
             myVote === 'DISLIKE'
               ? 'Remove dislike from comment'
               : 'Dislike comment'
           }
-          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:opacity-50 ${
+          className={`flex flex-col items-center gap-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
             myVote === 'DISLIKE'
               ? 'text-red-400'
               : 'text-zinc-500 hover:text-zinc-300'
@@ -762,6 +764,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               comment={comment}
               canDelete={user?.id === comment.user.id}
               canEdit={user?.id === comment.user.id}
+              canVote={!user || user.id !== comment.user.id}
               autoEdit={autoEditId === comment.id}
               deleting={deletingId === comment.id}
               myVote={myVotes[String(comment.id)] ?? null}
