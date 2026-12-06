@@ -210,7 +210,7 @@ export default async function SeriesDetailPage({
 
           <div>
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium tracking-wide text-emerald-400">
                     {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
@@ -225,7 +225,7 @@ export default async function SeriesDetailPage({
                     {series.status === 'CANCELED' ? 'Canceled' : 'Ended'}
                   </span>
                 </div>
-                <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+                <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">
                   {series.title}
                 </h1>
                 {hasOriginalTitle ? (
@@ -235,7 +235,7 @@ export default async function SeriesDetailPage({
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
                 <WatchedButton tmdbId={series.tmdbId} variant="detail" />
               </div>
