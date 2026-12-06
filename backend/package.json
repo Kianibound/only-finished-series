@@ -14,6 +14,7 @@
     "start:prod": "node dist/main",
     "lint": "eslint \"src/**/*.ts\" \"prisma.config.ts\" \"vitest.config.mts\"",
     "typecheck": "tsc --noEmit",
+  "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run test",
     "test": "vitest run",
     "test:watch": "vitest",
     "import": "nest build && node dist/import/import.script.js",
