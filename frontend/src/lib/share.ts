@@ -18,7 +18,7 @@ export const NETWORK_VARIANTS: Record<ShareNetwork, ShareVariant> = {
   instagram: '1x1',
 };
 
-export type ShareResult = 'share-sheet' | 'intent' | 'image';
+export type ShareResult = 'share-sheet' | 'intent' | 'image' | 'instagram';
 
 export interface ShareCardTarget {
   imagePath: string;
@@ -156,6 +156,36 @@ function openImageTab(imageUrl: string, caption: string): ShareResult {
   return 'image';
 }
 
+/**
+ * Instagram has no web share intent, so the card cannot be posted for the
+ * user. Instead: download the card image, copy the caption, and open
+ * Instagram itself — the user uploads the image there and pastes the caption.
+ */
+function openInstagram(
+  imageUrl: string,
+  fileName: string,
+  caption: string,
+): ShareResult {
+  if (typeof window !== 'undefined') {
+    const link = document.createElement('a');
+    link.href = imageUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+  }
+
+  try {
+    void navigator.clipboard.writeText(caption);
+  } catch {
+    // Clipboard may be unavailable; Instagram is still open.
+  }
+
+  return 'instagram';
+}
+
 export function shareCard(
   network: ShareNetwork,
   target: ShareCardTarget,
@@ -168,7 +198,13 @@ export function shareCard(
   // Desktop first: skip the native share sheet entirely — it cannot deliver
   // an image file, so go straight to the network (or the image tab).
   if (isDesktopShare()) {
-    if (network === 'instagram' || intent === null) {
+    if (network === 'instagram') {
+      return Promise.resolve(
+        openInstagram(imageUrl, target.fileName, captionWithUrl),
+      );
+    }
+
+    if (intent === null) {
       return Promise.resolve(openImageTab(imageUrl, captionWithUrl));
     }
 
@@ -180,7 +216,13 @@ export function shareCard(
   }
 
   if (!supportsFileShare()) {
-    if (network === 'instagram' || intent === null) {
+    if (network === 'instagram') {
+      return Promise.resolve(
+        openInstagram(imageUrl, target.fileName, captionWithUrl),
+      );
+    }
+
+    if (intent === null) {
       return Promise.resolve(openImageTab(imageUrl, captionWithUrl));
     }
 
@@ -209,7 +251,11 @@ export function shareCard(
       }
     }
 
-    if (network === 'instagram' || intent === null) {
+    if (network === 'instagram') {
+      return openInstagram(imageUrl, target.fileName, captionWithUrl);
+    }
+
+    if (intent === null) {
       return openImageTab(imageUrl, captionWithUrl);
     }
 

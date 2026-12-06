@@ -78,6 +78,10 @@ export function RecapShareModal({
     setNotice(null);
     setPreviewVariant(NETWORK_VARIANTS[network]);
 
+    // Instagram opens a new tab with manual steps, so its notice stays up
+    // longer than the others.
+    let isInstagram = false;
+
     try {
       void recordRecapShare(period, network).catch(() => {});
       const mode = await shareRecapToNetwork(network, data);
@@ -86,6 +90,11 @@ export function RecapShareModal({
         setNotice(
           'Card image opened in a new tab — caption copied to your clipboard.',
         );
+      } else if (mode === 'instagram') {
+        isInstagram = true;
+        setNotice(
+          'Instagram is open — your recap card was downloaded. Upload it as a post or story, then paste the caption (already copied).',
+        );
       } else if (mode === 'intent') {
         setNotice('Opening the network with your recap…');
       }
@@ -93,7 +102,7 @@ export function RecapShareModal({
       setNotice('Could not open the share flow. Please try again.');
     } finally {
       setBusyNetwork(null);
-      window.setTimeout(() => setNotice(null), 4000);
+      window.setTimeout(() => setNotice(null), isInstagram ? 10000 : 4000);
     }
   }
 
