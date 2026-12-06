@@ -290,6 +290,11 @@ export function PuzzleCelebration({
           </div>
         )}
 
+        <p className="mt-4 text-center text-sm font-medium text-zinc-200">
+          Show off your score — share your card and challenge your friends to
+          beat it!
+        </p>
+
         <div className="mt-3 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (
             <button
