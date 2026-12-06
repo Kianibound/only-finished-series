@@ -152,6 +152,53 @@ export function shareHeadline(solvedOn: number | null): string {
     : `Cracked it on my ${ordinal(solvedOn)} guess!`;
 }
 
+export type GuessTrailKind = 'missed' | 'solved' | 'unused';
+
+export interface GuessTrailRow {
+  guess: number;
+  kind: GuessTrailKind;
+  /** The text after "Guess N —", e.g. "miss, hint 1 opens". */
+  description: string;
+}
+
+/**
+ * The five rows of the share card's guess trail, from the solving guess.
+ * A miss opens the next hint (there are 4 hints, so the 5th miss in a loss
+ * ends the game instead of opening one). Never includes the answer, the
+ * series name, or any guessed title — only the shape of the trail.
+ */
+export function guessTrail(solvedOn: number | null): GuessTrailRow[] {
+  return Array.from({ length: 5 }, (_, index) => {
+    const guess = index + 1;
+
+    if (solvedOn !== null) {
+      if (guess < solvedOn) {
+        return {
+          guess,
+          kind: 'missed',
+          description: `miss, hint ${guess} opens`,
+        };
+      }
+
+      if (guess === solvedOn) {
+        return { guess, kind: 'solved', description: `that's the one!` };
+      }
+
+      return { guess, kind: 'unused', description: 'never needed' };
+    }
+
+    if (guess < 5) {
+      return {
+        guess,
+        kind: 'missed',
+        description: `miss, hint ${guess} opens`,
+      };
+    }
+
+    return { guess, kind: 'missed', description: 'miss, out of guesses' };
+  });
+}
+
 export function buildCaption(
   data: Pick<ShareCardData, 'guest' | 'points' | 'total' | 'puzzleNumber'>,
 ): string {

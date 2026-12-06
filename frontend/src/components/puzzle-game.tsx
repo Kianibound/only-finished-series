@@ -13,6 +13,7 @@ import {
   suggestPuzzle,
   type CurrentPuzzleResponse,
   type GuessPuzzleResponse,
+  type PuzzleAttemptState,
   type PuzzleSeriesSummary,
   type PuzzleStatsResponse,
 } from '@/lib/puzzle-api';
@@ -42,6 +43,29 @@ interface PuzzleGameProps {
 }
 
 const DEFAULT_TOTAL_HINTS = 4;
+
+/**
+ * The guess that solved the puzzle (1-based), from the first correct entry
+ * in the guess log. turnsUsed can over-count for attempts that started
+ * before the puzzle rewrite, when opening a hint cost a turn — so the log,
+ * not the turn count, is the source of truth. Falls back to turnsUsed when
+ * the log has no correct entry.
+ */
+function deriveSolvedOn(attempt: PuzzleAttemptState | null): number | null {
+  if (!attempt?.solved) {
+    return null;
+  }
+
+  const index = attempt.guessLog.findIndex((entry) => entry.correct);
+
+  if (index >= 0) {
+    return index + 1;
+  }
+
+  return attempt.turnsUsed >= 1 && attempt.turnsUsed <= 5
+    ? attempt.turnsUsed
+    : null;
+}
 
 function weekRange(publishAt: string, closesAt: string): string {
   const format = (value: string) =>
@@ -683,7 +707,7 @@ export function PuzzleGame({
         total={
           stats?.totalPoints ?? attempt?.points ?? reopenedShare?.points ?? 0
         }
-        solvedOn={attempt?.solved ? attempt.turnsUsed : null}
+        solvedOn={deriveSolvedOn(attempt)}
         guest={!user}
         user={user}
         watchedHours={watchedHours}
