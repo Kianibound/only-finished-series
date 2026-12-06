@@ -4,52 +4,251 @@ import { parseRecapShareParams } from '@/lib/recap-share';
 import { SHARE_VARIANTS, SITE_NAME } from '@/lib/puzzle-share';
 import { getSiteHost } from '@/lib/site-url';
 
+// Sizes per variant, tuned so the content fills each canvas. The old sizes
+// were built for a much smaller canvas, so the 16:9 card in particular
+// rendered tiny with huge empty gaps (its content was ~324px tall in a
+// 900px canvas). 16:9 is now a horizontal two-column layout; 1:1 uses a
+// 2x2 stat grid; 9:16 keeps the vertical stack, scaled up.
+const SIZES = {
+  '1x1': {
+    pad: 80,
+    label: 34,
+    title: 112,
+    titleGap: 32,
+    avatar: 160,
+    name: 52,
+    role: 32,
+    site: 32,
+    host: 24,
+    big: 132,
+    small: 34,
+    meta: 54,
+    longest: 34,
+    statGap: 48,
+  },
+  '16x9': {
+    pad: 72,
+    label: 32,
+    title: 96,
+    titleGap: 24,
+    avatar: 180,
+    name: 64,
+    role: 34,
+    site: 36,
+    host: 26,
+    big: 140,
+    small: 34,
+    meta: 60,
+    longest: 34,
+    statGap: 56,
+  },
+  '9x16': {
+    pad: 110,
+    label: 38,
+    title: 140,
+    titleGap: 40,
+    avatar: 210,
+    name: 72,
+    role: 42,
+    site: 44,
+    host: 30,
+    big: 170,
+    small: 40,
+    meta: 76,
+    longest: 40,
+    statGap: 72,
+  },
+} as const;
+
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const data = parseRecapShareParams(url.searchParams);
   const { width, height } = SHARE_VARIANTS[data.variant];
   const { regular, bold } = await loadOgFonts();
   const avatar = await loadOgAvatar(data.avatar, false);
-  const compact = data.variant === '16x9';
-  const tall = data.variant === '9x16';
-  const avatarSize = tall ? 150 : compact ? 90 : 110;
-  const labelSize = tall ? 32 : compact ? 24 : 28;
-  const titleSize = tall ? 92 : compact ? 54 : 68;
-  const bigSize = tall ? 96 : compact ? 58 : 72;
-  const smallSize = tall ? 30 : compact ? 20 : 24;
-  const statGap = tall ? 54 : compact ? 16 : 26;
+  const wide = data.variant === '16x9';
+  const s = SIZES[data.variant];
   const siteHost = getSiteHost();
 
-  function bigStat(value: string, color: string) {
+  function statCell(
+    kind: 'big' | 'meta',
+    value: string,
+    label: string,
+    color: string,
+  ) {
     return (
       <div
         style={{
           display: 'flex',
-          fontSize: bigSize,
-          fontWeight: 700,
-          lineHeight: 1,
-          color,
+          flexDirection: 'column',
+          flex: 1,
+          minWidth: 0,
         }}
       >
-        {value}
+        <div
+          style={{
+            display: 'flex',
+            fontSize: kind === 'big' ? s.big : s.meta,
+            fontWeight: 700,
+            lineHeight: kind === 'big' ? 1 : 1.15,
+            color,
+          }}
+        >
+          {value}
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.small,
+            color: '#9aa8ba',
+            marginTop: 10,
+          }}
+        >
+          {label}
+        </div>
       </div>
     );
   }
 
-  function smallStat(text: string) {
-    return (
+  const header = (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div
         style={{
           display: 'flex',
-          fontSize: smallSize,
-          color: '#9aa8ba',
-          marginTop: 8,
+          fontSize: s.label,
+          fontWeight: 700,
+          letterSpacing: 6,
+          textTransform: 'uppercase',
+          color: '#f5b83d',
         }}
       >
-        {text}
+        Watching recap
       </div>
-    );
-  }
+      <div
+        style={{
+          display: 'flex',
+          marginTop: s.titleGap,
+          fontSize: s.title,
+          fontWeight: 700,
+          lineHeight: 1.1,
+        }}
+      >
+        My {data.periodLabel}
+      </div>
+    </div>
+  );
+
+  const siteBlock = (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        marginLeft: 'auto',
+        alignItems: 'flex-end',
+        flexShrink: 0,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          fontSize: s.site,
+          fontWeight: 700,
+          color: '#f5b83d',
+        }}
+      >
+        {SITE_NAME}
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          fontSize: s.host,
+          color: '#64748e',
+        }}
+      >
+        {siteHost}
+      </div>
+    </div>
+  );
+
+  const avatarRow = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={avatar}
+        alt=""
+        width={s.avatar}
+        height={s.avatar}
+        style={{
+          width: s.avatar,
+          height: s.avatar,
+          borderRadius: s.avatar / 2,
+          border: '4px solid rgba(245,184,61,0.6)',
+          objectFit: 'cover',
+        }}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.name,
+            fontWeight: 700,
+          }}
+        >
+          {data.name}
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.role,
+            color: '#9aa8ba',
+          }}
+        >
+          Watching recap
+        </div>
+      </div>
+      {siteBlock}
+    </div>
+  );
+
+  const statsGrid = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: s.statGap }}>
+      <div style={{ display: 'flex', gap: s.statGap }}>
+        {statCell(
+          'big',
+          String(data.seriesCount),
+          'series finished',
+          '#f5b83d',
+        )}
+        {statCell('big', `≈ ${data.hours}`, 'hours watched', '#2fbf71')}
+      </div>
+      <div style={{ display: 'flex', gap: s.statGap }}>
+        {statCell('meta', data.genre ?? '—', 'top genre', '#eef2f7')}
+        {statCell('meta', data.network ?? '—', 'top network', '#eef2f7')}
+      </div>
+    </div>
+  );
+
+  const statsList = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: s.statGap }}>
+      {statCell('big', String(data.seriesCount), 'series finished', '#f5b83d')}
+      {statCell('big', `≈ ${data.hours}`, 'hours watched', '#2fbf71')}
+      {statCell('meta', data.genre ?? '—', 'top genre', '#eef2f7')}
+      {statCell('meta', data.network ?? '—', 'top network', '#eef2f7')}
+    </div>
+  );
+
+  const longest =
+    data.longestHours !== null ? (
+      <div
+        style={{
+          display: 'flex',
+          fontSize: s.longest,
+          color: '#9aa8ba',
+        }}
+      >
+        Longest watch: ≈ {data.longestHours} hours
+      </div>
+    ) : null;
 
   return new ImageResponse(
     <div
@@ -58,205 +257,87 @@ export async function GET(request: Request): Promise<Response> {
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: tall ? 'center' : 'space-between',
-        gap: tall ? 80 : 0,
+        justifyContent: 'space-between',
         background:
           'linear-gradient(135deg, #2b2110 0%, #141922 55%, #0b2b1c 100%)',
         color: '#eef2f7',
         fontFamily: 'Poppins',
-        padding: tall ? 120 : compact ? 70 : 90,
+        padding: s.pad,
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div
-          style={{
-            display: 'flex',
-            fontSize: labelSize,
-            fontWeight: 700,
-            letterSpacing: tall ? 9 : 6,
-            textTransform: 'uppercase',
-            color: '#f5b83d',
-          }}
-        >
-          Watching recap
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            marginTop: tall ? 34 : compact ? 18 : 30,
-            fontSize: titleSize,
-            fontWeight: 700,
-            lineHeight: 1.1,
-            maxWidth: 1300,
-          }}
-        >
-          My {data.periodLabel}
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: tall ? 32 : 24,
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={avatar}
-          alt=""
-          width={avatarSize}
-          height={avatarSize}
-          style={{
-            width: avatarSize,
-            height: avatarSize,
-            borderRadius: avatarSize / 2,
-            border: '4px solid rgba(245,184,61,0.6)',
-            objectFit: 'cover',
-          }}
-        />
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {wide ? (
+        <>
           <div
             style={{
               display: 'flex',
-              fontSize: tall ? 48 : compact ? 30 : 34,
-              fontWeight: 700,
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
             }}
           >
-            {data.name}
+            {header}
+            {siteBlock}
           </div>
           <div
             style={{
               display: 'flex',
-              fontSize: smallSize,
-              color: '#9aa8ba',
+              flex: 1,
+              alignItems: 'center',
+              gap: 64,
             }}
           >
-            Watching recap
-          </div>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            marginLeft: 'auto',
-            alignItems: 'flex-end',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              fontSize: tall ? 36 : compact ? 24 : 28,
-              fontWeight: 700,
-              color: '#f5b83d',
-            }}
-          >
-            {SITE_NAME}
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              fontSize: tall ? 26 : 18,
-              color: '#64748e',
-            }}
-          >
-            {siteHost}
-          </div>
-        </div>
-      </div>
-
-      {compact ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ display: 'flex', gap: 30 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-              {bigStat(String(data.seriesCount), '#f5b83d')}
-              {smallStat('series finished')}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-              {bigStat(`≈ ${data.hours}`, '#2fbf71')}
-              {smallStat('hours watched')}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 20,
+                flexShrink: 0,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={avatar}
+                alt=""
+                width={s.avatar}
+                height={s.avatar}
+                style={{
+                  width: s.avatar,
+                  height: s.avatar,
+                  borderRadius: s.avatar / 2,
+                  border: '4px solid rgba(245,184,61,0.6)',
+                  objectFit: 'cover',
+                }}
+              />
               <div
                 style={{
                   display: 'flex',
-                  fontSize: 34,
+                  fontSize: s.name,
                   fontWeight: 700,
-                  color: '#eef2f7',
                 }}
               >
-                {data.genre ?? '—'}
+                {data.name}
               </div>
-              {smallStat('top genre')}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
               <div
                 style={{
                   display: 'flex',
-                  fontSize: 34,
-                  fontWeight: 700,
-                  color: '#eef2f7',
+                  fontSize: s.role,
+                  color: '#9aa8ba',
                 }}
               >
-                {data.network ?? '—'}
+                Watching recap
               </div>
-              {smallStat('top network')}
             </div>
+            <div style={{ display: 'flex', flex: 1 }}>{statsGrid}</div>
           </div>
-          {data.longestHours !== null ? (
-            <div style={{ display: 'flex', fontSize: 22, color: '#9aa8ba' }}>
-              Longest watch: ≈ {data.longestHours} hours
-            </div>
-          ) : null}
-        </div>
+          {longest}
+        </>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: statGap }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {bigStat(String(data.seriesCount), '#f5b83d')}
-            {smallStat('series finished')}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {bigStat(`≈ ${data.hours}`, '#2fbf71')}
-            {smallStat('hours watched')}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: bigSize / 2,
-                fontWeight: 700,
-                color: '#eef2f7',
-              }}
-            >
-              {data.genre ?? '—'}
-            </div>
-            {smallStat('top genre')}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: bigSize / 2,
-                fontWeight: 700,
-                color: '#eef2f7',
-              }}
-            >
-              {data.network ?? '—'}
-            </div>
-            {smallStat('top network')}
-          </div>
-          {data.longestHours !== null ? (
-            <div
-              style={{
-                display: 'flex',
-                fontSize: smallSize,
-                color: '#9aa8ba',
-              }}
-            >
-              Longest watch: ≈ {data.longestHours} hours
-            </div>
-          ) : null}
-        </div>
+        <>
+          {header}
+          {avatarRow}
+          {data.variant === '1x1' ? statsGrid : statsList}
+          {longest}
+        </>
       )}
     </div>,
     {
