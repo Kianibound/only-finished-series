@@ -10,7 +10,6 @@ import {
   fetchCurrentPuzzle,
   fetchPuzzleStats,
   guessPuzzle,
-  skipHint,
   suggestPuzzle,
   type CurrentPuzzleResponse,
   type GuessPuzzleResponse,
@@ -77,7 +76,6 @@ export function PuzzleGame({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [selected, setSelected] = useState<PuzzleSeriesSummary | null>(null);
   const [showMiss, setShowMiss] = useState(false);
-  const [missedHint, setMissedHint] = useState<number | null>(null);
   const [celebrationOpen, setCelebrationOpen] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const [reopenedShare, setReopenedShare] = useState<PendingShare | null>(null);
@@ -229,60 +227,6 @@ export function PuzzleGame({
     }
   }
 
-  async function handleSkip(): Promise<void> {
-    if (!data || busy) {
-      return;
-    }
-
-    setBusy(true);
-    setError(null);
-
-    try {
-      const result = await skipHint(data.puzzle.id, user ? null : guestToken);
-      setMissedHint(null);
-      setData((current) => {
-        if (!current) {
-          return current;
-        }
-
-        return {
-          ...current,
-          puzzle: {
-            ...current.puzzle,
-            clues: [...current.puzzle.clues, result.clue],
-          },
-          attempt: current.attempt
-            ? {
-                ...current.attempt,
-                turnsUsed: result.turnsUsed,
-                turnsLeft: result.turnsLeft,
-                hintsOpened: result.hintsOpened,
-                finished: result.finished,
-              }
-            : {
-                turnsUsed: result.turnsUsed,
-                turnsLeft: result.turnsLeft,
-                hintsOpened: result.hintsOpened,
-                solved: false,
-                points: 0,
-                finished: result.finished,
-                guessLog: [],
-              },
-        };
-      });
-
-      if (result.finished) {
-        onFinished?.();
-        setResultOpen(true);
-        await refresh();
-      }
-    } catch {
-      setError('Could not open that hint. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleGuess(): Promise<void> {
     if (!data || busy) {
       return;
@@ -331,11 +275,19 @@ export function PuzzleGame({
         return {
           ...current,
           answer: result.answer ?? current.answer,
+          puzzle: {
+            ...current.puzzle,
+            clues:
+              result.clue != null
+                ? [...current.puzzle.clues, result.clue]
+                : current.puzzle.clues,
+          },
           attempt: current.attempt
             ? {
                 ...current.attempt,
                 turnsUsed: result.turnsUsed,
                 turnsLeft: result.turnsLeft,
+                hintsOpened: result.hintsOpened,
                 solved: result.correct ? true : current.attempt.solved,
                 points: result.points ?? current.attempt.points,
                 finished: result.finished,
@@ -344,7 +296,7 @@ export function PuzzleGame({
             : {
                 turnsUsed: result.turnsUsed,
                 turnsLeft: result.turnsLeft,
-                hintsOpened: 0,
+                hintsOpened: result.hintsOpened,
                 solved: result.correct,
                 points: result.points ?? 0,
                 finished: result.finished,
@@ -359,7 +311,6 @@ export function PuzzleGame({
       setOpen(false);
 
       if (result.correct) {
-        setMissedHint(null);
         onSolved?.(result);
         if (result.finished) {
           onFinished?.();
@@ -369,11 +320,6 @@ export function PuzzleGame({
       } else {
         setShowMiss(true);
         window.setTimeout(() => setShowMiss(false), 1000);
-        setMissedHint(
-          data.attempt && data.attempt.hintsOpened > 0
-            ? data.attempt.hintsOpened - 1
-            : null,
-        );
 
         if (result.finished) {
           onFinished?.();
@@ -462,45 +408,24 @@ export function PuzzleGame({
         </div>
       </div>
 
-      <div className="mt-5 space-y-2">
-        <Card tone="success" padding="none" className="px-3 py-2.5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-700 bg-emerald-950 text-xs font-bold text-emerald-300">
-              i
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-emerald-200">
-                How to play
-              </p>
-              <MutedText className="mt-0.5">
-                Start with this guide, then open up to {totalHints} hints. Every
-                hint or guess costs one turn — solve earlier to keep more
-                points.
-              </MutedText>
-            </div>
-          </div>
-        </Card>
+      <MutedText className="mt-4">
+        5 guesses — a new hint appears after each miss. Solve earlier to keep
+        more points.
+      </MutedText>
 
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {Array.from({ length: totalHints }, (_, index) => {
           const unlocked = index < hintsOpened;
-          const missed = missedHint === index;
+          const newest = unlocked && index === hintsOpened - 1;
 
           return (
             <Card
               key={index}
-              tone={missed ? 'danger' : unlocked ? 'success' : 'default'}
+              tone={newest ? 'warning' : 'default'}
               padding="none"
-              className="flex items-start gap-3 px-3 py-2.5 transition"
+              className="flex items-start gap-2.5 px-3 py-2"
             >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
-                  missed
-                    ? 'border-red-700 bg-red-950 text-red-300'
-                    : unlocked
-                      ? 'border-emerald-700 bg-emerald-950 text-emerald-300'
-                      : 'border-zinc-700 bg-zinc-900 text-zinc-500'
-                }`}
-              >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-[11px] font-bold text-zinc-400">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -510,32 +435,22 @@ export function PuzzleGame({
                   </p>
                 ) : (
                   <p className="text-sm italic text-zinc-500">
-                    Hint locked — open it to reveal one clue.
+                    Hint {index + 1} — guess to reveal it.
                   </p>
                 )}
-                {missed ? (
-                  <span className="mt-1 inline-flex rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                    Missed
+                {newest ? (
+                  <span className="mt-1 inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                    New hint
                   </span>
                 ) : null}
               </div>
-              {!unlocked ? (
-                <button
-                  type="button"
-                  onClick={() => void handleSkip()}
-                  disabled={busy || finished || turnsLeft <= 0}
-                  className="shrink-0 rounded-lg border border-amber-700/60 px-2.5 py-1 text-[11px] font-semibold text-amber-300 transition hover:border-amber-500 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Open hint · −1 turn
-                </button>
-              ) : null}
             </Card>
           );
         })}
       </div>
 
       {!finished ? (
-        <div className="mt-5">
+        <div className="mt-4">
           <label
             className="text-sm font-medium text-zinc-300"
             htmlFor="puzzle-guess"
@@ -655,7 +570,7 @@ export function PuzzleGame({
       ) : null}
 
       {finished ? (
-        <Card className="mt-5">
+        <Card className="mt-4">
           <p
             className={`text-sm font-semibold ${
               solved ? 'text-emerald-300' : 'text-zinc-300'
@@ -667,13 +582,23 @@ export function PuzzleGame({
           </p>
 
           {solved ? (
-            <button
-              type="button"
-              onClick={() => setCelebrationOpen(true)}
-              className="mt-2 rounded-lg border border-emerald-700/60 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200"
-            >
-              Share your result
-            </button>
+            <div className="mt-4 rounded-xl border border-emerald-800/40 bg-emerald-950/15 p-4 text-center">
+              <p className="text-sm font-semibold text-zinc-100">
+                Share your results
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Your share card is ready — post it wherever you like.
+              </p>
+              <Button
+                variant="primary"
+                size="md"
+                type="button"
+                onClick={() => setCelebrationOpen(true)}
+                className="mt-3"
+              >
+                Share your result
+              </Button>
+            </div>
           ) : null}
 
           {answer ? (
@@ -791,14 +716,14 @@ export function PuzzleGame({
 
       {resultOpen && finished && !solved ? (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/80 px-4 py-8 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="puzzle-result-title"
           onClick={() => setResultOpen(false)}
         >
           <div
-            className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <Eyebrow>Weekly puzzle</Eyebrow>

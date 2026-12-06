@@ -205,6 +205,67 @@ describe('PuzzlesService', () => {
     );
   });
 
+  it('reveals the next hint on a wrong guess', async () => {
+    seriesFindUnique.mockImplementation(async (args: unknown) => {
+      const where = (args as { where: { tmdbId?: number; id?: number } }).where;
+
+      if (where.id === 42) {
+        return answer;
+      }
+
+      return { id: 7, tmdbId: 1, title: 'Something Else' };
+    });
+
+    const result = await service.guess(1, null, 3, { seriesId: 999 });
+
+    expect(result).toMatchObject({
+      correct: false,
+      points: null,
+      finished: false,
+      turnsUsed: 1,
+      turnsLeft: 4,
+      clue: 'clue 1',
+      hintsOpened: 1,
+    });
+    expect(attemptUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hintsOpened: 1, turnsUsed: 1 }),
+      }),
+    );
+  });
+
+  it('does not reveal a fifth hint on a wrong guess', async () => {
+    attemptFindUnique.mockResolvedValue({
+      id: 9,
+      turnsUsed: 3,
+      hintsOpened: 4,
+      solved: false,
+      points: 0,
+      finishedAt: null,
+      guessLog: [],
+    });
+    seriesFindUnique.mockImplementation(async (args: unknown) => {
+      const where = (args as { where: { tmdbId?: number; id?: number } }).where;
+
+      if (where.id === 42) {
+        return answer;
+      }
+
+      return { id: 7, tmdbId: 1, title: 'Something Else' };
+    });
+
+    const result = await service.guess(1, null, 3, { seriesId: 999 });
+
+    expect(result).toMatchObject({
+      correct: false,
+      finished: false,
+      turnsUsed: 4,
+      turnsLeft: 1,
+      clue: null,
+      hintsOpened: 4,
+    });
+  });
+
   it('rejects guesses on a closed puzzle', async () => {
     puzzleFindUnique.mockResolvedValue({
       ...puzzle,

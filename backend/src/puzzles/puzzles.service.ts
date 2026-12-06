@@ -358,11 +358,22 @@ export class PuzzlesService {
       log.push({ tmdbId: guessed.tmdbId, title: guessed.title, correct });
       const finished = correct || turnsUsed >= MAX_TURNS;
       const points = correct ? (POINTS_BY_TURN[turnsUsed - 1] ?? 0) : 0;
+      // A wrong guess reveals the next hint for free — hints never cost a
+      // turn, so the player always gets 5 guesses. The clue is the next
+      // unrevealed one; once all 4 hints are open there is nothing new.
+      const hintsOpened = correct
+        ? fresh.hintsOpened
+        : Math.min(fresh.hintsOpened + 1, TOTAL_HINTS);
+      const revealedClue =
+        !correct && hintsOpened > fresh.hintsOpened
+          ? (puzzle.clues[fresh.hintsOpened] ?? null)
+          : null;
 
       await tx.puzzleAttempt.update({
         where: { id: fresh.id },
         data: {
           turnsUsed,
+          hintsOpened,
           solved: correct,
           points: correct ? points : fresh.points,
           finishedAt: finished ? new Date() : null,
@@ -376,6 +387,8 @@ export class PuzzlesService {
         turnsLeft: MAX_TURNS - turnsUsed,
         points: correct ? points : null,
         finished,
+        clue: revealedClue,
+        hintsOpened,
         answer: finished
           ? await this.findSeriesSummary(puzzle.seriesId, tx)
           : null,

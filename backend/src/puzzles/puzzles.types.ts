@@ -44,6 +44,9 @@ export interface GuessPuzzleResponse {
   turnsLeft: number;
   points: number | null;
   finished: boolean;
+  /** The clue revealed by this wrong guess, or null if none was revealed. */
+  clue: string | null;
+  hintsOpened: number;
   answer: PuzzleSeriesSummary | null;
 }
 

@@ -201,14 +201,14 @@ export function PuzzleCelebration({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-8 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="puzzle-celebration-title"
       onClick={closeCelebration}
     >
       <div
-        className="relative my-auto w-full max-w-lg rounded-2xl border border-emerald-700/50 bg-zinc-950 p-5 shadow-2xl sm:p-6"
+        className="relative w-full max-w-lg rounded-2xl border border-emerald-700/50 bg-zinc-950 p-5 shadow-2xl sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -232,11 +232,11 @@ export function PuzzleCelebration({
         </button>
 
         <div className="text-center">
-          <span className="celeb-pop mx-auto flex h-24 w-24 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-950 text-emerald-400 shadow-lg shadow-emerald-950/60">
+          <span className="celeb-pop mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-950 text-emerald-400 shadow-lg shadow-emerald-950/60">
             <svg
               viewBox="0 0 24 24"
               aria-hidden="true"
-              className="h-12 w-12"
+              className="h-8 w-8"
               fill="none"
               stroke="currentColor"
               strokeWidth={2.6}
@@ -248,7 +248,7 @@ export function PuzzleCelebration({
           </span>
           <h2
             id="puzzle-celebration-title"
-            className="celeb-rise mt-4 text-2xl font-extrabold tracking-tight text-zinc-50 sm:text-3xl"
+            className="celeb-rise mt-3 text-xl font-extrabold tracking-tight text-zinc-50 sm:text-2xl"
           >
             You guessed it right!
           </h2>
@@ -265,9 +265,9 @@ export function PuzzleCelebration({
         </div>
 
         {previewFailed ? (
-          <PuzzleShareCard data={cardData} className="mt-5" />
+          <PuzzleShareCard data={cardData} className="mt-4" />
         ) : (
-          <div className="mt-5 flex justify-center">
+          <div className="mt-4 flex justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={previewPath}
@@ -276,12 +276,12 @@ export function PuzzleCelebration({
               width={SHARE_VARIANTS[previewVariant].width}
               height={SHARE_VARIANTS[previewVariant].height}
               onError={() => setFailedPreviewPath(previewPath)}
-              className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
+              className="max-h-[300px] w-auto max-w-full rounded-2xl border border-zinc-800"
             />
           </div>
         )}
 
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-3 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (
             <button
               key={network.id}
@@ -303,7 +303,7 @@ export function PuzzleCelebration({
           </p>
         ) : null}
 
-        <p className="mt-3 text-center text-[11px] text-zinc-600">
+        <p className="mt-2 text-center text-[11px] text-zinc-600">
           {buildCaption(cardData)}
         </p>
 

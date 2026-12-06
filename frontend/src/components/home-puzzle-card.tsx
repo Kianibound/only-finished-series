@@ -138,24 +138,24 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
 
       {open ? (
         <div
-          className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-8 backdrop-blur-sm"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Weekly puzzle"
           onClick={closeModal}
         >
+          <button
+            type="button"
+            onClick={closeModal}
+            aria-label="Close puzzle"
+            className="absolute right-4 top-4 z-10 rounded-lg border border-zinc-700 bg-zinc-950/90 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+          >
+            Close
+          </button>
           <div
-            className="relative my-auto w-full max-w-3xl"
+            className="w-full max-w-3xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label="Close puzzle"
-              className="absolute right-0 top-0 z-10 -translate-y-10 rounded-lg border border-zinc-700 bg-zinc-950/80 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
-            >
-              Close
-            </button>
             <PuzzleGame
               openCelebration={openCelebration}
               onSolved={() => setRefreshKey((current) => current + 1)}
