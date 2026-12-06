@@ -173,7 +173,7 @@ describe('DailyPickService', () => {
           series: {
             AND: [
               { genres: { some: { slug: 'animation' } } },
-              { originalLanguage: 'ja' },
+              { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
             ],
             watchedBy: { none: { userId: 7 } },
           },

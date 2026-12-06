@@ -250,7 +250,7 @@ export class DailyPickService {
             ? {
                 AND: [
                   { genres: { some: { slug: 'animation' } } },
-                  { originalLanguage: 'ja' },
+                  { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
                 ],
               }
             : dto.genre

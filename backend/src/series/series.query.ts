@@ -62,11 +62,23 @@ export function buildSeriesWhere(
 
       if (hasAnime) {
         genreFilters.push({ genres: { some: { slug: 'animation' } } });
-        genreFilters.push({ originalLanguage: 'ja' });
+        genreFilters.push({
+          OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }],
+        });
       } else {
         genreFilters.push({ genres: { some: { slug: 'animation' } } });
         genreFilters.push({
-          OR: [{ originalLanguage: { not: 'ja' } }, { originalLanguage: null }],
+          AND: [
+            {
+              OR: [
+                { originalLanguage: { not: 'ja' } },
+                { originalLanguage: null },
+              ],
+            },
+            {
+              OR: [{ originCountry: { not: 'JP' } }, { originCountry: null }],
+            },
+          ],
         });
       }
 

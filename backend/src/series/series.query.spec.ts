@@ -67,18 +67,28 @@ describe('buildSeriesWhere', () => {
 
     expect(where.AND).toEqual([
       { genres: { some: { slug: 'animation' } } },
-      { originalLanguage: 'ja' },
+      { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
     ]);
     expect(where.genres).toBeUndefined();
   });
 
-  it('filters Animation as non-Japanese or unknown-language animation', () => {
+  it('filters Animation as animation without Japanese origin', () => {
     const where = buildSeriesWhere({ genre: ['animation'] });
 
     expect(where.AND).toEqual([
       { genres: { some: { slug: 'animation' } } },
       {
-        OR: [{ originalLanguage: { not: 'ja' } }, { originalLanguage: null }],
+        AND: [
+          {
+            OR: [
+              { originalLanguage: { not: 'ja' } },
+              { originalLanguage: null },
+            ],
+          },
+          {
+            OR: [{ originCountry: { not: 'JP' } }, { originCountry: null }],
+          },
+        ],
       },
     ]);
   });
@@ -88,7 +98,7 @@ describe('buildSeriesWhere', () => {
 
     expect(where.AND).toEqual([
       { genres: { some: { slug: 'animation' } } },
-      { originalLanguage: 'ja' },
+      { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
     ]);
   });
 
@@ -98,7 +108,7 @@ describe('buildSeriesWhere', () => {
     expect(where.AND).toEqual([
       { genres: { some: { slug: { in: ['drama'] } } } },
       { genres: { some: { slug: 'animation' } } },
-      { originalLanguage: 'ja' },
+      { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
     ]);
   });
 });
