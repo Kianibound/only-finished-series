@@ -3,10 +3,12 @@ import { loadOgAvatar, loadOgFonts } from '@/lib/og-image';
 import {
   parseShareParams,
   SHARE_VARIANTS,
-  SHARE_TITLE,
   SITE_HOST,
   SITE_NAME,
+  shareHeadline,
 } from '@/lib/puzzle-share';
+
+const TOTAL_GUESSES = 5;
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -18,21 +20,36 @@ export async function GET(request: Request): Promise<Response> {
   const avatar = await loadOgAvatar(data.avatar, data.guest);
   const compact = data.variant === '16x9';
   const tall = data.variant === '9x16';
-  const avatarSize = tall ? 190 : compact ? 128 : 136;
-  const scoreSize = tall ? 150 : compact ? 104 : 116;
-  const totalSize = tall ? 132 : compact ? 92 : 100;
+  const avatarSize = tall ? 180 : compact ? 112 : 128;
+  const scoreSize = tall ? 140 : compact ? 96 : 108;
+  const totalSize = tall ? 124 : compact ? 84 : 92;
   const scoreLabelSize = tall ? 34 : 26;
   const cardPadding = tall ? '40px 36px' : compact ? '26px 32px' : '28px 32px';
-  const layoutGap = tall ? 100 : compact ? 48 : 52;
+  const layoutGap = tall ? 88 : compact ? 40 : 44;
   const canvasPadding = tall ? 110 : compact ? 64 : 80;
   const eyebrowSize = tall ? 38 : compact ? 30 : 32;
-  const titleSize = tall ? 110 : compact ? 84 : 92;
+  const titleSize = tall ? 104 : compact ? 68 : 80;
   const titleMarginTop = tall ? 36 : compact ? 22 : 24;
   const nameSize = tall ? 56 : compact ? 46 : 44;
   const roleSize = tall ? 32 : 26;
-  const siteSize = tall ? 44 : 32;
+  const siteSize = tall ? 44 : compact ? 30 : 32;
   const hostSize = tall ? 30 : 22;
-  const watchedSize = tall ? 32 : 24;
+  const inviteSize = tall ? 36 : compact ? 24 : 26;
+  const pathCircle = tall ? 96 : compact ? 64 : 76;
+  const pathNumberSize = Math.round(pathCircle * 0.42);
+  const checkWidth = Math.round(pathCircle * 0.46);
+  const checkHeight = Math.round(pathCircle * 0.26);
+  const checkThickness = Math.max(4, Math.round(pathCircle * 0.09));
+
+  const steps = Array.from({ length: TOTAL_GUESSES }, (_, index) => {
+    const guess = index + 1;
+    return {
+      guess,
+      isSolved: data.solvedOn !== null && guess === data.solvedOn,
+      isMissed: data.solvedOn === null || guess < data.solvedOn,
+      connectorDone: data.solvedOn !== null && guess < data.solvedOn,
+    };
+  });
 
   return new ImageResponse(
     <div
@@ -73,7 +90,7 @@ export async function GET(request: Request): Promise<Response> {
             maxWidth: 1300,
           }}
         >
-          {SHARE_TITLE}
+          {shareHeadline(data.solvedOn)}
         </div>
       </div>
 
@@ -114,34 +131,72 @@ export async function GET(request: Request): Promise<Response> {
             {data.guest ? 'Guest player' : 'Puzzle player'}
           </div>
         </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            marginLeft: 'auto',
-            alignItems: 'flex-end',
-          }}
-        >
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        {steps.map((step, index) => (
           <div
+            key={step.guess}
             style={{
               display: 'flex',
-              fontSize: siteSize,
-              fontWeight: 700,
-              color: '#f5b83d',
+              flex: index < TOTAL_GUESSES - 1 ? 1 : 0,
+              alignItems: 'center',
             }}
           >
-            {SITE_NAME}
+            <div
+              style={{
+                display: 'flex',
+                width: pathCircle,
+                height: pathCircle,
+                borderRadius: pathCircle / 2,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                background: step.isSolved
+                  ? '#10b981'
+                  : step.isMissed
+                    ? '#27272a'
+                    : 'transparent',
+                border:
+                  step.isSolved || step.isMissed ? 'none' : '2px solid #3f3f46',
+              }}
+            >
+              {step.isSolved ? (
+                <div
+                  style={{
+                    width: checkWidth,
+                    height: checkHeight,
+                    borderLeft: `${checkThickness}px solid #fff`,
+                    borderBottom: `${checkThickness}px solid #fff`,
+                    transform: 'rotate(-45deg)',
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    fontSize: pathNumberSize,
+                    fontWeight: 700,
+                    color: step.isMissed ? '#fca5a5' : '#71717a',
+                  }}
+                >
+                  {step.isMissed ? '×' : step.guess}
+                </div>
+              )}
+            </div>
+            {index < TOTAL_GUESSES - 1 ? (
+              <div
+                style={{
+                  flex: 1,
+                  height: 4,
+                  background: step.connectorDone
+                    ? 'rgba(16,185,129,0.7)'
+                    : '#27272a',
+                }}
+              />
+            ) : null}
           </div>
-          <div
-            style={{
-              display: 'flex',
-              fontSize: hostSize,
-              color: '#64748e',
-            }}
-          >
-            {SITE_HOST}
-          </div>
-        </div>
+        ))}
       </div>
 
       <div style={{ display: 'flex', gap: tall ? 32 : 24 }}>
@@ -218,18 +273,47 @@ export async function GET(request: Request): Promise<Response> {
         ) : null}
       </div>
 
-      {!data.guest && data.watchedHours !== null ? (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderTop: '1px solid rgba(148,163,184,0.25)',
+          paddingTop: tall ? 28 : 18,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div
+            style={{
+              display: 'flex',
+              fontSize: siteSize,
+              fontWeight: 700,
+              color: '#f5b83d',
+            }}
+          >
+            {SITE_NAME}
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              fontSize: hostSize,
+              color: '#64748e',
+            }}
+          >
+            {SITE_HOST}
+          </div>
+        </div>
         <div
           style={{
             display: 'flex',
-            fontSize: watchedSize,
-            color: '#64748e',
+            fontSize: inviteSize,
+            fontWeight: 700,
+            color: '#eef2f7',
           }}
         >
-          I&apos;ve watched ≈ {data.watchedHours.toLocaleString('en-US')} hours
-          so far
+          Can you crack it? Play this week&apos;s puzzle
         </div>
-      ) : null}
+      </div>
     </div>,
     {
       width,

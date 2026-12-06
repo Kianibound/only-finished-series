@@ -1,7 +1,7 @@
 import {
   SITE_HOST,
   SITE_NAME,
-  SHARE_TITLE,
+  shareHeadline,
   type ShareCardData,
 } from '@/lib/puzzle-share';
 import { Card, Eyebrow } from '@/components/ui';
@@ -9,6 +9,69 @@ import { Card, Eyebrow } from '@/components/ui';
 interface PuzzleShareCardProps {
   data: ShareCardData;
   className?: string;
+}
+
+const TOTAL_GUESSES = 5;
+
+function GuessPath({ solvedOn }: { solvedOn: number | null }) {
+  return (
+    <div
+      className="flex items-center"
+      role="img"
+      aria-label={
+        solvedOn === null
+          ? 'All 5 guesses missed'
+          : `Solved on guess ${solvedOn} of 5`
+      }
+    >
+      {Array.from({ length: TOTAL_GUESSES }, (_, index) => {
+        const guess = index + 1;
+        const isSolved = solvedOn !== null && guess === solvedOn;
+        const isMissed = solvedOn === null || guess < solvedOn;
+        const connectorDone = solvedOn !== null && guess < solvedOn;
+
+        return (
+          <div key={guess} className="flex flex-1 items-center last:flex-none">
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                isSolved
+                  ? 'bg-emerald-500 text-white'
+                  : isMissed
+                    ? 'bg-zinc-800 text-red-300'
+                    : 'border border-zinc-700 text-zinc-500'
+              }`}
+            >
+              {isSolved ? (
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              ) : isMissed ? (
+                '×'
+              ) : (
+                guess
+              )}
+            </span>
+            {guess < TOTAL_GUESSES ? (
+              <span
+                className={`h-0.5 flex-1 ${
+                  connectorDone ? 'bg-emerald-500/70' : 'bg-zinc-800'
+                }`}
+              />
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function PuzzleShareCard({
@@ -26,7 +89,7 @@ export function PuzzleShareCard({
     >
       <Eyebrow>Weekly puzzle</Eyebrow>
       <p className="mt-1 text-2xl font-extrabold leading-tight text-zinc-50">
-        {SHARE_TITLE}
+        {shareHeadline(data.solvedOn)}
       </p>
 
       <div className="mt-4 flex items-center gap-3">
@@ -42,10 +105,10 @@ export function PuzzleShareCard({
             {data.guest ? 'Guest player' : 'Puzzle player'}
           </p>
         </div>
-        <div className="ml-auto text-right">
-          <p className="text-xs font-bold text-amber-300">{SITE_NAME}</p>
-          <p className="text-[10px] text-zinc-500">{SITE_HOST}</p>
-        </div>
+      </div>
+
+      <div className="mt-4">
+        <GuessPath solvedOn={data.solvedOn} />
       </div>
 
       <div className="mt-4 flex gap-2">
@@ -73,12 +136,13 @@ export function PuzzleShareCard({
         ) : null}
       </div>
 
-      {!data.guest && data.watchedHours !== null ? (
-        <p className="mt-3 text-[11px] text-zinc-500">
-          I&apos;ve watched ≈ {data.watchedHours.toLocaleString('en-US')} hours
-          so far
+      <div className="mt-4 border-t border-zinc-800 pt-3">
+        <p className="text-xs font-bold text-amber-300">{SITE_NAME}</p>
+        <p className="text-[10px] text-zinc-500">{SITE_HOST}</p>
+        <p className="mt-1 text-xs font-medium text-zinc-300">
+          Can you crack it? Play this week&apos;s puzzle.
         </p>
-      ) : null}
+      </div>
     </div>
   );
 }

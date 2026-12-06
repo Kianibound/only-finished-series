@@ -683,6 +683,7 @@ export function PuzzleGame({
         total={
           stats?.totalPoints ?? attempt?.points ?? reopenedShare?.points ?? 0
         }
+        solvedOn={attempt?.solved ? attempt.turnsUsed : null}
         guest={!user}
         user={user}
         watchedHours={watchedHours}

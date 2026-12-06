@@ -31,6 +31,8 @@ interface PuzzleCelebrationProps {
   puzzleNumber: number;
   points: number;
   total: number | null;
+  /** The guess (1-5) that solved the puzzle, or null for a loss. */
+  solvedOn: number | null;
   guest: boolean;
   user: UserProfile | null;
   watchedHours: number | null;
@@ -43,6 +45,7 @@ export function PuzzleCelebration({
   puzzleNumber,
   points,
   total,
+  solvedOn,
   guest,
   user,
   watchedHours,
@@ -69,9 +72,10 @@ export function PuzzleCelebration({
           ? avatarUrl(user.id, user.avatar?.version)
           : null,
       watchedHours: guest ? null : watchedHours,
+      solvedOn,
       variant: '1x1' as const,
     }),
-    [guest, points, puzzleNumber, total, user, watchedHours],
+    [guest, points, puzzleNumber, solvedOn, total, user, watchedHours],
   );
 
   // The preview is "failed" only for the exact image path that failed, so a

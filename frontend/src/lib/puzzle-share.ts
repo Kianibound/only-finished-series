@@ -36,6 +36,8 @@ export interface ShareCardData {
   name: string | null;
   avatar: string | null;
   watchedHours: number | null;
+  /** The guess (1-5) that solved the puzzle, or null for a loss. */
+  solvedOn: number | null;
   variant: ShareVariant;
 }
 
@@ -69,6 +71,12 @@ export function parseShareParams(params: URLSearchParams): ShareCardData {
       ? rawAvatar
       : null;
   const rawTotal = params.get('tot');
+  const rawSolved = params.get('s');
+  const solvedNum = rawSolved === null ? NaN : Number(rawSolved);
+  const solvedOn =
+    Number.isFinite(solvedNum) && solvedNum >= 1 && solvedNum <= 5
+      ? Math.floor(solvedNum)
+      : null;
 
   return {
     guest: params.get('g') === '1' || !name,
@@ -79,6 +87,7 @@ export function parseShareParams(params: URLSearchParams): ShareCardData {
     avatar,
     watchedHours:
       params.get('h') === null ? null : clampInt(params.get('h'), 0, 1_000_000),
+    solvedOn,
     variant,
   };
 }
@@ -110,6 +119,10 @@ export function shareParams(
     params.set('h', String(data.watchedHours));
   }
 
+  if (data.solvedOn !== null) {
+    params.set('s', String(data.solvedOn));
+  }
+
   return params.toString();
 }
 
@@ -125,6 +138,18 @@ export function sharePagePath(
   variant: ShareVariant,
 ): string {
   return `/puzzles/share?${shareParams(data, variant)}`;
+}
+
+export function ordinal(n: number): string {
+  const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+  return `${n}${suffix}`;
+}
+
+/** The card headline: a win names the solving guess, a loss invites a retry. */
+export function shareHeadline(solvedOn: number | null): string {
+  return solvedOn === null
+    ? 'Out of guesses — can you crack it?'
+    : `Cracked it on my ${ordinal(solvedOn)} guess!`;
 }
 
 export function buildCaption(
