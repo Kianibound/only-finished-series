@@ -11,8 +11,10 @@ import {
 
 const TOTAL_GUESSES = 5;
 
-// Sizes per variant, tuned so the vertical stack (header, avatar, headline,
-// guess trail, scores, banner) fills each canvas.
+// Sizes per variant. 1:1 and 9:16 are tall, so they use a vertical stack.
+// 16:9 is wide and short (1600x900), so it uses a horizontal two-column
+// layout (info on the left, guess trail on the right) with much bigger
+// fonts — a vertical stack in that canvas squeezes everything tiny.
 const SIZES = {
   '1x1': {
     pad: 48,
@@ -34,23 +36,23 @@ const SIZES = {
     gap: 22,
   },
   '16x9': {
-    pad: 36,
-    logo: 56,
-    wordmark: 32,
-    week: 24,
-    avatar: 76,
-    name: 32,
-    role: 22,
-    headline: 36,
-    circle: 44,
-    num: 19,
-    guessText: 30,
-    rowGap: 12,
-    scoreNum: 44,
-    scoreLabel: 16,
-    bannerText: 24,
-    pill: 20,
-    gap: 16,
+    pad: 64,
+    logo: 72,
+    wordmark: 42,
+    week: 30,
+    avatar: 128,
+    name: 54,
+    role: 32,
+    headline: 56,
+    circle: 72,
+    num: 32,
+    guessText: 38,
+    rowGap: 24,
+    scoreNum: 72,
+    scoreLabel: 24,
+    bannerText: 36,
+    pill: 30,
+    gap: 32,
   },
   '9x16': {
     pad: 64,
@@ -72,6 +74,12 @@ const SIZES = {
     gap: 40,
   },
 } as const;
+
+// Width of the guess-trail column in the 16:9 two-column layout. The
+// longest trail row ("Guess 1 — miss, hint 1 opens") needs ~640px at the
+// 16:9 guessText size; 700 leaves slack so it never wraps.
+const WIDE_TRAIL_WIDTH = 700;
+const WIDE_COLUMN_GAP = 56;
 
 // The real site logo (frontend/public/logo.svg, the retro TV) as inline SVG
 // — satori renders it directly, so the OG image needs no raster asset.
@@ -153,6 +161,7 @@ export async function GET(request: Request): Promise<Response> {
   const displayName = data.guest ? name : data.name ? `@${data.name}` : name;
   const avatar = await loadOgAvatar(data.avatar, data.guest);
   const s = SIZES[data.variant];
+  const isWide = data.variant === '16x9';
   const rows = guessTrail(data.solvedOn);
 
   // The trail's vertical connector: a solid line from the first circle down
@@ -179,232 +188,263 @@ export async function GET(request: Request): Promise<Response> {
   const bannerPaddingY = Math.round(s.bannerText * 0.55);
   const bannerPaddingX = Math.round(s.bannerText * 0.75);
 
-  return new ImageResponse(
+  const header = (
     <div
       style={{
-        width: '100%',
-        height: '100%',
         display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        gap: s.gap,
-        background: '#0a0a0a',
-        color: '#eef2f7',
-        fontFamily: 'Poppins',
-        padding: s.pad,
+        alignItems: 'center',
+        justifyContent: 'space-between',
       }}
     >
+      <div style={{ display: 'flex', alignItems: 'center', gap: s.pad / 3 }}>
+        <LogoMark size={s.logo} />
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.wordmark,
+            fontWeight: 700,
+            letterSpacing: 2,
+          }}
+        >
+          <span style={{ color: '#fafafa' }}>{`${wordmark[0] ?? ''} `}</span>
+          <span style={{ color: '#f5b83d' }}>{`${wordmark[1] ?? ''} `}</span>
+          <span style={{ color: '#fafafa' }}>{wordmark[2] ?? ''}</span>
+        </div>
+      </div>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          border: '2px solid #3f3f46',
+          borderRadius: 999,
+          padding: `${Math.round(s.week * 0.25)}px ${Math.round(s.week * 0.55)}px`,
+          fontSize: s.week,
+          fontWeight: 700,
+          color: '#fafafa',
+          letterSpacing: 1,
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: s.pad / 3 }}>
-          <LogoMark size={s.logo} />
-          <div
-            style={{
-              display: 'flex',
-              fontSize: s.wordmark,
-              fontWeight: 700,
-              letterSpacing: 2,
-            }}
-          >
-            <span style={{ color: '#fafafa' }}>{`${wordmark[0] ?? ''} `}</span>
-            <span style={{ color: '#f5b83d' }}>{`${wordmark[1] ?? ''} `}</span>
-            <span style={{ color: '#fafafa' }}>{wordmark[2] ?? ''}</span>
-          </div>
+        WEEK {data.puzzleNumber}
+      </div>
+    </div>
+  );
+
+  const avatarRow = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: s.pad / 2.4 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={avatar}
+        alt=""
+        width={s.avatar}
+        height={s.avatar}
+        style={{
+          width: s.avatar,
+          height: s.avatar,
+          borderRadius: s.avatar / 2,
+          border: '4px solid rgba(245,184,61,0.6)',
+          objectFit: 'cover',
+          flexShrink: 0,
+        }}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.name,
+            fontWeight: 700,
+          }}
+        >
+          {displayName}
         </div>
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
-            border: '2px solid #3f3f46',
-            borderRadius: 999,
-            padding: `${Math.round(s.week * 0.25)}px ${Math.round(s.week * 0.55)}px`,
-            fontSize: s.week,
-            fontWeight: 700,
-            color: '#fafafa',
-            letterSpacing: 1,
-            flexShrink: 0,
+            fontSize: s.role,
+            color: '#9aa8ba',
           }}
         >
-          WEEK {data.puzzleNumber}
+          {data.guest ? 'Guest player' : 'Puzzle player'} · Week{' '}
+          {data.puzzleNumber}
         </div>
       </div>
+    </div>
+  );
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: s.pad / 2.4 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={avatar}
-          alt=""
-          width={s.avatar}
-          height={s.avatar}
+  const headline = (
+    <div
+      style={{
+        display: 'flex',
+        fontSize: s.headline,
+        fontWeight: 700,
+        lineHeight: 1.15,
+      }}
+    >
+      {shareHeadline(data.solvedOn)}
+    </div>
+  );
+
+  const trail = (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        position: 'relative',
+        gap: s.rowGap,
+      }}
+    >
+      {solidHeight > 0 ? (
+        <div
           style={{
-            width: s.avatar,
-            height: s.avatar,
-            borderRadius: s.avatar / 2,
-            border: '4px solid rgba(245,184,61,0.6)',
-            objectFit: 'cover',
-            flexShrink: 0,
+            position: 'absolute',
+            left: lineX,
+            top: Math.round(s.circle / 2),
+            width: 2,
+            height: solidHeight,
+            background: '#27272a',
           }}
         />
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+      ) : null}
+      {dashedHeight > 0 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: lineX,
+            top: dashedTop,
+            width: 0,
+            height: dashedHeight,
+            borderLeft: '2px dashed #3f3f46',
+          }}
+        />
+      ) : null}
+      {rows.map((row) => (
+        <div
+          key={row.guess}
+          style={{ display: 'flex', alignItems: 'center', gap: 16 }}
+        >
           <div
             style={{
               display: 'flex',
-              fontSize: s.name,
-              fontWeight: 700,
+              width: s.circle,
+              height: s.circle,
+              borderRadius: s.circle / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              background:
+                row.kind === 'solved'
+                  ? '#10b981'
+                  : row.kind === 'missed'
+                    ? '#27272a'
+                    : 'transparent',
+              border: row.kind === 'unused' ? '2px dashed #3f3f46' : 'none',
+              boxShadow:
+                row.kind === 'solved'
+                  ? '0 0 0 8px rgba(16,185,129,0.22)'
+                  : 'none',
             }}
           >
-            {displayName}
+            {row.kind === 'solved' ? (
+              <div
+                style={{
+                  width: checkWidth,
+                  height: checkHeight,
+                  borderLeft: `${checkThickness}px solid #fff`,
+                  borderBottom: `${checkThickness}px solid #fff`,
+                  transform: 'rotate(-45deg)',
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  display: 'flex',
+                  fontSize: s.num,
+                  fontWeight: 700,
+                  color: row.kind === 'missed' ? '#a1a1aa' : '#52525b',
+                }}
+              >
+                {row.guess}
+              </div>
+            )}
           </div>
           <div
             style={{
               display: 'flex',
-              fontSize: s.role,
-              color: '#9aa8ba',
+              fontSize: s.guessText,
+              lineHeight: 1.2,
             }}
           >
-            {data.guest ? 'Guest player' : 'Puzzle player'} · Week{' '}
-            {data.puzzleNumber}
+            <span
+              style={{
+                fontWeight: 700,
+                color:
+                  row.kind === 'solved'
+                    ? '#fafafa'
+                    : row.kind === 'missed'
+                      ? '#a1a1aa'
+                      : '#52525b',
+              }}
+            >
+              {`Guess ${row.guess}`}
+            </span>
+            <span
+              style={{
+                fontWeight: row.kind === 'solved' ? 700 : 400,
+                color:
+                  row.kind === 'solved'
+                    ? '#10b981'
+                    : row.kind === 'missed'
+                      ? '#71717a'
+                      : '#52525b',
+              }}
+            >
+              {` — ${row.description}`}
+            </span>
           </div>
         </div>
-      </div>
+      ))}
+    </div>
+  );
 
-      <div
-        style={{
-          display: 'flex',
-          fontSize: s.headline,
-          fontWeight: 700,
-          lineHeight: 1.15,
-        }}
-      >
-        {shareHeadline(data.solvedOn)}
-      </div>
-
+  const scores = (
+    <div style={{ display: 'flex', gap: 16 }}>
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
-          position: 'relative',
-          gap: s.rowGap,
+          flex: 1,
+          alignItems: 'center',
+          background: '#1a1a1d',
+          borderRadius: 18,
+          padding: `${boxPadding}px 16px`,
         }}
       >
-        {solidHeight > 0 ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: lineX,
-              top: Math.round(s.circle / 2),
-              width: 2,
-              height: solidHeight,
-              background: '#27272a',
-            }}
-          />
-        ) : null}
-        {dashedHeight > 0 ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: lineX,
-              top: dashedTop,
-              width: 0,
-              height: dashedHeight,
-              borderLeft: '2px dashed #3f3f46',
-            }}
-          />
-        ) : null}
-        {rows.map((row) => (
-          <div
-            key={row.guess}
-            style={{ display: 'flex', alignItems: 'center', gap: 16 }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                width: s.circle,
-                height: s.circle,
-                borderRadius: s.circle / 2,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                background:
-                  row.kind === 'solved'
-                    ? '#10b981'
-                    : row.kind === 'missed'
-                      ? '#27272a'
-                      : 'transparent',
-                border: row.kind === 'unused' ? '2px dashed #3f3f46' : 'none',
-                boxShadow:
-                  row.kind === 'solved'
-                    ? '0 0 0 8px rgba(16,185,129,0.22)'
-                    : 'none',
-              }}
-            >
-              {row.kind === 'solved' ? (
-                <div
-                  style={{
-                    width: checkWidth,
-                    height: checkHeight,
-                    borderLeft: `${checkThickness}px solid #fff`,
-                    borderBottom: `${checkThickness}px solid #fff`,
-                    transform: 'rotate(-45deg)',
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    display: 'flex',
-                    fontSize: s.num,
-                    fontWeight: 700,
-                    color: row.kind === 'missed' ? '#a1a1aa' : '#52525b',
-                  }}
-                >
-                  {row.guess}
-                </div>
-              )}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: s.guessText,
-                lineHeight: 1.2,
-              }}
-            >
-              <span
-                style={{
-                  fontWeight: 700,
-                  color:
-                    row.kind === 'solved'
-                      ? '#fafafa'
-                      : row.kind === 'missed'
-                        ? '#a1a1aa'
-                        : '#52525b',
-                }}
-              >
-                {`Guess ${row.guess}`}
-              </span>
-              <span
-                style={{
-                  fontWeight: row.kind === 'solved' ? 700 : 400,
-                  color:
-                    row.kind === 'solved'
-                      ? '#10b981'
-                      : row.kind === 'missed'
-                        ? '#71717a'
-                        : '#52525b',
-                }}
-              >
-                {` — ${row.description}`}
-              </span>
-            </div>
-          </div>
-        ))}
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.scoreNum,
+            fontWeight: 700,
+            color: '#f5b83d',
+            lineHeight: 1,
+          }}
+        >
+          {data.points}
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: s.scoreLabel,
+            fontWeight: 600,
+            letterSpacing: 1,
+            color: '#71717a',
+            marginTop: 8,
+          }}
+        >
+          THIS WEEK
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 16 }}>
+      {!data.guest && data.total !== null ? (
         <div
           style={{
             display: 'flex',
@@ -421,11 +461,11 @@ export async function GET(request: Request): Promise<Response> {
               display: 'flex',
               fontSize: s.scoreNum,
               fontWeight: 700,
-              color: '#f5b83d',
+              color: '#fafafa',
               lineHeight: 1,
             }}
           >
-            {data.points}
+            {data.total.toLocaleString('en-US')}
           </div>
           <div
             style={{
@@ -437,87 +477,113 @@ export async function GET(request: Request): Promise<Response> {
               marginTop: 8,
             }}
           >
-            THIS WEEK
+            TOTAL SCORE
           </div>
         </div>
+      ) : null}
+    </div>
+  );
 
-        {!data.guest && data.total !== null ? (
+  const banner = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 20,
+        background: '#f5b83d',
+        borderRadius: 20,
+        padding: `${bannerPaddingY}px ${bannerPaddingX}px`,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flex: 1,
+          fontSize: s.bannerText,
+          fontWeight: 700,
+          color: '#111111',
+          lineHeight: 1.25,
+        }}
+      >
+        Follow my trail — or beat it. Play the puzzle
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          background: '#000000',
+          color: '#f5b83d',
+          borderRadius: 999,
+          padding: `${Math.round(s.pill * 0.35)}px ${Math.round(s.pill * 0.7)}px`,
+          fontSize: s.pill,
+          fontWeight: 700,
+          flexShrink: 0,
+        }}
+      >
+        {SITE_HOST}
+      </div>
+    </div>
+  );
+
+  return new ImageResponse(
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        gap: s.gap,
+        background: '#0a0a0a',
+        color: '#eef2f7',
+        fontFamily: 'Poppins',
+        padding: s.pad,
+      }}
+    >
+      {header}
+      {isWide ? (
+        <div
+          style={{
+            display: 'flex',
+            gap: WIDE_COLUMN_GAP,
+            flex: 1,
+            alignItems: 'center',
+          }}
+        >
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
+              gap: s.gap,
               flex: 1,
-              alignItems: 'center',
-              background: '#1a1a1d',
-              borderRadius: 18,
-              padding: `${boxPadding}px 16px`,
+              justifyContent: 'center',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                fontSize: s.scoreNum,
-                fontWeight: 700,
-                color: '#fafafa',
-                lineHeight: 1,
-              }}
-            >
-              {data.total.toLocaleString('en-US')}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                fontSize: s.scoreLabel,
-                fontWeight: 600,
-                letterSpacing: 1,
-                color: '#71717a',
-                marginTop: 8,
-              }}
-            >
-              TOTAL SCORE
-            </div>
+            {avatarRow}
+            {headline}
+            {scores}
           </div>
-        ) : null}
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 20,
-          background: '#f5b83d',
-          borderRadius: 20,
-          padding: `${bannerPaddingY}px ${bannerPaddingX}px`,
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flex: 1,
-            fontSize: s.bannerText,
-            fontWeight: 700,
-            color: '#111111',
-            lineHeight: 1.25,
-          }}
-        >
-          Follow my trail — or beat it. Play the puzzle
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              width: WIDE_TRAIL_WIDTH,
+              flexShrink: 0,
+            }}
+          >
+            {trail}
+          </div>
         </div>
-        <div
-          style={{
-            display: 'flex',
-            background: '#000000',
-            color: '#f5b83d',
-            borderRadius: 999,
-            padding: `${Math.round(s.pill * 0.35)}px ${Math.round(s.pill * 0.7)}px`,
-            fontSize: s.pill,
-            fontWeight: 700,
-            flexShrink: 0,
-          }}
-        >
-          {SITE_HOST}
-        </div>
-      </div>
+      ) : (
+        <>
+          {avatarRow}
+          {headline}
+          {trail}
+          {scores}
+        </>
+      )}
+      {banner}
     </div>,
     {
       width,
