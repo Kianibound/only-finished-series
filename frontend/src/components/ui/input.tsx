@@ -30,7 +30,8 @@ function fieldClasses(
   return `${fieldBase} ${fieldFocus[tone]} ${fieldSizes[size]}${className ? ` ${className}` : ''}`;
 }
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: FieldSize;
   tone?: FieldTone;
 }
@@ -60,7 +61,8 @@ export function Textarea({
   );
 }
 
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+export interface SelectProps
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
   size?: FieldSize;
   tone?: FieldTone;
 }
