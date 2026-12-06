@@ -15,6 +15,7 @@ import {
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { Toast } from '@/components/toast';
 import {
   Badge,
   Button,
@@ -73,6 +74,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
     null,
   );
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [deletedToastVisible, setDeletedToastVisible] = useState(false);
 
   const load = useCallback(
     async (nextPage: number) => {
@@ -144,12 +146,17 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
         method: 'DELETE',
       });
       await load(page);
+      setDeletedToastVisible(true);
     } catch {
       setError('Could not delete the comment.');
     } finally {
       setBusyId(null);
     }
   }
+
+  const dismissDeletedToast = useCallback(() => {
+    setDeletedToastVisible(false);
+  }, []);
 
   function commentSnippet(body: string): string {
     const text = body.replace(/\s+/g, ' ').trim();
@@ -440,6 +447,12 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
           setDeleteTarget(null);
           void remove(target);
         }}
+      />
+
+      <Toast
+        open={deletedToastVisible}
+        message="Comment deleted"
+        onDismiss={dismissDeletedToast}
       />
     </>
   );

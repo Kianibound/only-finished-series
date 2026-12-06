@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -21,6 +21,7 @@ import type {
 import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { Toast } from '@/components/toast';
 import { UserAvatar } from '@/components/user-avatar';
 import {
   Badge,
@@ -364,6 +365,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [deletedToastVisible, setDeletedToastVisible] = useState(false);
   const [reportedIds, setReportedIds] = useState<Record<number, true>>({});
   const [reportingId, setReportingId] = useState<number | null>(null);
   const [voteState, setVoteState] = useState<{
@@ -623,6 +625,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
       );
       setTotal((current) => Math.max(0, current - 1));
       setPendingDeleteId(null);
+      setDeletedToastVisible(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         setComments((current) =>
@@ -630,6 +633,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
         );
         setTotal((current) => Math.max(0, current - 1));
         setPendingDeleteId(null);
+        setDeletedToastVisible(true);
       } else {
         setError(actionErrorMessage(error));
       }
@@ -637,6 +641,10 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
       setDeletingId(null);
     }
   }
+
+  const dismissDeletedToast = useCallback(() => {
+    setDeletedToastVisible(false);
+  }, []);
 
   async function handleLoadMore() {
     setLoadingMore(true);
@@ -814,6 +822,12 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
           void confirmDelete();
         }}
         onCancel={() => setPendingDeleteId(null)}
+      />
+
+      <Toast
+        open={deletedToastVisible}
+        message="Comment deleted"
+        onDismiss={dismissDeletedToast}
       />
     </section>
   );

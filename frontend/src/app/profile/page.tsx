@@ -10,6 +10,7 @@ import type { UserProfile } from '@/lib/api-client';
 import { AuthBackground } from '@/components/auth-background';
 import { AvatarPicker } from '@/components/avatar-picker';
 import { AvatarUpdatedToast } from '@/components/avatar-updated-toast';
+import { Toast } from '@/components/toast';
 import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
 import { ConfirmModal } from '@/components/confirm-modal';
@@ -286,6 +287,8 @@ function ProfileContent() {
   const [puzzleStatsVersion, setPuzzleStatsVersion] = useState(0);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarToastVisible, setAvatarToastVisible] = useState(false);
+  const [commentDeletedToastVisible, setCommentDeletedToastVisible] =
+    useState(false);
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   function selectTab(tab: ProfileTab): void {
@@ -378,6 +381,10 @@ function ProfileContent() {
 
   const dismissAvatarToast = useCallback(() => {
     setAvatarToastVisible(false);
+  }, []);
+
+  const dismissCommentDeletedToast = useCallback(() => {
+    setCommentDeletedToastVisible(false);
   }, []);
 
   useEffect(() => {
@@ -629,12 +636,14 @@ function ProfileContent() {
         current.filter((comment) => comment.id !== commentId),
       );
       setMyCommentsTotal((current) => Math.max(0, current - 1));
+      setCommentDeletedToastVisible(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         setMyComments((current) =>
           current.filter((comment) => comment.id !== commentId),
         );
         setMyCommentsTotal((current) => Math.max(0, current - 1));
+        setCommentDeletedToastVisible(true);
       } else {
         setCommentsError('Could not delete that comment.');
       }
@@ -1263,6 +1272,12 @@ function ProfileContent() {
       <AvatarUpdatedToast
         open={avatarToastVisible}
         onDismiss={dismissAvatarToast}
+      />
+
+      <Toast
+        open={commentDeletedToastVisible}
+        message="Comment deleted"
+        onDismiss={dismissCommentDeletedToast}
       />
 
       <BackToTop />
