@@ -181,8 +181,7 @@ describe('PuzzlesService', () => {
       guessLog: [],
     });
     seriesFindUnique.mockImplementation(async (args: unknown) => {
-      const where = (args as { where: { tmdbId?: number; id?: number } })
-        .where;
+      const where = (args as { where: { tmdbId?: number; id?: number } }).where;
 
       if (where.id === 42) {
         return answer;
@@ -359,8 +358,7 @@ describe('PuzzlesService', () => {
 
   it('scores the remake picked from suggestions when the title matches', async () => {
     seriesFindUnique.mockImplementation(async (args: unknown) => {
-      const where = (args as { where: { tmdbId?: number; id?: number } })
-        .where;
+      const where = (args as { where: { tmdbId?: number; id?: number } }).where;
 
       if (where.tmdbId === 79611) {
         return { id: 7, tmdbId: 79611, title: 'Charmed' };
