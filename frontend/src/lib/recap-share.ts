@@ -128,6 +128,17 @@ export function buildRecapCaption(data: RecapCardData): string {
   return `${caption}.`;
 }
 
+/**
+ * The X-only recap caption: the period is capped and the top genre/network
+ * lines are dropped, so an X post stays well under 280 characters even with
+ * a link attached. The full caption stays for the other networks.
+ */
+export function buildRecapXCaption(data: RecapCardData): string {
+  const period = data.periodLabel.trim().slice(0, 30);
+
+  return `My ${period} watching recap on ${SITE_NAME} — ${data.seriesCount} series finished, ≈ ${data.hours} hours watched.`;
+}
+
 export async function shareRecapToNetwork(
   network: ShareNetwork,
   data: RecapCardData,
@@ -140,6 +151,8 @@ export async function shareRecapToNetwork(
     caption: buildRecapCaption(data),
     title: `My ${data.periodLabel} watching recap`,
     fileName: `recap-${data.periodLabel.replace(/\s+/g, '-').toLowerCase()}-${variant}.png`,
+    xCaption: buildRecapXCaption(data),
+    shortPath: '/',
   });
 }
 

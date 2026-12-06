@@ -26,6 +26,17 @@ export interface ShareCardTarget {
   caption: string;
   title: string;
   fileName: string;
+  /**
+   * A shorter caption for X, whose posts are limited to 280 characters.
+   * Other networks keep the full caption.
+   */
+  xCaption?: string;
+  /**
+   * A short link for X in the native share sheet, where the text carries the
+   * link at full length. The full share-page URL stays in the X web intent,
+   * where it counts as a short link and its OG tags attach the card image.
+   */
+  shortPath?: string;
 }
 
 export function buildIntent(
@@ -193,7 +204,18 @@ export function shareCard(
   const imageUrl = absolute(target.imagePath);
   const pageUrl = absolute(target.pagePath);
   const captionWithUrl = `${target.caption} ${pageUrl}`;
-  const intent = buildIntent(network, target.caption, pageUrl);
+  // X posts are limited to 280 characters. The short caption plus the short
+  // link keeps an X post well under that limit even when the link is counted
+  // at full length; the full share-page URL stays in the web intent, where
+  // it counts as a short link and its OG tags attach the card image.
+  const xCaption = target.xCaption ?? target.caption;
+  const xSheetText = `${xCaption} ${absolute(target.shortPath ?? target.pagePath)}`;
+  const sheetText = network === 'x' ? xSheetText : captionWithUrl;
+  const intent = buildIntent(
+    network,
+    network === 'x' ? xCaption : target.caption,
+    pageUrl,
+  );
 
   // Desktop first: skip the native share sheet entirely — it cannot deliver
   // an image file, so go straight to the network (or the image tab).
@@ -240,7 +262,7 @@ export function shareCard(
       try {
         await navigator.share({
           files: [file],
-          text: captionWithUrl,
+          text: sheetText,
           title: target.title,
         });
         return 'share-sheet';

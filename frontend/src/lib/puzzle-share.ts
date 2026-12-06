@@ -211,6 +211,22 @@ export function buildCaption(
   return caption;
 }
 
+/**
+ * The X-only caption: short enough that an X post stays well under 280
+ * characters even with a link attached. The full caption (with the total)
+ * stays for the other networks. A loss (no solving guess) gets the
+ * "couldn't crack it" line instead of claiming a solve.
+ */
+export function buildXCaption(
+  data: Pick<ShareCardData, 'points' | 'puzzleNumber' | 'solvedOn'>,
+): string {
+  if (data.solvedOn === null) {
+    return `I couldn't crack this week's puzzle on ${SITE_NAME} — Puzzle #${data.puzzleNumber}. Can you?`;
+  }
+
+  return `I cracked this week's puzzle on ${SITE_NAME} — ${data.points} points for Puzzle #${data.puzzleNumber}!`;
+}
+
 export async function shareToNetwork(
   network: ShareNetwork,
   data: Omit<ShareCardData, 'variant'>,
@@ -223,6 +239,8 @@ export async function shareToNetwork(
     caption: buildCaption(data),
     title: SHARE_TITLE,
     fileName: `puzzle-${data.puzzleNumber}-${variant}.png`,
+    xCaption: buildXCaption(data),
+    shortPath: '/puzzles',
   });
 }
 
