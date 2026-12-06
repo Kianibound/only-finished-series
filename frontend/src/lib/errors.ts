@@ -20,6 +20,13 @@ export function authErrorMessage(
     }
 
     if (error.status === 400) {
+      // The backend reports the failing field in the error message
+      // (e.g. "email must be a valid email address"), so surface the
+      // email-specific message instead of the generic one.
+      if (error.message.includes('email must be a valid email address')) {
+        return 'Please enter a valid email address.';
+      }
+
       return 'The details you entered are invalid.';
     }
   }
