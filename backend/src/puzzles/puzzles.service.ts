@@ -581,33 +581,28 @@ export class PuzzlesService {
       return 0;
     }
 
+    // Claim every guest attempt — closed and in-progress alike. The transfer
+    // only moves ownership, so an in-progress attempt keeps its turnsUsed,
+    // hintsOpened, guessLog and points and the new account continues exactly
+    // where the guest left off.
     const guestAttempts = await this.prisma.puzzleAttempt.findMany({
       where: { guestToken: token, userId: null },
-      select: {
-        id: true,
-        puzzleId: true,
-        puzzle: { select: { closesAt: true } },
-      },
+      select: { id: true, puzzleId: true },
     });
 
-    const now = new Date();
-    const closedAttempts = guestAttempts.filter(
-      (attempt) => attempt.puzzle.closesAt.getTime() <= now.getTime(),
-    );
-
-    if (closedAttempts.length === 0) {
+    if (guestAttempts.length === 0) {
       return 0;
     }
 
     const owned = await this.prisma.puzzleAttempt.findMany({
       where: {
         userId,
-        puzzleId: { in: closedAttempts.map((attempt) => attempt.puzzleId) },
+        puzzleId: { in: guestAttempts.map((attempt) => attempt.puzzleId) },
       },
       select: { puzzleId: true },
     });
     const ownedPuzzles = new Set(owned.map((attempt) => attempt.puzzleId));
-    const claimable = closedAttempts
+    const claimable = guestAttempts
       .filter((attempt) => !ownedPuzzles.has(attempt.puzzleId))
       .map((attempt) => attempt.id);
 

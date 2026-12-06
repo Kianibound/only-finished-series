@@ -551,33 +551,38 @@ describe('PuzzlesService', () => {
     expect(result).toEqual({ recorded: false });
   });
 
-  it('claims only closed guest attempts for a new account', async () => {
+  it('claims closed and in-progress guest attempts for a new account', async () => {
     attemptFindMany
       .mockResolvedValueOnce([
-        {
-          id: 1,
-          puzzleId: 3,
-          puzzle: { closesAt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-        },
-        {
-          id: 2,
-          puzzleId: 4,
-          puzzle: { closesAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
-        },
-        {
-          id: 5,
-          puzzleId: 6,
-          puzzle: { closesAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-        },
+        { id: 1, puzzleId: 3 },
+        { id: 2, puzzleId: 4 },
+        { id: 5, puzzleId: 6 },
       ])
       .mockResolvedValueOnce([{ puzzleId: 6 }]);
+    attemptUpdateMany.mockResolvedValue({ count: 2 });
+
+    const claimed = await service.claimGuestAttempts(7, 'guest-token');
+
+    expect(claimed).toBe(2);
+    expect(attemptUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: [1, 2] } },
+      data: { userId: 7, guestToken: null },
+    });
+  });
+
+  it('claims an in-progress attempt on the current puzzle', async () => {
+    attemptFindMany
+      .mockResolvedValueOnce([{ id: 9, puzzleId: 3 }])
+      .mockResolvedValueOnce([]);
     attemptUpdateMany.mockResolvedValue({ count: 1 });
 
     const claimed = await service.claimGuestAttempts(7, 'guest-token');
 
     expect(claimed).toBe(1);
     expect(attemptUpdateMany).toHaveBeenCalledWith({
-      where: { id: { in: [1] } },
+      where: { id: { in: [9] } },
+      // Only ownership moves — turnsUsed, hintsOpened, guessLog and points
+      // stay on the row, so the new account continues where the guest left off.
       data: { userId: 7, guestToken: null },
     });
   });
