@@ -321,8 +321,8 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
           {selected ? (
             <article className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 md:sticky md:top-0">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-base font-semibold text-zinc-100">
+                <div className="min-w-0">
+                  <p className="break-words text-base font-semibold text-zinc-100">
                     {selected.user.name ?? 'Reader'}
                   </p>
                   <p className="text-sm text-zinc-500">
@@ -371,7 +371,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 </span>
               </a>
 
-              <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-zinc-200">
+              <p className="mt-4 whitespace-pre-wrap break-words text-base leading-7 text-zinc-200">
                 {selected.body}
               </p>
 
