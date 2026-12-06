@@ -2,7 +2,11 @@ import { MutedText } from '@/components/ui';
 export function TmdbAttribution() {
   return (
     <footer className="border-t border-zinc-800">
-      <MutedText size="xs" as="div" className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-center sm:flex-row sm:text-left">
+      <MutedText
+        size="xs"
+        as="div"
+        className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-center sm:flex-row sm:text-left"
+      >
         <p>
           This product uses the TMDB API but is not endorsed or certified by
           TMDB.

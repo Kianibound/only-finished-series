@@ -84,11 +84,7 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
         ) : (
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <div>
-              <Label
-                htmlFor="email"
-              >
-                Email
-              </Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -100,11 +96,7 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
             </div>
 
             <div>
-              <Label
-                htmlFor="password"
-              >
-                Password
-              </Label>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
@@ -138,9 +130,12 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
                 {error}
               </p>
             ) : null}
-            <Button variant="primary" size="lg"
+            <Button
+              variant="primary"
+              size="lg"
               type="submit"
-              disabled={loading} className="w-full"
+              disabled={loading}
+              className="w-full"
             >
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>

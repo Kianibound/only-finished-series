@@ -16,7 +16,14 @@ import {
   type SeriesListParams,
   type SeriesSummary,
 } from '@/lib/series-api';
-import { Button, Card, MutedText, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
+import {
+  Button,
+  Card,
+  MutedText,
+  SectionTitle,
+  Skeleton,
+  buttonClasses,
+} from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -397,7 +404,10 @@ export function BrowseClient() {
         </div>
 
         {error ? (
-          <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
+          <Card
+            tone="danger"
+            padding="none"
+            className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
@@ -408,7 +418,8 @@ export function BrowseClient() {
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }, (_, index) => (
               <Skeleton
-                key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
+                key={index}
+                className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
               />
             ))}
           </div>

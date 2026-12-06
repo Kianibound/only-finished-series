@@ -141,10 +141,7 @@ export function SuggestDuplicateModal({
         </Link>
 
         <div className="mt-6 flex justify-end">
-          <Button variant="ghost" size="md"
-            type="button"
-            onClick={onClose}
-          >
+          <Button variant="ghost" size="md" type="button" onClick={onClose}>
             Close
           </Button>
         </div>

@@ -75,9 +75,7 @@ function LoginContent() {
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <Label htmlFor="email">
-              Email
-            </Label>
+            <Label htmlFor="email">Email</Label>
             <Input
               id="email"
               type="email"
@@ -89,11 +87,7 @@ function LoginContent() {
           </div>
 
           <div>
-            <Label
-              htmlFor="password"
-            >
-              Password
-            </Label>
+            <Label htmlFor="password">Password</Label>
             <Input
               id="password"
               type="password"
@@ -112,9 +106,12 @@ function LoginContent() {
               {error}
             </p>
           ) : null}
-          <Button variant="primary" size="lg"
+          <Button
+            variant="primary"
+            size="lg"
             type="submit"
-            disabled={loading} className="w-full"
+            disabled={loading}
+            className="w-full"
           >
             {loading ? 'Logging in…' : 'Log in'}
           </Button>

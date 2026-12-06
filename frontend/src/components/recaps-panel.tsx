@@ -11,7 +11,13 @@ import {
   type RecapResponse,
 } from '@/lib/recap-api';
 import type { RecapCardData } from '@/lib/recap-share';
-import { Button, Card, MutedText, SectionTitle, Skeleton } from '@/components/ui';
+import {
+  Button,
+  Card,
+  MutedText,
+  SectionTitle,
+  Skeleton,
+} from '@/components/ui';
 
 interface RecapsPanelProps {
   user: UserProfile;
@@ -112,7 +118,8 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
           <Skeleton className="h-9 w-36 rounded-full bg-zinc-800" />
           <Skeleton className="h-9 w-28 rounded-full bg-zinc-800" />
         </div>
-        <Skeleton className="mt-5 h-[420px] rounded-xl bg-zinc-900"
+        <Skeleton
+          className="mt-5 h-[420px] rounded-xl bg-zinc-900"
           aria-hidden="true"
         />
       </section>
@@ -154,7 +161,9 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <SectionTitle>Your watching recap</SectionTitle>
-        <MutedText size="xs" as="span">Gregorian calendar</MutedText>
+        <MutedText size="xs" as="span">
+          Gregorian calendar
+        </MutedText>
       </div>
 
       <div
@@ -246,12 +255,17 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               </p>
             </Card>
           </div>
-          <Card tone="warning" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <Card
+            tone="warning"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3"
+          >
             <MutedText className="max-w-xl">
               Share a spoiler-free card with your series count, hours, top genre
               and top network. Series titles never appear on the card.
             </MutedText>
-            <Button variant="warning" size="md"
+            <Button
+              variant="warning"
+              size="md"
               type="button"
               onClick={() => setShareOpen(true)}
               disabled={!cardData}

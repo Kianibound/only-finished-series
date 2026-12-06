@@ -72,25 +72,37 @@ export function OAuthButtons({ next }: OAuthButtonsProps) {
 
   return (
     <div className="mt-6">
-      <MutedText size="xs" as="div" className="flex items-center gap-3 uppercase tracking-wide">
+      <MutedText
+        size="xs"
+        as="div"
+        className="flex items-center gap-3 uppercase tracking-wide"
+      >
         <span className="h-px flex-1 bg-zinc-800" />
         or
         <span className="h-px flex-1 bg-zinc-800" />
       </MutedText>
 
       <div className="mt-4 space-y-3">
-        <Button variant="ghost" size="lg" hoverTone="emerald"
+        <Button
+          variant="ghost"
+          size="lg"
+          hoverTone="emerald"
           type="button"
           onClick={() => handleStart('google')}
-          disabled={pending !== null} className="flex w-full"
+          disabled={pending !== null}
+          className="flex w-full"
         >
           <GoogleIcon />
           {pending === 'google' ? 'Redirecting…' : 'Continue with Google'}
         </Button>
-        <Button variant="ghost" size="lg" hoverTone="emerald"
+        <Button
+          variant="ghost"
+          size="lg"
+          hoverTone="emerald"
           type="button"
           onClick={() => handleStart('github')}
-          disabled={pending !== null} className="flex w-full"
+          disabled={pending !== null}
+          className="flex w-full"
         >
           <GitHubIcon />
           {pending === 'github' ? 'Redirecting…' : 'Continue with GitHub'}

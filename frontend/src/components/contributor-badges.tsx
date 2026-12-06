@@ -146,7 +146,8 @@ export function ContributorBadges() {
         {families === null
           ? Array.from({ length: 4 }, (_, index) => (
               <Skeleton
-                key={index} className="h-32 rounded-xl border border-zinc-800 bg-zinc-900/60"
+                key={index}
+                className="h-32 rounded-xl border border-zinc-800 bg-zinc-900/60"
               />
             ))
           : families.map((family) => {
@@ -157,9 +158,7 @@ export function ContributorBadges() {
                 : 'border-zinc-700 bg-zinc-900 text-zinc-500';
 
               return (
-                <Card as="article"
-                  key={family.key} className="flex gap-3"
-                >
+                <Card as="article" key={family.key} className="flex gap-3">
                   <span
                     aria-hidden="true"
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-700/50 bg-amber-950/40 text-amber-300"

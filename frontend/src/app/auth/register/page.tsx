@@ -59,9 +59,7 @@ export default function RegisterPage() {
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <Label htmlFor="name">
-              Name
-            </Label>
+            <Label htmlFor="name">Name</Label>
             <Input
               id="name"
               type="text"
@@ -75,9 +73,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <Label htmlFor="email">
-              Email
-            </Label>
+            <Label htmlFor="email">Email</Label>
             <Input
               id="email"
               type="email"
@@ -89,11 +85,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <Label
-              htmlFor="password"
-            >
-              Password
-            </Label>
+            <Label htmlFor="password">Password</Label>
             <Input
               id="password"
               type="password"
@@ -104,7 +96,9 @@ export default function RegisterPage() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <MutedText size="xs" className="mt-1">At least 8 characters.</MutedText>
+            <MutedText size="xs" className="mt-1">
+              At least 8 characters.
+            </MutedText>
           </div>
 
           {error ? (
@@ -115,9 +109,12 @@ export default function RegisterPage() {
               {error}
             </p>
           ) : null}
-          <Button variant="primary" size="lg"
+          <Button
+            variant="primary"
+            size="lg"
             type="submit"
-            disabled={loading} className="w-full"
+            disabled={loading}
+            className="w-full"
           >
             {loading ? 'Creating account…' : 'Create account'}
           </Button>

@@ -1,9 +1,6 @@
 export { Badge, Eyebrow } from './badge';
 export type { BadgeProps, BadgeSize, BadgeTone } from './badge';
-export {
-  Button,
-  buttonClasses,
-} from './button';
+export { Button, buttonClasses } from './button';
 export type {
   ButtonHoverTone,
   ButtonProps,
@@ -12,13 +9,7 @@ export type {
 } from './button';
 export { Card, cardClasses } from './card';
 export type { CardPadding, CardProps, CardTone } from './card';
-export {
-  FieldError,
-  Input,
-  Label,
-  Select,
-  Textarea,
-} from './input';
+export { FieldError, Input, Label, Select, Textarea } from './input';
 export type {
   FieldSize,
   FieldTone,

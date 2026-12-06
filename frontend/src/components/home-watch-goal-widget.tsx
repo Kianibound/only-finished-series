@@ -63,7 +63,9 @@ export function HomeWatchGoalWidget({
         <p className="text-xs font-medium uppercase tracking-wide text-emerald-400">
           {goal.year} watching challenge
         </p>
-        <MutedText size="xs" as="span">{goal.percent}%</MutedText>
+        <MutedText size="xs" as="span">
+          {goal.percent}%
+        </MutedText>
       </div>
       <p className="mt-1 text-lg font-bold text-zinc-100">
         {goal.progress.toLocaleString('en-US')}{' '}

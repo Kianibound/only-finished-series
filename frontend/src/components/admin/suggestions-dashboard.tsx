@@ -34,7 +34,6 @@ function formatDate(value: string): string {
 }
 
 function StatusBadge({ status }: { status: AdminSuggestionStatus }) {
-
   return (
     <Badge
       tone={
@@ -222,9 +221,7 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
             const href = tmdbHref(item);
 
             return (
-              <Card as="article" padding="lg"
-                key={item.id}
-              >
+              <Card as="article" padding="lg" key={item.id}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -273,14 +270,19 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
 
                   {item.status === 'PENDING' ? (
                     <div className="flex shrink-0 gap-2">
-                      <Button variant="primary" size="md"
+                      <Button
+                        variant="primary"
+                        size="md"
                         type="button"
                         onClick={() => void handleApprove(item)}
                         disabled={busyId === item.id}
                       >
                         {busyId === item.id ? 'Working…' : 'Approve'}
                       </Button>
-                      <Button variant="ghost" size="md" hoverTone="red"
+                      <Button
+                        variant="ghost"
+                        size="md"
+                        hoverTone="red"
                         type="button"
                         onClick={() => setRejectTarget(item)}
                         disabled={busyId === item.id}
@@ -302,7 +304,10 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
 
       {data && data.totalPages > 1 ? (
         <MutedText as="div" className="mt-4 flex items-center justify-between">
-          <Button variant="ghost" size="sm" hoverTone="emerald"
+          <Button
+            variant="ghost"
+            size="sm"
+            hoverTone="emerald"
             type="button"
             onClick={() => void load(page - 1)}
             disabled={page <= 1 || loading}
@@ -312,7 +317,10 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
           <span>
             Page {data.page} of {data.totalPages}
           </span>
-          <Button variant="ghost" size="sm" hoverTone="emerald"
+          <Button
+            variant="ghost"
+            size="sm"
+            hoverTone="emerald"
             type="button"
             onClick={() => void load(page + 1)}
             disabled={page >= data.totalPages || loading}

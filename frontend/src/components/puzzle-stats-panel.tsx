@@ -75,9 +75,7 @@ export function PuzzleStatsPanel({ refreshKey = 0 }: PuzzleStatsPanelProps) {
       ) : (
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {cards.map((card) => (
-            <Card padding="sm"
-              key={card.label}
-            >
+            <Card padding="sm" key={card.label}>
               <dt className="text-xs text-zinc-400">{card.label}</dt>
               <dd className="mt-1 text-xl font-bold text-zinc-100">
                 {card.value.toLocaleString('en-US')}

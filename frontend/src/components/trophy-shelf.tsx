@@ -162,7 +162,8 @@ export function TrophyShelf() {
         {badges === null
           ? Array.from({ length: 6 }, (_, index) => (
               <Skeleton
-                key={index} className="h-36 rounded-xl border border-zinc-800 bg-zinc-900/60"
+                key={index}
+                className="h-36 rounded-xl border border-zinc-800 bg-zinc-900/60"
               />
             ))
           : badges.map((badge) => {

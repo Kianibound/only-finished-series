@@ -73,7 +73,9 @@ export function ConfirmModal({
         <MutedText className="mt-2">{message}</MutedText>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="md"
+          <Button
+            variant="ghost"
+            size="md"
             ref={cancelRef}
             type="button"
             onClick={onCancel}

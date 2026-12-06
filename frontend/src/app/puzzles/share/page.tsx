@@ -89,13 +89,12 @@ export default async function PuzzleSharePage({
       <main className="mx-auto max-w-lg px-4 py-10">
         <PuzzleShareCard data={data} />
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/puzzles"
-            className={buttonClasses('primary', 'md')}
-          >
+          <Link href="/puzzles" className={buttonClasses('primary', 'md')}>
             Play this week’s puzzle
           </Link>
-          <MutedText size="xs" as="span">{SITE_NAME}</MutedText>
+          <MutedText size="xs" as="span">
+            {SITE_NAME}
+          </MutedText>
         </div>
       </main>
     </div>

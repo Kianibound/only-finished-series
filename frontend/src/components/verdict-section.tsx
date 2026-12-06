@@ -155,14 +155,14 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
         : `Not enough scores yet · ${stats.count.toLocaleString('en-US')} ${stats.count === 1 ? 'score' : 'scores'}`;
 
   return (
-    <Card as="section"
+    <Card
+      as="section"
       id="verdict"
-      aria-labelledby="verdict-heading" className="mt-8 sm:p-5"
+      aria-labelledby="verdict-heading"
+      className="mt-8 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <SectionTitle id="verdict-heading">
-          Worth watching?
-        </SectionTitle>
+        <SectionTitle id="verdict-heading">Worth watching?</SectionTitle>
         <span
           className={
             showAverage
@@ -184,9 +184,7 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
         </p>
       ) : (
         <div className="mt-3">
-          <MutedText size="xs">
-            Your score rates the whole series.
-          </MutedText>
+          <MutedText size="xs">Your score rates the whole series.</MutedText>
 
           <div
             className="mt-2 flex flex-wrap gap-1.5"
@@ -228,7 +226,9 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
               </span>
             </MutedText>
             {myScore !== null && myScore !== undefined ? (
-              <Button variant="danger" size="sm"
+              <Button
+                variant="danger"
+                size="sm"
                 type="button"
                 onClick={() => setDeleteOpen(true)}
                 disabled={busy}

@@ -220,14 +220,18 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
         className="mt-3 w-full accent-emerald-500"
       />
       <div className="mt-3 flex justify-end gap-2">
-        <Button variant="ghost" size="sm"
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={() => setEditing(false)}
           disabled={busy}
         >
           Cancel
         </Button>
-        <Button variant="primary" size="sm"
+        <Button
+          variant="primary"
+          size="sm"
           type="button"
           onClick={() => void applyGoal()}
           disabled={busy}
@@ -328,21 +332,27 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {goal.completed ? (
-          <Button variant="warning" size="sm"
+          <Button
+            variant="warning"
+            size="sm"
             type="button"
             onClick={() => openEditor((goal.target ?? 0) + 6)}
           >
             Set a new, higher goal
           </Button>
         ) : (
-          <Button variant="warning" size="md"
+          <Button
+            variant="warning"
+            size="md"
             type="button"
             onClick={() => openEditor(goal.target ?? 24)}
           >
             Change goal
           </Button>
         )}
-        <Button variant="danger" size="md"
+        <Button
+          variant="danger"
+          size="md"
           type="button"
           onClick={() => void removeGoal()}
           disabled={busy}

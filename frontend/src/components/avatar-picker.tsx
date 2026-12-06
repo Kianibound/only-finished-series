@@ -246,12 +246,14 @@ export function AvatarPicker({
               <label className="sr-only" htmlFor="avatar-search">
                 Search avatars
               </label>
-              <Input size="sm"
+              <Input
+                size="sm"
                 id="avatar-search"
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search series or character…" className="placeholder:text-zinc-500"
+                placeholder="Search series or character…"
+                className="placeholder:text-zinc-500"
               />
 
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -359,19 +361,25 @@ export function AvatarPicker({
                     <p className="truncate text-sm text-zinc-200">
                       {file?.name}
                     </p>
-                    <Button variant="danger" size="sm"
+                    <Button
+                      variant="danger"
+                      size="sm"
                       type="button"
-                      onClick={() => handleFileChange(null)} className="mt-1"
+                      onClick={() => handleFileChange(null)}
+                      className="mt-1"
                     >
                       Remove
                     </Button>
                   </div>
                 </Card>
               ) : null}
-              <Button variant="primary" size="md"
+              <Button
+                variant="primary"
+                size="md"
                 type="button"
                 onClick={() => void saveUpload()}
-                disabled={!file || busy} className="w-full"
+                disabled={!file || busy}
+                className="w-full"
               >
                 {busy ? 'Uploading…' : 'Upload avatar'}
               </Button>
@@ -389,7 +397,9 @@ export function AvatarPicker({
               <MutedText className="max-w-sm">
                 Use the photo from your linked Google or GitHub account.
               </MutedText>
-              <Button variant="primary" size="md"
+              <Button
+                variant="primary"
+                size="md"
                 type="button"
                 onClick={() => void saveProvider()}
                 disabled={busy}

@@ -15,7 +15,14 @@ import {
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { ConfirmModal } from '@/components/confirm-modal';
-import { Badge, Button, Card, MutedText, Select, cardClasses } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  MutedText,
+  Select,
+  cardClasses,
+} from '@/components/ui';
 
 interface AdminCommentsTabProps {
   adminPath: string;
@@ -42,7 +49,6 @@ function StatusBadge({
   children: string;
   tone: 'red' | 'amber' | 'zinc';
 }) {
-
   return (
     <Badge
       tone={tone === 'zinc' ? 'default' : tone}
@@ -193,7 +199,8 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
           <Select
             aria-label="Filter by series"
             value={filter === 'series' ? String(seriesId ?? '') : ''}
-            onChange={handleSeriesFilter} className="max-w-[200px] shrink-0"
+            onChange={handleSeriesFilter}
+            className="max-w-[200px] shrink-0"
           >
             <option value="">By series…</option>
             {data?.seriesOptions.map((option) => (
@@ -273,8 +280,14 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
           </div>
 
           {data && data.totalPages > 1 ? (
-            <MutedText as="div" className="mt-4 flex items-center justify-between">
-              <Button variant="ghost" size="sm" hoverTone="emerald"
+            <MutedText
+              as="div"
+              className="mt-4 flex items-center justify-between"
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                hoverTone="emerald"
                 type="button"
                 onClick={() => void load(page - 1)}
                 disabled={page <= 1 || loading}
@@ -284,7 +297,10 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               <span>
                 Page {page} of {data.totalPages}
               </span>
-              <Button variant="ghost" size="sm" hoverTone="emerald"
+              <Button
+                variant="ghost"
+                size="sm"
+                hoverTone="emerald"
                 type="button"
                 onClick={() => void load(page + 1)}
                 disabled={page >= data.totalPages || loading}
@@ -313,9 +329,12 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                     {formatDate(selected.createdAt)}
                   </p>
                 </div>
-                <Button variant="ghost" size="xs"
+                <Button
+                  variant="ghost"
+                  size="xs"
                   type="button"
-                  onClick={() => setSelectedId(null)} className="md:hidden"
+                  onClick={() => setSelectedId(null)}
+                  className="md:hidden"
                 >
                   Close
                 </Button>
@@ -371,14 +390,18 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                <Button variant="warning" size="md"
+                <Button
+                  variant="warning"
+                  size="md"
                   type="button"
                   onClick={() => void toggleHidden(selected)}
                   disabled={busyId === selected.id}
                 >
                   {selected.isHidden ? 'Unhide' : 'Hide'}
                 </Button>
-                <Button variant="danger" size="md"
+                <Button
+                  variant="danger"
+                  size="md"
                   type="button"
                   onClick={() => setDeleteTarget(selected)}
                   disabled={busyId === selected.id}

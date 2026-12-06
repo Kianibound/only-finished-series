@@ -18,7 +18,14 @@ import {
   removeFromWatchlist,
   type WatchlistSort,
 } from '@/lib/watchlist-api';
-import { Button, Card, MutedText, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
+import {
+  Button,
+  Card,
+  MutedText,
+  SectionTitle,
+  Skeleton,
+  buttonClasses,
+} from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -311,7 +318,10 @@ export default function WatchlistPage() {
         </section>
 
         {error ? (
-          <Card tone="danger" padding="none" className="mb-4 px-4 py-3 text-sm text-red-300"
+          <Card
+            tone="danger"
+            padding="none"
+            className="mb-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
@@ -322,7 +332,8 @@ export default function WatchlistPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {Array.from({ length: 10 }, (_, index) => (
               <Skeleton
-                key={index} className="h-24 rounded-xl border border-zinc-800 bg-zinc-900 sm:h-auto sm:aspect-[2/3]"
+                key={index}
+                className="h-24 rounded-xl border border-zinc-800 bg-zinc-900 sm:h-auto sm:aspect-[2/3]"
               />
             ))}
           </div>

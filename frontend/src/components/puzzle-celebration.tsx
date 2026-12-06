@@ -313,8 +313,10 @@ export function PuzzleCelebration({
               aria-labelledby="guest-share-title"
               className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
             >
-              <SectionTitle as="h3"
-                id="guest-share-title" className="text-zinc-100"
+              <SectionTitle
+                as="h3"
+                id="guest-share-title"
+                className="text-zinc-100"
               >
                 Share with your name?
               </SectionTitle>
@@ -323,19 +325,26 @@ export function PuzzleCelebration({
                 name and avatar, log in. You can also keep it anonymous.
               </MutedText>
               <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <Button variant="ghost" size="md"
+                <Button
+                  variant="ghost"
+                  size="md"
                   type="button"
                   onClick={() => setPromptNetwork(null)}
                 >
                   Cancel
                 </Button>
-                <Button variant="ghost" size="md" hoverTone="amber"
+                <Button
+                  variant="ghost"
+                  size="md"
+                  hoverTone="amber"
                   type="button"
                   onClick={stayAnonymous}
                 >
                   Stay anonymous
                 </Button>
-                <Button variant="primary" size="md"
+                <Button
+                  variant="primary"
+                  size="md"
                   type="button"
                   onClick={goLogIn}
                 >

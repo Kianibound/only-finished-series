@@ -49,7 +49,10 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
           </h1>
           <div className="flex flex-wrap items-center gap-3">
             <BackToHome variant="inline" label="Home" />
-            <Button variant="ghost" size="md" hoverTone="red"
+            <Button
+              variant="ghost"
+              size="md"
+              hoverTone="red"
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
@@ -58,7 +61,9 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
             </Button>
           </div>
         </div>
-        <Card padding="none" className="mt-6 flex flex-wrap gap-1.5 p-1.5"
+        <Card
+          padding="none"
+          className="mt-6 flex flex-wrap gap-1.5 p-1.5"
           role="tablist"
           aria-label="Admin sections"
         >

@@ -24,7 +24,16 @@ import { WatchlistButton } from '@/components/watchlist-button';
 import { PuzzleCelebration } from '@/components/puzzle-celebration';
 import { PENDING_SHARE_KEY, type PendingShare } from '@/lib/puzzle-share';
 import { fetchWatchedStats } from '@/lib/watched-api';
-import { Badge, Button, Card, Eyebrow, MutedText, PageTitle, Skeleton, cardClasses } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Eyebrow,
+  MutedText,
+  PageTitle,
+  Skeleton,
+  cardClasses,
+} from '@/components/ui';
 
 interface PuzzleGameProps {
   onSolved?: (result: GuessPuzzleResponse) => void;
@@ -400,9 +409,7 @@ export function PuzzleGame({
       <div
         className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center ${className}`}
       >
-        <MutedText>
-          {error ?? 'The puzzle is unavailable right now.'}
-        </MutedText>
+        <MutedText>{error ?? 'The puzzle is unavailable right now.'}</MutedText>
       </div>
     );
   }
@@ -581,10 +588,13 @@ export function PuzzleGame({
                 className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
                 autoComplete="off"
               />
-              <Button variant="primary" size="sm"
+              <Button
+                variant="primary"
+                size="sm"
                 type="button"
                 onClick={() => void handleGuess()}
-                disabled={(!selected && query.trim().length === 0) || busy} className="m-1"
+                disabled={(!selected && query.trim().length === 0) || busy}
+                className="m-1"
               >
                 {busy ? 'Guessing…' : 'Guess'}
               </Button>
@@ -620,9 +630,7 @@ export function PuzzleGame({
                       </span>
                       <span className="truncate">
                         {series.title}
-                        {series.firstAirYear
-                          ? ` (${series.firstAirYear})`
-                          : ''}
+                        {series.firstAirYear ? ` (${series.firstAirYear})` : ''}
                       </span>
                     </button>
                   </li>
@@ -793,9 +801,7 @@ export function PuzzleGame({
             className="my-auto w-full max-w-md rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <Eyebrow>
-              Weekly puzzle
-            </Eyebrow>
+            <Eyebrow>Weekly puzzle</Eyebrow>
             <h2
               id="puzzle-result-title"
               className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
@@ -840,7 +846,9 @@ export function PuzzleGame({
             ) : null}
 
             <div className="mt-5 flex justify-end">
-              <Button variant="ghost" size="md"
+              <Button
+                variant="ghost"
+                size="md"
                 type="button"
                 onClick={() => setResultOpen(false)}
               >

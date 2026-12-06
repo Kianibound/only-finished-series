@@ -27,7 +27,10 @@ export function Pagination({
       aria-label="Pagination"
       className="flex flex-wrap items-center justify-center gap-2"
     >
-      <Button variant="ghost" size="md" hoverTone="emerald"
+      <Button
+        variant="ghost"
+        size="md"
+        hoverTone="emerald"
         type="button"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
@@ -48,7 +51,10 @@ export function Pagination({
           {item}
         </Button>
       ))}
-      <Button variant="ghost" size="md" hoverTone="emerald"
+      <Button
+        variant="ghost"
+        size="md"
+        hoverTone="emerald"
         type="button"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}

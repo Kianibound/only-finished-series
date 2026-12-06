@@ -121,7 +121,10 @@ export function SiteHeader({
             >
               Profile
             </Link>
-            <Button variant="ghost" size="md" hoverTone="red"
+            <Button
+              variant="ghost"
+              size="md"
+              hoverTone="red"
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}

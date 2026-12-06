@@ -25,7 +25,11 @@ export function WatchlistCard({
   const score = series.voteAverage > 0 ? series.voteAverage.toFixed(1) : '—';
 
   return (
-    <Card as="article" padding="none" className="flex h-full flex-col overflow-hidden">
+    <Card
+      as="article"
+      padding="none"
+      className="flex h-full flex-col overflow-hidden"
+    >
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
@@ -34,13 +38,21 @@ export function WatchlistCard({
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover"
             fallback={
-              <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
+              <MutedText
+                size="xs"
+                as="div"
+                className="flex h-full items-center justify-center px-3 text-center"
+              >
                 No poster available
               </MutedText>
             }
           />
         ) : (
-          <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
+          <MutedText
+            size="xs"
+            as="div"
+            className="flex h-full items-center justify-center px-3 text-center"
+          >
             No poster available
           </MutedText>
         )}
@@ -78,10 +90,14 @@ export function WatchlistCard({
             fullWidth
             showFlag={false}
           />
-          <Button variant="ghost" size="sm" hoverTone="red"
+          <Button
+            variant="ghost"
+            size="sm"
+            hoverTone="red"
             type="button"
             onClick={() => onRemove(series.tmdbId)}
-            disabled={removing} className="min-w-0 flex-1"
+            disabled={removing}
+            className="min-w-0 flex-1"
           >
             {removing ? 'Removing…' : 'Remove'}
           </Button>

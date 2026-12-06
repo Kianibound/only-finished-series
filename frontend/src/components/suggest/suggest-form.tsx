@@ -106,9 +106,7 @@ export function SuggestForm() {
         onSubmit={handleSubmit}
       >
         <div>
-          <Label className="font-medium"
-            htmlFor="suggest-name"
-          >
+          <Label className="font-medium" htmlFor="suggest-name">
             Series name <span className="text-red-400">*</span>
           </Label>
           <Input
@@ -123,11 +121,11 @@ export function SuggestForm() {
         </div>
 
         <div>
-          <Label className="font-medium"
-            htmlFor="suggest-tmdb"
-          >
+          <Label className="font-medium" htmlFor="suggest-tmdb">
             TMDB link or ID{' '}
-            <MutedText size="xs" as="span">(optional)</MutedText>
+            <MutedText size="xs" as="span">
+              (optional)
+            </MutedText>
           </Label>
           <Input
             id="suggest-tmdb"
@@ -141,10 +139,11 @@ export function SuggestForm() {
         </div>
 
         <div>
-          <Label className="font-medium"
-            htmlFor="suggest-end-year"
-          >
-            End year <MutedText size="xs" as="span">(optional)</MutedText>
+          <Label className="font-medium" htmlFor="suggest-end-year">
+            End year{' '}
+            <MutedText size="xs" as="span">
+              (optional)
+            </MutedText>
           </Label>
           <Input
             id="suggest-end-year"
@@ -161,9 +160,7 @@ export function SuggestForm() {
         </div>
 
         <div>
-          <Label className="font-medium"
-            htmlFor="suggest-email"
-          >
+          <Label className="font-medium" htmlFor="suggest-email">
             Email <span className="text-red-400">*</span>
           </Label>
           <Input
@@ -204,7 +201,10 @@ export function SuggestForm() {
         />
 
         {error ? (
-          <Card tone="danger" padding="none" className="px-4 py-3 text-sm text-red-300"
+          <Card
+            tone="danger"
+            padding="none"
+            className="px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
@@ -212,15 +212,21 @@ export function SuggestForm() {
         ) : null}
 
         {alreadySuggested ? (
-          <Card tone="warning" padding="none" className="px-4 py-3 text-sm text-amber-200"
+          <Card
+            tone="warning"
+            padding="none"
+            className="px-4 py-3 text-sm text-amber-200"
             role="status"
           >
             This series was already suggested and is still waiting for review.
           </Card>
         ) : null}
-        <Button variant="primary" size="md"
+        <Button
+          variant="primary"
+          size="md"
           type="submit"
-          disabled={submitting} className="w-full"
+          disabled={submitting}
+          className="w-full"
         >
           {submitting ? 'Submitting…' : 'Suggest series'}
         </Button>

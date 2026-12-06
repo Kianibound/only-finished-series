@@ -240,7 +240,10 @@ export default async function SeriesDetailPage({
                 <WatchedButton tmdbId={series.tmdbId} variant="detail" />
               </div>
             </div>
-            <MutedText as="div" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <MutedText
+              as="div"
+              className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"
+            >
               <span className="font-semibold text-amber-300">
                 {series.voteAverage.toFixed(1)} / 10
               </span>
@@ -259,16 +262,12 @@ export default async function SeriesDetailPage({
             {series.genres.length > 0 || series.networks.length > 0 ? (
               <div className="mt-5 flex flex-wrap gap-2">
                 {series.genres.map((genre) => (
-                  <Badge size="md"
-                    key={genre.slug}
-                  >
+                  <Badge size="md" key={genre.slug}>
                     {genre.name}
                   </Badge>
                 ))}
                 {series.networks.map((network) => (
-                  <Badge tone="emerald" size="md"
-                    key={network.slug}
-                  >
+                  <Badge tone="emerald" size="md" key={network.slug}>
                     {network.name}
                   </Badge>
                 ))}
@@ -286,9 +285,7 @@ export default async function SeriesDetailPage({
 
             {series.trailer ? (
               <section className="mt-8" aria-labelledby="trailer-heading">
-                <SectionTitle id="trailer-heading">
-                  Trailer
-                </SectionTitle>
+                <SectionTitle id="trailer-heading">Trailer</SectionTitle>
                 <TrailerPlayer title={series.title} trailer={series.trailer} />
               </section>
             ) : null}

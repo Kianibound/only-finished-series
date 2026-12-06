@@ -12,7 +12,12 @@ export function PageTitle({
   className,
   ...props
 }: HTMLAttributes<HTMLElement> & { as?: TextElement }) {
-  return <Tag {...props} className={textClassName('text-2xl font-bold', className)} />;
+  return (
+    <Tag
+      {...props}
+      className={textClassName('text-2xl font-bold', className)}
+    />
+  );
 }
 
 /** Section heading (h2 by default). */
@@ -22,7 +27,10 @@ export function SectionTitle({
   ...props
 }: HTMLAttributes<HTMLElement> & { as?: TextElement }) {
   return (
-    <Tag {...props} className={textClassName('text-lg font-semibold', className)} />
+    <Tag
+      {...props}
+      className={textClassName('text-lg font-semibold', className)}
+    />
   );
 }
 
@@ -36,6 +44,7 @@ export function MutedText({
   as?: TextElement;
   size?: 'sm' | 'xs';
 }) {
-  const base = size === 'xs' ? 'text-xs text-zinc-500' : 'text-sm text-zinc-400';
+  const base =
+    size === 'xs' ? 'text-xs text-zinc-500' : 'text-sm text-zinc-400';
   return <Tag {...props} className={textClassName(base, className)} />;
 }

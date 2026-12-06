@@ -22,7 +22,14 @@ import { useCurrentUser } from '@/lib/use-current-user';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { UserAvatar } from '@/components/user-avatar';
-import { Badge, Button, Card, MutedText, PageTitle, Textarea } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  MutedText,
+  PageTitle,
+  Textarea,
+} from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 const COMMENT_MAX_LENGTH = 5000;
@@ -166,9 +173,7 @@ function CommentCard({
   }
 
   return (
-    <Card as="article"
-      id={`comment-${comment.id}`}
-    >
+    <Card as="article" id={`comment-${comment.id}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -177,12 +182,12 @@ function CommentCard({
               {comment.user.name ?? 'Reader'}
             </p>
             {comment.isSpoiler ? (
-              <Badge tone="amber">
-                Contains spoilers
-              </Badge>
+              <Badge tone="amber">Contains spoilers</Badge>
             ) : null}
             {isEdited ? (
-              <MutedText size="xs" as="span">Edited</MutedText>
+              <MutedText size="xs" as="span">
+                Edited
+              </MutedText>
             ) : null}
           </div>
           <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
@@ -191,14 +196,20 @@ function CommentCard({
         </div>
         <div className="flex items-center gap-3">
           {canEdit ? (
-            <Button variant="subtle" size="sm" hoverTone="emerald"
+            <Button
+              variant="subtle"
+              size="sm"
+              hoverTone="emerald"
               type="button"
               onClick={startEditing}
             >
               Edit
             </Button>
           ) : null}
-          <Button variant="subtle" size="sm" hoverTone="amber"
+          <Button
+            variant="subtle"
+            size="sm"
+            hoverTone="amber"
             type="button"
             onClick={() => onReport(comment.id)}
             disabled={reported || reporting}
@@ -206,7 +217,9 @@ function CommentCard({
             {reported ? 'Reported' : reporting ? 'Reporting…' : 'Report'}
           </Button>
           {canDelete ? (
-            <Button variant="danger" size="sm"
+            <Button
+              variant="danger"
+              size="sm"
               type="button"
               onClick={() => onDelete(comment.id)}
               disabled={deleting}
@@ -230,11 +243,10 @@ function CommentCard({
             }}
             rows={3}
             maxLength={COMMENT_MAX_LENGTH}
-            aria-label="Edit comment" className="text-sm"
+            aria-label="Edit comment"
+            className="text-sm"
           />
-          <MutedText size="xs" className="mt-1 text-right"
-            aria-live="polite"
-          >
+          <MutedText size="xs" className="mt-1 text-right" aria-live="polite">
             {draftBody.length} / {COMMENT_MAX_LENGTH}
           </MutedText>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -248,14 +260,18 @@ function CommentCard({
               Contains spoilers
             </label>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => setEditing(false)}
                 disabled={savingEdit}
               >
                 Cancel
               </Button>
-              <Button variant="primary" size="sm"
+              <Button
+                variant="primary"
+                size="sm"
                 type="button"
                 onClick={() => void saveEdit()}
                 disabled={savingEdit || draftBody.trim().length === 0}
@@ -670,12 +686,11 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
             value={body}
             onChange={(event) => setBody(event.target.value)}
             rows={3}
-            maxLength={COMMENT_MAX_LENGTH} className="text-sm placeholder:text-zinc-500"
+            maxLength={COMMENT_MAX_LENGTH}
+            className="text-sm placeholder:text-zinc-500"
             placeholder="Share your thoughts…"
           />
-          <MutedText size="xs" className="mt-1 text-right"
-            aria-live="polite"
-          >
+          <MutedText size="xs" className="mt-1 text-right" aria-live="polite">
             {body.length} / {COMMENT_MAX_LENGTH}
           </MutedText>
 
@@ -711,7 +726,9 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
               />
               Contains spoilers
             </label>
-            <Button variant="primary" size="md"
+            <Button
+              variant="primary"
+              size="md"
               type="submit"
               disabled={posting || body.trim().length === 0}
             >
@@ -732,7 +749,10 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
       )}
 
       {error ? (
-        <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
+        <Card
+          tone="danger"
+          padding="none"
+          className="mt-4 px-4 py-3 text-sm text-red-300"
           role="alert"
         >
           {error}
@@ -771,7 +791,10 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
 
       {page < totalPages ? (
         <div className="mt-6 text-center">
-          <Button variant="ghost" size="md" hoverTone="emerald"
+          <Button
+            variant="ghost"
+            size="md"
+            hoverTone="emerald"
             type="button"
             onClick={handleLoadMore}
             disabled={loadingMore}

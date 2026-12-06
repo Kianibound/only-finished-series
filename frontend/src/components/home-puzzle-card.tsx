@@ -125,7 +125,9 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
               Share result
             </button>
           ) : null}
-          <Button variant="warning" size="md"
+          <Button
+            variant="warning"
+            size="md"
             type="button"
             onClick={() => openPuzzle()}
           >

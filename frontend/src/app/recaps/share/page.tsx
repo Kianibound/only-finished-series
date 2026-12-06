@@ -91,7 +91,9 @@ export default async function RecapSharePage({ searchParams }: SharePageProps) {
           >
             Build your recap
           </Link>
-          <MutedText size="xs" as="span">{SITE_NAME}</MutedText>
+          <MutedText size="xs" as="span">
+            {SITE_NAME}
+          </MutedText>
         </div>
       </main>
     </div>

@@ -24,9 +24,7 @@ export function PuzzleShareCard({
     <div
       className={`overflow-hidden rounded-2xl border border-amber-800/40 bg-gradient-to-br from-amber-950/60 via-zinc-900 to-zinc-950 p-5 ${className}`}
     >
-      <Eyebrow>
-        Weekly puzzle
-      </Eyebrow>
+      <Eyebrow>Weekly puzzle</Eyebrow>
       <p className="mt-1 text-2xl font-extrabold leading-tight text-zinc-50">
         {SHARE_TITLE}
       </p>
@@ -51,7 +49,11 @@ export function PuzzleShareCard({
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Card tone="warning" padding="none" className="flex-1 px-3 py-2.5 text-center">
+        <Card
+          tone="warning"
+          padding="none"
+          className="flex-1 px-3 py-2.5 text-center"
+        >
           <p className="text-2xl font-extrabold leading-none text-amber-300">
             {data.points}
           </p>

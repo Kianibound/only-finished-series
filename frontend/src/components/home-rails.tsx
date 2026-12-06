@@ -74,7 +74,8 @@ export function HomeRails() {
             <div className="mt-4 flex gap-4 overflow-hidden">
               {Array.from({ length: 6 }, (_, cardIndex) => (
                 <Skeleton
-                  key={cardIndex} className="aspect-[2/3] w-36 flex-none rounded-xl border border-zinc-800 bg-zinc-900 sm:w-44"
+                  key={cardIndex}
+                  className="aspect-[2/3] w-36 flex-none rounded-xl border border-zinc-800 bg-zinc-900 sm:w-44"
                 />
               ))}
             </div>

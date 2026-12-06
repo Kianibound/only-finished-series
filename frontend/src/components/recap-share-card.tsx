@@ -17,9 +17,7 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
     <div
       className={`overflow-hidden rounded-2xl border border-amber-800/40 bg-gradient-to-br from-amber-950/60 via-zinc-900 to-zinc-950 p-5 ${className}`}
     >
-      <Eyebrow>
-        Watching recap
-      </Eyebrow>
+      <Eyebrow>Watching recap</Eyebrow>
       <p className="mt-1 text-2xl font-extrabold leading-tight text-zinc-50">
         My {data.periodLabel}
       </p>

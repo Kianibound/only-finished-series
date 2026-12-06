@@ -1,11 +1,7 @@
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'danger'
-  | 'warning'
-  | 'ghost'
-  | 'subtle';
+  'primary' | 'danger' | 'warning' | 'ghost' | 'subtle';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 export type ButtonHoverTone = 'zinc' | 'emerald' | 'red' | 'amber';
 
@@ -59,8 +55,7 @@ export function buttonClasses(
   return `${baseClasses} ${variantClasses[variant]}${hover ? ` ${hover}` : ''} ${sizeClasses[size]}`;
 }
 
-export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** Hover color for ghost/subtle buttons (border + text). Default 'zinc'. */

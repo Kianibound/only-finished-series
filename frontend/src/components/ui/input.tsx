@@ -44,8 +44,7 @@ export function Input({
   return <input {...props} className={fieldClasses(size, tone, className)} />;
 }
 
-export interface TextareaProps
-  extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   size?: FieldSize;
   tone?: FieldTone;
 }
@@ -80,7 +79,8 @@ export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
 }
 
 export function Label({ size = 'md', className, ...props }: LabelProps) {
-  const sizeClass = size === 'sm' ? 'text-xs text-zinc-400' : 'text-sm text-zinc-300';
+  const sizeClass =
+    size === 'sm' ? 'text-xs text-zinc-400' : 'text-sm text-zinc-300';
   return (
     <label
       {...props}

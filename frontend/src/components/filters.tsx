@@ -150,19 +150,13 @@ export function Filters({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         {onFind ? (
-          <Button variant="primary" size="md"
-            type="button"
-            onClick={onFind}
-          >
+          <Button variant="primary" size="md" type="button" onClick={onFind}>
             Find series
           </Button>
         ) : (
           <span />
         )}
-        <Button variant="warning" size="sm"
-          type="button"
-          onClick={onReset}
-        >
+        <Button variant="warning" size="sm" type="button" onClick={onReset}>
           Reset filters
         </Button>
       </div>

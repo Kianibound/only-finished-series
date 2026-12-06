@@ -17,7 +17,13 @@ import {
   type Genre,
   type SeriesSummary,
 } from '@/lib/series-api';
-import { Button, Card, MutedText, SectionTitle, Skeleton } from '@/components/ui';
+import {
+  Button,
+  Card,
+  MutedText,
+  SectionTitle,
+  Skeleton,
+} from '@/components/ui';
 
 const PAGE_LIMIT = 20;
 
@@ -352,7 +358,10 @@ export function HomeClient() {
               >
                 Search results
               </h2>
-              <Button variant="ghost" size="md" hoverTone="emerald"
+              <Button
+                variant="ghost"
+                size="md"
+                hoverTone="emerald"
                 type="button"
                 onClick={() => handleSearch('')}
               >
@@ -368,7 +377,10 @@ export function HomeClient() {
             </MutedText>
 
             {searchError ? (
-              <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
+              <Card
+                tone="danger"
+                padding="none"
+                className="mt-4 px-4 py-3 text-sm text-red-300"
                 role="alert"
               >
                 {searchError}
@@ -400,7 +412,10 @@ export function HomeClient() {
         </div>
 
         {error ? (
-          <Card tone="danger" padding="none" className="mt-4 px-4 py-3 text-sm text-red-300"
+          <Card
+            tone="danger"
+            padding="none"
+            className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
             {error}
@@ -411,7 +426,8 @@ export function HomeClient() {
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }, (_, index) => (
               <Skeleton
-                key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
+                key={index}
+                className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
               />
             ))}
           </div>
@@ -444,9 +460,12 @@ export function HomeClient() {
               Nothing matches these filters. Try a different title, genre, or
               network.
             </MutedText>
-            <Button variant="primary" size="md"
+            <Button
+              variant="primary"
+              size="md"
               type="button"
-              onClick={handleReset} className="mt-4"
+              onClick={handleReset}
+              className="mt-4"
             >
               Clear filters
             </Button>

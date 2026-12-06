@@ -255,9 +255,12 @@ export function WatchedButton({
         </button>
       </div>
       <div className="mt-2 flex gap-1.5">
-        <Button variant="primary" size="sm"
+        <Button
+          variant="primary"
+          size="sm"
           type="button"
-          onClick={(event) => chooseFresh(event, true)} className="flex-1"
+          onClick={(event) => chooseFresh(event, true)}
+          className="flex-1"
         >
           Just watched
         </Button>
@@ -345,7 +348,9 @@ export function WatchedButton({
             </button>
           </div>
           <div className="mt-2 flex flex-col gap-1">
-            <Button variant="primary" size="xs"
+            <Button
+              variant="primary"
+              size="xs"
               type="button"
               onClick={(event) => chooseFresh(event, true)}
             >

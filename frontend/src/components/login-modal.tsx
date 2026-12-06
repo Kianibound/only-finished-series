@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, MutedText, SectionTitle, buttonClasses } from '@/components/ui';
+import {
+  Button,
+  MutedText,
+  SectionTitle,
+  buttonClasses,
+} from '@/components/ui';
 
 interface LoginModalProps {
   open: boolean;
@@ -97,17 +102,16 @@ export function LoginModal({
         <MutedText className="mt-2">{description}</MutedText>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="md"
+          <Button
+            variant="ghost"
+            size="md"
             ref={cancelRef}
             type="button"
             onClick={onClose}
           >
             Cancel
           </Button>
-          <Link
-            href="/auth/login"
-            className={buttonClasses('primary', 'md')}
-          >
+          <Link href="/auth/login" className={buttonClasses('primary', 'md')}>
             Log in / Register
           </Link>
         </div>

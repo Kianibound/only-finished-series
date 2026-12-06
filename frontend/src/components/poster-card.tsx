@@ -24,13 +24,21 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             className="object-cover"
             fallback={
-              <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
+              <MutedText
+                size="xs"
+                as="div"
+                className="flex h-full items-center justify-center px-3 text-center"
+              >
                 No poster available
               </MutedText>
             }
           />
         ) : (
-          <MutedText size="xs" as="div" className="flex h-full items-center justify-center px-3 text-center">
+          <MutedText
+            size="xs"
+            as="div"
+            className="flex h-full items-center justify-center px-3 text-center"
+          >
             No poster available
           </MutedText>
         )}

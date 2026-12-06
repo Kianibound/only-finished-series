@@ -47,7 +47,17 @@ import {
   type MyCommentItem,
 } from '@/lib/comments-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
-import { Badge, Button, Card, Input, MutedText, PageTitle, SectionTitle, Skeleton, buttonClasses } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  MutedText,
+  PageTitle,
+  SectionTitle,
+  Skeleton,
+  buttonClasses,
+} from '@/components/ui';
 
 const MY_COMMENT_POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 const MY_COMMENTS_PAGE_LIMIT = 20;
@@ -119,16 +129,8 @@ function ProfileCommentCard({
     <Card as="article">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          {comment.isSpoiler ? (
-            <Badge tone="amber">
-              Spoiler
-            </Badge>
-          ) : null}
-          {comment.isHidden ? (
-            <Badge tone="red">
-              Hidden
-            </Badge>
-          ) : null}
+          {comment.isSpoiler ? <Badge tone="amber">Spoiler</Badge> : null}
+          {comment.isHidden ? <Badge tone="red">Hidden</Badge> : null}
           <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
             {formatCommentDate(comment.createdAt)}
           </time>
@@ -141,7 +143,9 @@ function ProfileCommentCard({
           >
             Edit
           </button>
-          <Button variant="danger" size="sm"
+          <Button
+            variant="danger"
+            size="sm"
             type="button"
             onClick={() => onDelete(comment.id)}
             disabled={deleting}
@@ -737,22 +741,26 @@ function ProfileContent() {
                 </span>
               </button>
               <div>
-                <PageTitle>
-                  {user.name ?? 'Your profile'}
-                </PageTitle>
+                <PageTitle>{user.name ?? 'Your profile'}</PageTitle>
                 <MutedText className="mt-1">
                   Member for {formatMembershipDuration(user.createdAt)}
                 </MutedText>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="ghost" size="md" hoverTone="emerald"
+              <Button
+                variant="ghost"
+                size="md"
+                hoverTone="emerald"
                 type="button"
                 onClick={() => selectTab('settings')}
               >
                 Edit profile
               </Button>
-              <Button variant="ghost" size="md" hoverTone="red"
+              <Button
+                variant="ghost"
+                size="md"
+                hoverTone="red"
                 type="button"
                 onClick={handleLogout}
               >
@@ -760,7 +768,9 @@ function ProfileContent() {
               </Button>
             </div>
           </header>
-          <Card padding="none" className="mt-6 flex flex-wrap gap-1.5 p-1.5"
+          <Card
+            padding="none"
+            className="mt-6 flex flex-wrap gap-1.5 p-1.5"
             role="tablist"
             aria-label="Profile sections"
           >
@@ -819,7 +829,10 @@ function ProfileContent() {
 
                   {watchedStats ? (
                     <>
-                      <PageTitle as="p" className="mt-2 tracking-tight text-zinc-100 sm:text-3xl">
+                      <PageTitle
+                        as="p"
+                        className="mt-2 tracking-tight text-zinc-100 sm:text-3xl"
+                      >
                         {watchedStats.watchedCount.toLocaleString('en-US')}{' '}
                         series
                         <span className="mx-2 text-zinc-600">·</span>
@@ -963,10 +976,14 @@ function ProfileContent() {
                             fullWidth
                             showFlag={false}
                           />
-                          <Button variant="ghost" size="sm" hoverTone="red"
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            hoverTone="red"
                             type="button"
                             onClick={() => handleRemove(item.tmdbId)}
-                            disabled={removingId === item.tmdbId} className="min-w-0 flex-1"
+                            disabled={removingId === item.tmdbId}
+                            className="min-w-0 flex-1"
                           >
                             {removingId === item.tmdbId
                               ? 'Removing…'
@@ -1006,7 +1023,8 @@ function ProfileContent() {
                   >
                     {Array.from({ length: 20 }, (_, index) => (
                       <Skeleton
-                        key={index} className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
+                        key={index}
+                        className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
                       />
                     ))}
                   </div>
@@ -1079,9 +1097,7 @@ function ProfileContent() {
                 className="mt-6 space-y-6"
               >
                 <section aria-labelledby="profile-account-heading">
-                  <SectionTitle
-                    id="profile-account-heading"
-                  >
+                  <SectionTitle id="profile-account-heading">
                     Account
                   </SectionTitle>
                   <dl className="mt-3 space-y-3 text-sm">
@@ -1113,9 +1129,12 @@ function ProfileContent() {
                       value={name}
                       onChange={(event) => setName(event.target.value)}
                     />
-                    <Button variant="primary" size="lg"
+                    <Button
+                      variant="primary"
+                      size="lg"
                       type="submit"
-                      disabled={saving} className="w-full"
+                      disabled={saving}
+                      className="w-full"
                     >
                       {saving ? 'Saving…' : 'Save name'}
                     </Button>
@@ -1147,9 +1166,7 @@ function ProfileContent() {
               >
                 <section aria-labelledby="profile-comments-heading">
                   <div className="flex items-baseline justify-between gap-3">
-                    <SectionTitle
-                      id="profile-comments-heading"
-                    >
+                    <SectionTitle id="profile-comments-heading">
                       My comments
                     </SectionTitle>
                     <span className="text-xs text-zinc-400">
@@ -1170,7 +1187,8 @@ function ProfileContent() {
                     <div className="mt-4 space-y-3" aria-hidden="true">
                       {Array.from({ length: 10 }, (_, index) => (
                         <Skeleton
-                          key={index} className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/50"
+                          key={index}
+                          className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/50"
                         />
                       ))}
                     </div>
@@ -1189,10 +1207,14 @@ function ProfileContent() {
                       ))}
 
                       {myCommentsPage < myCommentsTotalPages ? (
-                        <Button variant="ghost" size="md" hoverTone="emerald"
+                        <Button
+                          variant="ghost"
+                          size="md"
+                          hoverTone="emerald"
                           type="button"
                           onClick={() => void handleLoadMoreComments()}
-                          disabled={loadingMoreComments} className="w-full"
+                          disabled={loadingMoreComments}
+                          className="w-full"
                         >
                           {loadingMoreComments
                             ? 'Loading…'

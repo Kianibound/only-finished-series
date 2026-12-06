@@ -34,9 +34,7 @@ export function SeasonList({ seasons }: SeasonListProps) {
             <p className="text-sm font-medium text-zinc-200">
               Season {season.seasonNumber}
             </p>
-            <MutedText size="xs">
-              {formatDate(season.airDate)}
-            </MutedText>
+            <MutedText size="xs">{formatDate(season.airDate)}</MutedText>
           </div>
           <MutedText as="span">
             {season.episodeCount}{' '}
