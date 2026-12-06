@@ -52,7 +52,9 @@ export function PuzzleCelebration({
   const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [previewVariant, setPreviewVariant] = useState<ShareVariant>('16x9');
-  const [failedPreviewPath, setFailedPreviewPath] = useState<string | null>(null);
+  const [failedPreviewPath, setFailedPreviewPath] = useState<string | null>(
+    null,
+  );
 
   const cardData = useMemo(
     () => ({
