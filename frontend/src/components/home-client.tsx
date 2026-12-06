@@ -56,12 +56,6 @@ export function HomeClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [searchState, setSearchState] = useState<{
-    query: string;
-    items: SeriesSummary[];
-    total: number;
-    error: string | null;
-  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,48 +78,14 @@ export function HomeClient() {
   }, []);
 
   useEffect(() => {
+    // Old links (and bookmarks) still point at /?q=… — send them to the
+    // dedicated search page instead of showing results on the home page.
     const query = urlQ.trim();
 
-    if (!query) {
-      return;
+    if (query) {
+      router.replace(`/search?q=${encodeURIComponent(query)}`);
     }
-
-    let cancelled = false;
-
-    fetchSeries({ q: query, limit: 50, page: 1 })
-      .then((result) => {
-        if (!cancelled) {
-          setSearchState({
-            query,
-            items: result.items,
-            total: result.total,
-            error: null,
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSearchState({
-            query,
-            items: [],
-            total: 0,
-            error: 'Could not load search results. Please try again.',
-          });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [urlQ]);
-
-  const searchLoading = Boolean(urlQ) && searchState?.query !== urlQ.trim();
-  const searchResults =
-    searchState?.query === urlQ.trim() ? searchState.items : [];
-  const searchTotal =
-    searchState?.query === urlQ.trim() ? searchState.total : 0;
-  const searchError =
-    searchState?.query === urlQ.trim() ? searchState.error : null;
+  }, [urlQ, router]);
 
   useEffect(() => {
     const token = requestTokenRef.current + 1;
@@ -288,10 +248,6 @@ export function HomeClient() {
     [router, searchParams],
   );
 
-  function handleSearch(value: string) {
-    updateParams({ q: value.trim() || undefined });
-  }
-
   function handleReset() {
     router.replace('/', { scroll: false });
   }
@@ -335,7 +291,7 @@ export function HomeClient() {
 
   return (
     <div className="min-h-screen">
-      <SiteHeader searchQuery={urlQ} />
+      <SiteHeader />
 
       <Hero
         genre={searchParams.get('genre') ?? undefined}
@@ -348,58 +304,6 @@ export function HomeClient() {
         <HomeWatchGoalWidget className="mb-6" />
 
         <div className="mb-8">{renderFilters(true)}</div>
-
-        {urlQ ? (
-          <section className="mb-8" aria-labelledby="search-results-heading">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                id="search-results-heading"
-                className="text-xl font-bold tracking-tight sm:text-2xl"
-              >
-                Search results
-              </h2>
-              <Button
-                variant="ghost"
-                size="md"
-                hoverTone="emerald"
-                type="button"
-                onClick={() => handleSearch('')}
-              >
-                Clear search
-              </Button>
-            </div>
-            <MutedText className="mt-1">
-              {searchLoading
-                ? `Searching for “${urlQ}”…`
-                : `${searchTotal.toLocaleString()} ${
-                    searchTotal === 1 ? 'match' : 'matches'
-                  } for “${urlQ}”`}
-            </MutedText>
-
-            {searchError ? (
-              <Card
-                tone="danger"
-                padding="none"
-                className="mt-4 px-4 py-3 text-sm text-red-300"
-                role="alert"
-              >
-                {searchError}
-              </Card>
-            ) : null}
-
-            {!searchLoading && searchResults.length > 0 ? (
-              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {searchResults.map((item) => (
-                  <SeriesLinkCard key={item.tmdbId} series={item} />
-                ))}
-              </div>
-            ) : !searchLoading && !searchError ? (
-              <MutedText className="mt-4">
-                No series match “{urlQ}”. Try a different title.
-              </MutedText>
-            ) : null}
-          </section>
-        ) : null}
 
         <HomeRails />
 

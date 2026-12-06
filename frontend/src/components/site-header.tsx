@@ -80,7 +80,7 @@ export function SiteHeader({
           key={searchQuery ?? ''}
           initialQuery={searchQuery}
           onSearch={(query) => {
-            router.push(query ? `/?q=${encodeURIComponent(query)}` : '/');
+            router.push(query ? `/search?q=${encodeURIComponent(query)}` : '/');
           }}
           className="order-3 w-full max-w-md sm:order-2 sm:w-auto sm:flex-1"
         />
