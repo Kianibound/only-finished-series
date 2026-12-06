@@ -454,7 +454,7 @@ export function DailyPickCard({
           onClick={() => setExhaustedOpen(false)}
         >
           <div
-            className="my-auto w-full max-w-2xl rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl sm:p-8"
+            className="my-auto w-full max-w-3xl rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl sm:p-8"
             onClick={(event) => event.stopPropagation()}
           >
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
@@ -473,7 +473,7 @@ export function DailyPickCard({
               </span>
             </p>
 
-            <div className="mt-6 w-full">
+            <div className="mx-auto mt-6 w-48 sm:w-56">
               <SeriesLinkCard series={series} />
             </div>
 
