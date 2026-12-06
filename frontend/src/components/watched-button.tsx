@@ -366,19 +366,33 @@ export function WatchedButton({
           </div>
         </div>
       ) : null}
-      <ConfirmModal
-        open={confirmRemoveOpen}
-        title="Remove from watched?"
-        message="This takes the series off your watched list and updates your stats and hours."
-        confirmLabel="Remove"
-        tone="danger"
-        busy={busy}
-        onConfirm={() => {
-          setConfirmRemoveOpen(false);
-          void performToggle();
+      {/*
+        The modal renders inside the series card link. Its dialog stops the
+        click from bubbling, but that alone does not stop the browser from
+        following the link — so confirming (or cancelling) would navigate to
+        the detail page. Catch the click in the capture phase and prevent
+        its default before it reaches the button; the modal itself is
+        untouched and still opens, confirms and closes the same way.
+      */}
+      <div
+        onClickCapture={(event) => {
+          event.preventDefault();
         }}
-        onCancel={() => setConfirmRemoveOpen(false)}
-      />
+      >
+        <ConfirmModal
+          open={confirmRemoveOpen}
+          title="Remove from watched?"
+          message="This takes the series off your watched list and updates your stats and hours."
+          confirmLabel="Remove"
+          tone="danger"
+          busy={busy}
+          onConfirm={() => {
+            setConfirmRemoveOpen(false);
+            void performToggle();
+          }}
+          onCancel={() => setConfirmRemoveOpen(false)}
+        />
+      </div>
 
       {modalMounted ? (
         <LoginModal
