@@ -30,7 +30,7 @@ const subtleHoverClasses: Record<ButtonHoverTone, string> = {
 const sizeClasses: Record<ButtonSize, string> = {
   xs: 'px-2 py-1 text-[11px] font-medium',
   sm: 'px-3 py-1.5 text-xs font-semibold',
-  md: 'px-4 py-2 text-sm font-medium',
+  md: 'px-4 py-3 text-sm font-medium',
   lg: 'px-4 py-3 text-sm font-medium',
 };
 

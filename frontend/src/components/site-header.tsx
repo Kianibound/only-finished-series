@@ -30,12 +30,12 @@ function pathRequiresLogin(pathname: string): boolean {
   );
 }
 
-// One sizing recipe for every navbar button: fixed height h-10, no wrapping.
+// One sizing recipe for every navbar button: fixed height h-11, no wrapping.
 // Suggest / Register / Log in use the shared buttonClasses; Admin Panel and
 // Profile keep their own colors (emerald pill, white pill) — only the sizing
 // is shared, so their look does not change.
 const NAV_BUTTON =
-  'inline-flex h-10 items-center justify-center whitespace-nowrap';
+  'inline-flex h-11 items-center justify-center whitespace-nowrap';
 
 export function SiteHeader({
   searchQuery,
@@ -135,7 +135,7 @@ export function SiteHeader({
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="h-10 whitespace-nowrap"
+              className="h-11 whitespace-nowrap"
             >
               {loggingOut ? 'Logging out…' : 'Logout'}
             </Button>
