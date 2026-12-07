@@ -775,6 +775,7 @@ function ProfileContent() {
               >
                 Log out
               </Button>
+              <BackToHome variant="inline" label="Back to home" />
             </div>
           </header>
           <Card
@@ -1240,10 +1241,6 @@ function ProfileContent() {
                 </section>
               </div>
             ) : null}
-          </div>
-
-          <div className="mt-8 border-t border-zinc-800 pt-6">
-            <BackToHome variant="inline" label="Back to home" />
           </div>
         </section>
       </main>
