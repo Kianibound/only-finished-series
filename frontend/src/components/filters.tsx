@@ -1,9 +1,9 @@
 'use client';
 
-import { Fragment } from 'react';
 import type { Genre } from '@/lib/series-api';
 import { TOP_NETWORKS } from '@/lib/top-networks';
-import { Button, Select } from '@/components/ui';
+import { Button, Dropdown } from '@/components/ui';
+import type { DropdownOption } from '@/components/ui';
 
 interface FiltersProps {
   genre: string;
@@ -46,106 +46,119 @@ export function Filters({
     (_, index) => currentYear - index,
   );
 
+  // Same options, values, and order as the native selects they replace
+  // (ticket 132): Anime sits before Animation when Animation exists, and is
+  // appended at the end when it does not.
+  const genreOptions: DropdownOption[] = [{ value: '', label: 'All genres' }];
+  for (const item of genres) {
+    if (item.slug === 'animation') {
+      genreOptions.push({ value: 'anime', label: 'Anime' });
+      genreOptions.push({ value: item.slug, label: item.name });
+    } else {
+      genreOptions.push({ value: item.slug, label: item.name });
+    }
+  }
+  if (!genres.some((item) => item.slug === 'animation')) {
+    genreOptions.push({ value: 'anime', label: 'Anime' });
+  }
+
+  const networkOptions: DropdownOption[] = [
+    { value: '', label: 'All networks' },
+    ...TOP_NETWORKS.map((item) => ({ value: item.slug, label: item.name })),
+  ];
+
+  const typeOptions: DropdownOption[] = [
+    { value: '', label: 'All types' },
+    { value: 'SERIES', label: 'Series' },
+    { value: 'MINISERIES', label: 'Miniseries' },
+  ];
+
+  const yearOptions: DropdownOption[] = [
+    { value: '', label: 'Any year' },
+    ...years.map((item) => ({ value: String(item), label: String(item) })),
+  ];
+
+  const minRatingOptions: DropdownOption[] = [
+    { value: '', label: 'Any rating' },
+    { value: '5', label: '5+' },
+    { value: '6', label: '6+' },
+    { value: '7', label: '7+' },
+    { value: '8', label: '8+' },
+    { value: '9', label: '9+' },
+  ];
+
+  const sortOptions: DropdownOption[] = [
+    { value: 'popular', label: 'Most popular' },
+    { value: 'rating', label: 'Highest rated' },
+    { value: 'rating-asc', label: 'Lowest rated' },
+    { value: 'newest', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+  ];
+
   return (
     <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">Genre</span>
-          <Select
+          <Dropdown
+            label="Genre"
             value={genre}
-            onChange={(event) => onGenreChange(event.target.value)}
-          >
-            <option value="">All genres</option>
-            {genres.map((item) =>
-              item.slug === 'animation' ? (
-                <Fragment key="anime-animation">
-                  <option value="anime">Anime</option>
-                  <option value={item.slug}>{item.name}</option>
-                </Fragment>
-              ) : (
-                <option key={item.slug} value={item.slug}>
-                  {item.name}
-                </option>
-              ),
-            )}
-            {genres.some((item) => item.slug === 'animation') ? null : (
-              <option value="anime">Anime</option>
-            )}
-          </Select>
-        </label>
+            options={genreOptions}
+            onChange={onGenreChange}
+          />
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">Network</span>
-          <Select
+          <Dropdown
+            label="Network"
             value={network}
-            onChange={(event) => onNetworkChange(event.target.value)}
-          >
-            <option value="">All networks</option>
-            {TOP_NETWORKS.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+            options={networkOptions}
+            onChange={onNetworkChange}
+          />
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">Type</span>
-          <Select
+          <Dropdown
+            label="Type"
             value={type}
-            onChange={(event) => onTypeChange(event.target.value)}
-          >
-            <option value="">All types</option>
-            <option value="SERIES">Series</option>
-            <option value="MINISERIES">Miniseries</option>
-          </Select>
-        </label>
+            options={typeOptions}
+            onChange={onTypeChange}
+          />
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">
             First air year
           </span>
-          <Select
+          <Dropdown
+            label="First air year"
             value={year}
-            onChange={(event) => onYearChange(event.target.value)}
-          >
-            <option value="">Any year</option>
-            {years.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </Select>
-        </label>
+            options={yearOptions}
+            onChange={onYearChange}
+          />
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">Min rating</span>
-          <Select
+          <Dropdown
+            label="Min rating"
             value={minRating}
-            onChange={(event) => onMinRatingChange(event.target.value)}
-          >
-            <option value="">Any rating</option>
-            <option value="5">5+</option>
-            <option value="6">6+</option>
-            <option value="7">7+</option>
-            <option value="8">8+</option>
-            <option value="9">9+</option>
-          </Select>
-        </label>
+            options={minRatingOptions}
+            onChange={onMinRatingChange}
+          />
+        </div>
 
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs text-zinc-400">Sort</span>
-          <Select
+          <Dropdown
+            label="Sort"
             value={sort}
-            onChange={(event) => onSortChange(event.target.value)}
-          >
-            <option value="popular">Most popular</option>
-            <option value="rating">Highest rated</option>
-            <option value="rating-asc">Lowest rated</option>
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </Select>
-        </label>
+            options={sortOptions}
+            onChange={onSortChange}
+          />
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
