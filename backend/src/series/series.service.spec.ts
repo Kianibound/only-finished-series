@@ -280,14 +280,18 @@ describe('SeriesService', () => {
 
     expect(genreFindMany).toHaveBeenCalledWith({
       where: {
-        series: { some: { status: { in: ['ENDED', 'CANCELED'] } } },
+        series: {
+          some: { hidden: false, status: { in: ['ENDED', 'CANCELED'] } },
+        },
       },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, slug: true },
     });
     expect(networkFindMany).toHaveBeenCalledWith({
       where: {
-        series: { some: { status: { in: ['ENDED', 'CANCELED'] } } },
+        series: {
+          some: { hidden: false, status: { in: ['ENDED', 'CANCELED'] } },
+        },
       },
       orderBy: { name: 'asc' },
       select: {
@@ -358,6 +362,7 @@ describe('SeriesService', () => {
       expect(findMany).toHaveBeenCalledWith({
         where: {
           id: { not: 10 },
+          hidden: false,
           genres: {
             some: {
               id: { in: [1] },

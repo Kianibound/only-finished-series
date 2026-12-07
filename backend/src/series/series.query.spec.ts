@@ -4,6 +4,7 @@ import { buildSeriesOrderBy, buildSeriesWhere } from './series.query';
 describe('buildSeriesWhere', () => {
   it('always restricts results to ended or canceled series', () => {
     expect(buildSeriesWhere({})).toEqual({
+      hidden: false,
       status: { in: ['ENDED', 'CANCELED'] },
     });
   });
