@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+/* Hero Ken Burns: a slow cinematic drift that makes the static poster
+   collage feel alive without pulling attention from the headline. */
 @keyframes hero-ken-burns {
   from {
     transform: scale(1) translate3d(0, 0, 0);

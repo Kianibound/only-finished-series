@@ -13,6 +13,8 @@ export function Hero({ genre, type, minRating }: HeroProps) {
       aria-labelledby="hero-heading"
       className="relative h-[45vh] min-h-[320px] overflow-hidden border-b border-zinc-800 sm:h-[52vh] lg:h-[55vh]"
     >
+      {/* Slow cinematic drift: the static poster collage feels alive without
+          pulling attention from the headline. */}
       <Image
         src="/hero.jpg"
         alt="Backdrops from finished series"
