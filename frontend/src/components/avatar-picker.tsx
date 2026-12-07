@@ -5,7 +5,14 @@ import { UserAvatar } from '@/components/user-avatar';
 import { AVATAR_SERIES, STARTER_AVATARS } from '@/lib/avatar';
 import { chooseAvatar, uploadAvatar } from '@/lib/avatar-api';
 import type { UserProfile } from '@/lib/api-client';
-import { Button, Card, Input, MutedText, SectionTitle } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Input,
+  ModalCloseButton,
+  MutedText,
+  SectionTitle,
+} from '@/components/ui';
 
 type PickerTab = 'starter' | 'upload' | 'provider';
 
@@ -183,25 +190,7 @@ export function AvatarPicker({
               Series characters only — no real actor photos.
             </MutedText>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
+          <ModalCloseButton onClick={onClose} className="ml-auto" />
         </div>
 
         <div className="flex flex-wrap gap-1.5 border-b border-zinc-800 px-4 py-3 sm:px-5">

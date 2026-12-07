@@ -148,7 +148,7 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
             type="button"
             onClick={closeModal}
             aria-label="Close puzzle"
-            className="absolute right-4 top-4 z-10 rounded-lg border border-zinc-700 bg-zinc-950/90 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+            className="absolute right-4 top-4 z-10 inline-flex h-11 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950/90 px-4 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
           >
             Close
           </button>

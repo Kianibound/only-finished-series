@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { cardClasses } from '@/components/ui';
+import { ModalCloseButton, cardClasses } from '@/components/ui';
 
 interface TrailerPlayerProps {
   title: string;
@@ -118,26 +118,13 @@ export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
               >
                 {title} — trailer
               </p>
-              <button
+              <ModalCloseButton
                 ref={closeRef}
-                type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close trailer"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
+                label="Close trailer"
+                iconClassName="h-5 w-5"
+                className="bg-zinc-900/80"
+              />
             </div>
 
             <div className="aspect-video w-full overflow-hidden rounded-xl border border-zinc-700 bg-black shadow-2xl">

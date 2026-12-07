@@ -7,7 +7,13 @@ import { createPortal } from 'react-dom';
 import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import type { DuplicateSeries } from '@/lib/suggestions-api';
-import { Button, MutedText, SectionTitle, cardClasses } from '@/components/ui';
+import {
+  Button,
+  ModalCloseButton,
+  MutedText,
+  SectionTitle,
+  cardClasses,
+} from '@/components/ui';
 
 interface SuggestDuplicateModalProps {
   series: DuplicateSeries | null;
@@ -73,27 +79,12 @@ export function SuggestDuplicateModal({
         className="relative w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
+        <ModalCloseButton
           ref={closeRef}
-          type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-        <SectionTitle id={titleId} className="pr-8 text-zinc-100">
+          className="absolute right-3 top-3"
+        />
+        <SectionTitle id={titleId} className="pr-14 text-zinc-100">
           This series is already in our list
         </SectionTitle>
         <MutedText className="mt-2">

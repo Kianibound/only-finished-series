@@ -5,7 +5,7 @@ import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
-import { Button, MutedText, Skeleton } from '@/components/ui';
+import { Button, ModalCloseButton, MutedText, Skeleton } from '@/components/ui';
 import { recordRecapShare } from '@/lib/recap-api';
 import {
   buildRecapCaption,
@@ -134,29 +134,14 @@ export function RecapShareModal({
         className="relative my-auto w-full max-w-lg rounded-2xl border border-amber-800/50 bg-zinc-950 p-5 shadow-2xl sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
+        <ModalCloseButton
           onClick={closeModal}
-          aria-label="Close"
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+          className="absolute right-3 top-3"
+        />
 
         <h2
           id="recap-share-title"
-          className="text-xl font-extrabold tracking-tight text-zinc-50"
+          className="pr-14 text-xl font-extrabold tracking-tight text-zinc-50"
         >
           Share your recap
         </h2>

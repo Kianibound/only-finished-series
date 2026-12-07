@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Button,
+  ModalCloseButton,
   MutedText,
   SectionTitle,
   buttonClasses,
@@ -77,26 +78,11 @@ export function LoginModal({
         }`}
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
+        <ModalCloseButton
           onClick={onClose}
-          aria-label="Close"
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-        <SectionTitle id={titleId} className="pr-8 text-zinc-100">
+          className="absolute right-3 top-3"
+        />
+        <SectionTitle id={titleId} className="pr-14 text-zinc-100">
           {title}
         </SectionTitle>
         <MutedText className="mt-2">{description}</MutedText>

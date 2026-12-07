@@ -9,6 +9,8 @@ export type {
 } from './button';
 export { Card, cardClasses } from './card';
 export type { CardPadding, CardProps, CardTone } from './card';
+export { ModalCloseButton } from './modal-close-button';
+export type { ModalCloseButtonProps } from './modal-close-button';
 export { FieldError, Input, Label, Select, Textarea } from './input';
 export type {
   FieldSize,

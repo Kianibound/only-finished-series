@@ -403,7 +403,7 @@ export function PuzzleGame({
     <div
       className={`rounded-2xl border border-amber-900/30 bg-gradient-to-b from-amber-950/15 to-zinc-900/60 p-5 sm:p-6 ${className}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 pr-16">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-400">
             Weekly puzzle
