@@ -6,6 +6,7 @@ import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Rail } from '@/components/rail';
+import { ReportNotFinishedButton } from '@/components/report-not-finished-button';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -277,6 +278,8 @@ export default async function SeriesDetailPage({
             </section>
 
             <VerdictSection tmdbId={series.tmdbId} />
+
+            <ReportNotFinishedButton tmdbId={series.tmdbId} />
 
             {series.trailer ? (
               <section className="mt-8" aria-labelledby="trailer-heading">

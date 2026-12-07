@@ -118,6 +118,7 @@ const SERIES_DETAIL_SELECT = {
   },
   trailerSite: true,
   trailerKey: true,
+  hidden: true,
 } satisfies Prisma.SeriesSelect;
 
 const CREDIT_ROLE_ORDER: Record<CreditRole, number> = {
@@ -212,11 +213,12 @@ export class SeriesService {
       select: SERIES_DETAIL_SELECT,
     });
 
-    if (!series) {
+    if (!series || series.hidden) {
       throw new NotFoundException('Series not found');
     }
 
-    const { trailerSite, trailerKey, ...detail } = series;
+    const { trailerSite, trailerKey, hidden, ...detail } = series;
+    void hidden;
 
     return {
       ...detail,
@@ -233,6 +235,7 @@ export class SeriesService {
       where: { tmdbId },
       select: {
         id: true,
+        hidden: true,
         genres: {
           select: {
             id: true,
@@ -241,7 +244,7 @@ export class SeriesService {
       },
     });
 
-    if (!series) {
+    if (!series || series.hidden) {
       throw new NotFoundException('Series not found');
     }
 
@@ -255,6 +258,7 @@ export class SeriesService {
     const candidates = await this.prisma.series.findMany({
       where: {
         id: { not: series.id },
+        hidden: false,
         genres: {
           some: {
             id: { in: genreIds },
@@ -298,6 +302,7 @@ export class SeriesService {
         series: {
           some: {
             status: { in: ['ENDED', 'CANCELED'] },
+            hidden: false,
           },
         },
       },
@@ -316,6 +321,7 @@ export class SeriesService {
         series: {
           some: {
             status: { in: ['ENDED', 'CANCELED'] },
+            hidden: false,
           },
         },
       },

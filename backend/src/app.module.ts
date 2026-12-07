@@ -11,6 +11,7 @@ import { HealthModule } from './health/health.module';
 import { PicksModule } from './picks/picks.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
 import { RecapsModule } from './recaps/recaps.module';
+import { ReportsModule } from './reports/reports.module';
 import { SeriesModule } from './series/series.module';
 import { SuggestionsModule } from './suggestions/suggestions.module';
 import { UsersModule } from './users/users.module';
@@ -56,6 +57,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     PuzzlesModule,
     PicksModule,
     RecapsModule,
+    ReportsModule,
     SuggestionsModule,
   ],
   providers: [

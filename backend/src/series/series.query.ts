@@ -7,6 +7,7 @@ export function buildSeriesWhere(
 ): Prisma.SeriesWhereInput {
   const where: Prisma.SeriesWhereInput = {
     status: { in: ['ENDED', 'CANCELED'] },
+    hidden: false,
   };
 
   const q = query.q?.trim();

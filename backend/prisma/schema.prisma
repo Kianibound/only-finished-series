@@ -45,6 +45,17 @@ enum SuggestionStatus {
   REJECTED
 }
 
+enum ReportStatus {
+  PENDING
+  CONFIRMED
+  DISMISSED
+}
+
+enum ReportAutoVerdict {
+  CONFIRMED
+  INCONCLUSIVE
+}
+
 model Series {
   id               Int             @id @default(autoincrement())
   tmdbId           Int             @unique
@@ -57,6 +68,7 @@ model Series {
   overviewFa       String?         @db.Text
   type             SeriesType
   status           String          @default("ENDED")
+  hidden           Boolean         @default(false)
   firstAirYear     Int?
   lastAirYear      Int?
   seasonCount      Int
@@ -78,6 +90,7 @@ model Series {
   comments         Comment[]
   credits          Credit[]
   puzzles          Puzzle[]
+  reports          SeriesReport[]
   dailyPicks       DailyPick[]
   previousDailyPicks DailyPick[] @relation("DailyPickPreviousSeries")
   createdAt        DateTime        @default(now())
@@ -143,6 +156,7 @@ model User {
   comments       Comment[]
   commentVotes   CommentVote[]
   commentReports CommentReport[]
+  reports        SeriesReport[]
   refreshTokens  RefreshToken[]
   oauthAccounts  OAuthAccount[]
   shareEvents    ShareEvent[]
@@ -240,6 +254,23 @@ model UserBadge {
   @@unique([userId, badgeKey])
   @@index([userId])
   @@map("user_badges")
+}
+
+model SeriesReport {
+  id          Int               @id @default(autoincrement())
+  userId      Int
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tmdbId      Int
+  series      Series            @relation(fields: [tmdbId], references: [tmdbId], onDelete: Cascade)
+  status      ReportStatus      @default(PENDING)
+  autoVerdict ReportAutoVerdict @default(INCONCLUSIVE)
+  createdAt   DateTime          @default(now())
+  resolvedAt  DateTime?
+
+  @@unique([userId, tmdbId])
+  @@index([status])
+  @@index([tmdbId])
+  @@map("series_reports")
 }
 
 model WatchGoal {
