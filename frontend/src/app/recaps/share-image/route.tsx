@@ -9,6 +9,18 @@ import { getSiteHost } from '@/lib/site-url';
 // rendered tiny with huge empty gaps (its content was ~324px tall in a
 // 900px canvas). 16:9 is now a horizontal two-column layout; 1:1 uses a
 // 2x2 stat grid; 9:16 keeps the vertical stack, scaled up.
+//
+// Layout rule (ticket 124): the satori version bundled with next/og does NOT
+// shrink text inside flex rows — a text column without a width cap keeps its
+// full single-line width and pushes its siblings off the canvas (the site
+// name was clipped, the "Longest watch" line ended up overlapping it at the
+// top-right, and in 1:1/9:16 almost everything was off-canvas). So every
+// text block in a flex row is either a plain block div inside a
+// flex:1 + minWidth:0 column (so it wraps within a known width), or sits in
+// a fixed-width column. Text divs are plain blocks, not display:flex: text
+// that is a direct child of a flex container does not wrap in this renderer.
+// 9:16 keeps the same 1080px width as 1:1, so its avatar row uses 1:1-like
+// sizes — the scaled-up avatar + name + site name cannot fit in one row.
 const SIZES = {
   '1x1': {
     pad: 80,
@@ -22,14 +34,14 @@ const SIZES = {
     host: 24,
     big: 132,
     small: 34,
-    meta: 54,
+    meta: 48,
     longest: 34,
     statGap: 48,
   },
   '16x9': {
     pad: 72,
     label: 32,
-    title: 96,
+    title: 88,
     titleGap: 24,
     avatar: 180,
     name: 64,
@@ -45,16 +57,16 @@ const SIZES = {
   '9x16': {
     pad: 110,
     label: 38,
-    title: 140,
+    title: 112,
     titleGap: 40,
-    avatar: 210,
-    name: 72,
-    role: 42,
-    site: 44,
-    host: 30,
+    avatar: 160,
+    name: 52,
+    role: 30,
+    site: 32,
+    host: 24,
     big: 170,
     small: 40,
-    meta: 76,
+    meta: 68,
     longest: 40,
     statGap: 72,
   },
@@ -70,6 +82,16 @@ export async function GET(request: Request): Promise<Response> {
   const s = SIZES[data.variant];
   const siteHost = getSiteHost();
 
+  // Explicit stat-cell width (ticket 124): a flex:1 cell collapses to ~0 in
+  // this renderer and paints on top of its siblings (the big numbers and the
+  // genre/network overlapped each other). All sizes here are known constants,
+  // so the width is computed instead of flexed: the 16:9 stats area is what
+  // is left after the fixed 400px avatar column and the 64px gap; 1:1 uses
+  // the full content width; 9:16 list cells are full-width.
+  const contentW = width - s.pad * 2;
+  const statsW = wide ? contentW - 400 - 64 : contentW;
+  const cellW = data.variant === '9x16' ? statsW : (statsW - s.statGap) / 2;
+
   function statCell(
     kind: 'big' | 'meta',
     value: string,
@@ -81,13 +103,15 @@ export async function GET(request: Request): Promise<Response> {
         style={{
           display: 'flex',
           flexDirection: 'column',
-          flex: 1,
-          minWidth: 0,
+          width: cellW,
+          flexShrink: 0,
         }}
       >
+        {/* Plain block divs, not display:flex: text in a flex container does
+            not wrap in this renderer, so long values (e.g. "Sci-Fi & Fantasy")
+            overflowed their cell and were clipped at the canvas edge. */}
         <div
           style={{
-            display: 'flex',
             fontSize: kind === 'big' ? s.big : s.meta,
             fontWeight: 700,
             lineHeight: kind === 'big' ? 1 : 1.15,
@@ -98,7 +122,6 @@ export async function GET(request: Request): Promise<Response> {
         </div>
         <div
           style={{
-            display: 'flex',
             fontSize: s.small,
             color: '#9aa8ba',
             marginTop: 10,
@@ -114,7 +137,6 @@ export async function GET(request: Request): Promise<Response> {
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div
         style={{
-          display: 'flex',
           fontSize: s.label,
           fontWeight: 700,
           letterSpacing: 6,
@@ -126,14 +148,17 @@ export async function GET(request: Request): Promise<Response> {
       </div>
       <div
         style={{
-          display: 'flex',
           marginTop: s.titleGap,
           fontSize: s.title,
           fontWeight: 700,
           lineHeight: 1.1,
         }}
       >
-        My {data.periodLabel}
+        {/* Single string child: this satori version throws for a div with
+            more than one child and no explicit display:flex, and text inside
+            a flex div does not wrap — so the title is one template string in
+            a plain block div, which wraps. */}
+        {`My ${data.periodLabel}`}
       </div>
     </div>
   );
@@ -150,7 +175,6 @@ export async function GET(request: Request): Promise<Response> {
     >
       <div
         style={{
-          display: 'flex',
           fontSize: s.site,
           fontWeight: 700,
           color: '#f5b83d',
@@ -160,7 +184,6 @@ export async function GET(request: Request): Promise<Response> {
       </div>
       <div
         style={{
-          display: 'flex',
           fontSize: s.host,
           color: '#64748e',
         }}
@@ -184,12 +207,23 @@ export async function GET(request: Request): Promise<Response> {
           borderRadius: s.avatar / 2,
           border: '4px solid rgba(245,184,61,0.6)',
           objectFit: 'cover',
+          flexShrink: 0,
         }}
       />
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {/* flex:1 + minWidth:0: the name column takes what is left after the
+          avatar and the site block, and the name wraps inside it. Without
+          this the column kept its full single-line width and pushed the site
+          block off the canvas (ticket 124). */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minWidth: 0,
+        }}
+      >
         <div
           style={{
-            display: 'flex',
             fontSize: s.name,
             fontWeight: 700,
           }}
@@ -198,7 +232,6 @@ export async function GET(request: Request): Promise<Response> {
         </div>
         <div
           style={{
-            display: 'flex',
             fontSize: s.role,
             color: '#9aa8ba',
           }}
@@ -241,14 +274,129 @@ export async function GET(request: Request): Promise<Response> {
     data.longestHours !== null ? (
       <div
         style={{
-          display: 'flex',
           fontSize: s.longest,
           color: '#9aa8ba',
         }}
       >
-        Longest watch: ≈ {data.longestHours} hours
+        {/* Single string child, same reason as the title above: multiple
+            text children without display:flex throw in this renderer. */}
+        {`Longest watch: ≈ ${data.longestHours} hours`}
       </div>
     ) : null;
+
+  const headerRow = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+      }}
+    >
+      {/* The header takes what is left after the site block, so the
+          title wraps inside it instead of pushing the site block off
+          the canvas. A plain flex:1 on `header` itself would also
+          stretch it vertically in the non-wide layout, so the wrapper
+          carries the flex here. */}
+      <div style={{ display: 'flex', flex: 1, minWidth: 0 }}>{header}</div>
+      {siteBlock}
+    </div>
+  );
+
+  const middleRow = (
+    <div
+      style={{
+        display: 'flex',
+        flex: 1,
+        alignItems: 'center',
+        gap: 64,
+      }}
+    >
+      {/* Fixed-width avatar column: its width is capped so a long name
+          cannot squeeze the stats column (the name wraps inside it). */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: 20,
+          flexShrink: 0,
+          width: 400,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={avatar}
+          alt=""
+          width={s.avatar}
+          height={s.avatar}
+          style={{
+            width: s.avatar,
+            height: s.avatar,
+            borderRadius: s.avatar / 2,
+            border: '4px solid rgba(245,184,61,0.6)',
+            objectFit: 'cover',
+            flexShrink: 0,
+          }}
+        />
+        <div
+          style={{
+            fontSize: s.name,
+            fontWeight: 700,
+          }}
+        >
+          {data.name}
+        </div>
+        <div
+          style={{
+            fontSize: s.role,
+            color: '#9aa8ba',
+          }}
+        >
+          Watching recap
+        </div>
+      </div>
+      <div style={{ display: 'flex', flex: 1, minWidth: 0 }}>{statsGrid}</div>
+    </div>
+  );
+
+  // No fragments anywhere in the returned tree: the satori version bundled
+  // with next/og lays a fragment's children out as a row, ignoring the
+  // parent's column direction — that is what put "Longest watch" at the
+  // top-right overlapping the site name and pushed the stats off the canvas.
+  // Both branches return their children directly.
+  if (wide) {
+    return new ImageResponse(
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          background:
+            'linear-gradient(135deg, #2b2110 0%, #141922 55%, #0b2b1c 100%)',
+          color: '#eef2f7',
+          fontFamily: 'Poppins',
+          padding: s.pad,
+        }}
+      >
+        {headerRow}
+        {middleRow}
+        {longest}
+      </div>,
+      {
+        width,
+        height,
+        fonts: [
+          { name: 'Poppins', data: regular, weight: 400, style: 'normal' },
+          { name: 'Poppins', data: bold, weight: 700, style: 'normal' },
+        ],
+        headers: {
+          'Cache-Control': 'public, max-age=300',
+        },
+      },
+    );
+  }
 
   return new ImageResponse(
     <div
@@ -265,80 +413,10 @@ export async function GET(request: Request): Promise<Response> {
         padding: s.pad,
       }}
     >
-      {wide ? (
-        <>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-            }}
-          >
-            {header}
-            {siteBlock}
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              flex: 1,
-              alignItems: 'center',
-              gap: 64,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: 20,
-                flexShrink: 0,
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={avatar}
-                alt=""
-                width={s.avatar}
-                height={s.avatar}
-                style={{
-                  width: s.avatar,
-                  height: s.avatar,
-                  borderRadius: s.avatar / 2,
-                  border: '4px solid rgba(245,184,61,0.6)',
-                  objectFit: 'cover',
-                }}
-              />
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: s.name,
-                  fontWeight: 700,
-                }}
-              >
-                {data.name}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: s.role,
-                  color: '#9aa8ba',
-                }}
-              >
-                Watching recap
-              </div>
-            </div>
-            <div style={{ display: 'flex', flex: 1 }}>{statsGrid}</div>
-          </div>
-          {longest}
-        </>
-      ) : (
-        <>
-          {header}
-          {avatarRow}
-          {data.variant === '1x1' ? statsGrid : statsList}
-          {longest}
-        </>
-      )}
+      {header}
+      {avatarRow}
+      {data.variant === '1x1' ? statsGrid : statsList}
+      {longest}
     </div>,
     {
       width,
