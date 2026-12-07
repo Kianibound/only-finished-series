@@ -22,7 +22,7 @@ import {
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
 import { PuzzleShareCard } from '@/components/puzzle-share-card';
-import { Button, MutedText, SectionTitle } from '@/components/ui';
+import { Button, MutedText, SectionTitle, Skeleton } from '@/components/ui';
 
 interface PuzzleCelebrationProps {
   open: boolean;
@@ -58,6 +58,10 @@ export function PuzzleCelebration({
   const [failedPreviewPath, setFailedPreviewPath] = useState<string | null>(
     null,
   );
+  const [loadedPreviewPath, setLoadedPreviewPath] = useState<string | null>(
+    null,
+  );
+  const [previewRetryKey, setPreviewRetryKey] = useState(0);
 
   const cardData = useMemo(
     () => ({
@@ -82,6 +86,9 @@ export function PuzzleCelebration({
   // new card (or a different size) gets a fresh preview attempt.
   const previewPath = shareImagePath(cardData, previewVariant);
   const previewFailed = failedPreviewPath === previewPath;
+  // The preview is "loaded" only for the exact image path that loaded, so a
+  // new card (or a different size) shows the skeleton until it is ready.
+  const previewLoaded = loadedPreviewPath === previewPath;
 
   useEffect(() => {
     if (!open) {
@@ -178,6 +185,11 @@ export function PuzzleCelebration({
     if (network) {
       void performShare(network, true);
     }
+  }
+
+  function retryPreview() {
+    setFailedPreviewPath(null);
+    setPreviewRetryKey((key) => key + 1);
   }
 
   function closeCelebration() {
@@ -278,19 +290,53 @@ export function PuzzleCelebration({
         </div>
 
         {previewFailed ? (
-          <PuzzleShareCard data={cardData} className="mt-4" />
+          <>
+            <PuzzleShareCard data={cardData} className="mt-4" />
+            <div className="mt-3 text-center">
+              <p className="text-sm text-zinc-400">
+                Could not generate the card. Try again.
+              </p>
+              <Button
+                variant="ghost"
+                size="md"
+                type="button"
+                onClick={retryPreview}
+                className="mt-2"
+              >
+                Retry
+              </Button>
+            </div>
+          </>
         ) : (
           <div className="mt-4 flex justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={previewPath}
-              src={previewPath}
-              alt="Puzzle share card preview"
-              width={SHARE_VARIANTS[previewVariant].width}
-              height={SHARE_VARIANTS[previewVariant].height}
-              onError={() => setFailedPreviewPath(previewPath)}
-              className="max-h-[300px] w-auto max-w-full rounded-2xl border border-zinc-800"
-            />
+            <div className="relative w-fit max-w-full">
+              {!previewLoaded && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950 px-3">
+                  <Skeleton className="h-16 w-2/3" />
+                  <p
+                    className="text-center text-sm text-zinc-400"
+                    role="status"
+                  >
+                    Generating your card…
+                  </p>
+                </div>
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={`${previewPath}-${previewRetryKey}`}
+                src={previewPath}
+                alt="Puzzle share card preview"
+                width={SHARE_VARIANTS[previewVariant].width}
+                height={SHARE_VARIANTS[previewVariant].height}
+                onLoad={() => setLoadedPreviewPath(previewPath)}
+                onError={() => setFailedPreviewPath(previewPath)}
+                className={
+                  previewLoaded
+                    ? 'max-h-[300px] w-auto max-w-full rounded-2xl border border-zinc-800'
+                    : 'invisible max-h-[300px] w-auto max-w-full rounded-2xl border border-zinc-800'
+                }
+              />
+            </div>
           </div>
         )}
 

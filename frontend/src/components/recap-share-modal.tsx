@@ -5,7 +5,7 @@ import {
   NetworkIcon,
   SHARE_NETWORK_OPTIONS,
 } from '@/components/share-networks';
-import { MutedText } from '@/components/ui';
+import { Button, MutedText, Skeleton } from '@/components/ui';
 import { recordRecapShare } from '@/lib/recap-api';
 import {
   buildRecapCaption,
@@ -37,6 +37,22 @@ export function RecapShareModal({
   const [busyNetwork, setBusyNetwork] = useState<ShareNetwork | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [previewVariant, setPreviewVariant] = useState<ShareVariant>('16x9');
+  const [failedPreviewPath, setFailedPreviewPath] = useState<string | null>(
+    null,
+  );
+  const [loadedPreviewPath, setLoadedPreviewPath] = useState<string | null>(
+    null,
+  );
+  const [previewRetryKey, setPreviewRetryKey] = useState(0);
+
+  const previewPath = recapShareImagePath(data, previewVariant);
+  const previewFailed = failedPreviewPath === previewPath;
+  const previewLoaded = loadedPreviewPath === previewPath;
+
+  function retryPreview() {
+    setFailedPreviewPath(null);
+    setPreviewRetryKey((key) => key + 1);
+  }
 
   function closeModal() {
     setPreviewVariant('16x9');
@@ -149,16 +165,53 @@ export function RecapShareModal({
           appear on recap cards.
         </MutedText>
 
-        <div className="mt-4 flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={recapShareImagePath(data, previewVariant)}
-            alt="Recap share card preview"
-            width={SHARE_VARIANTS[previewVariant].width}
-            height={SHARE_VARIANTS[previewVariant].height}
-            className="max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800"
-          />
-        </div>
+        {previewFailed ? (
+          <div className="mt-4 text-center">
+            <p className="text-sm text-zinc-400">
+              Could not generate the card. Try again.
+            </p>
+            <Button
+              variant="ghost"
+              size="md"
+              type="button"
+              onClick={retryPreview}
+              className="mt-2"
+            >
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 flex justify-center">
+            <div className="relative w-fit max-w-full">
+              {!previewLoaded && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950 px-3">
+                  <Skeleton className="h-16 w-2/3" />
+                  <p
+                    className="text-center text-sm text-zinc-400"
+                    role="status"
+                  >
+                    Generating your card…
+                  </p>
+                </div>
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={`${previewPath}-${previewRetryKey}`}
+                src={previewPath}
+                alt="Recap share card preview"
+                width={SHARE_VARIANTS[previewVariant].width}
+                height={SHARE_VARIANTS[previewVariant].height}
+                onLoad={() => setLoadedPreviewPath(previewPath)}
+                onError={() => setFailedPreviewPath(previewPath)}
+                className={
+                  previewLoaded
+                    ? 'max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800'
+                    : 'invisible max-h-[420px] w-auto max-w-full rounded-2xl border border-zinc-800'
+                }
+              />
+            </div>
+          </div>
+        )}
 
         <div className="mt-4 flex justify-center gap-2">
           {SHARE_NETWORK_OPTIONS.map((network) => (
