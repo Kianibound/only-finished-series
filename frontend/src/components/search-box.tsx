@@ -166,7 +166,7 @@ export function SearchBox({
         className="flex items-center rounded-lg border border-zinc-700 bg-zinc-950 focus-within:border-emerald-500"
       >
         <input
-          type="search"
+          type="text"
           value={value}
           onChange={(event) => {
             const next = event.target.value;
