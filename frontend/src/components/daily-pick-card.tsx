@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { ImageWithFallback } from '@/components/image-with-fallback';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import {
   acceptDailyPick,
@@ -13,7 +14,8 @@ import {
   type DailyPickResponse,
   type DailyPickSeries,
 } from '@/lib/daily-pick-api';
-import { fetchGenres, type Genre } from '@/lib/series-api';
+import { fetchGenres, TMDB_POSTER_BASE, type Genre } from '@/lib/series-api';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import {
   Badge,
   Button,
@@ -23,6 +25,7 @@ import {
   SectionTitle,
   Select,
   buttonClasses,
+  cardClasses,
 } from '@/components/ui';
 
 interface DailyPickCardProps {
@@ -66,6 +69,34 @@ export function DailyPickCard({
   const [genres, setGenres] = useState<Genre[]>([]);
   const [confirmRerollOpen, setConfirmRerollOpen] = useState(false);
   const [exhaustedOpen, setExhaustedOpen] = useState(false);
+  const gotItRef = useRef<HTMLButtonElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!exhaustedOpen) {
+      return;
+    }
+
+    openerRef.current = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setExhaustedOpen(false);
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    gotItRef.current?.focus();
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      openerRef.current?.focus();
+    };
+  }, [exhaustedOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -325,6 +356,11 @@ export function DailyPickCard({
   }
 
   const series = pick.series;
+  const seriesHref = `/series/${buildSeriesSlugFromSeries(
+    series.originalTitle,
+    series.title,
+    series.tmdbId,
+  )}`;
   const infoLine = [
     durationLabel(series),
     series.genres.map((item) => item.name).join(', ') || 'No genre data',
@@ -447,14 +483,14 @@ export function DailyPickCard({
 
       {exhaustedOpen ? (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/80 px-4 py-8 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 px-4 py-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="daily-reroll-title"
           onClick={() => setExhaustedOpen(false)}
         >
           <div
-            className="my-auto w-full max-w-3xl rounded-2xl border border-amber-800/50 bg-zinc-950 p-6 shadow-2xl sm:p-8"
+            className="max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-800/50 bg-zinc-950 p-5 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-400">
@@ -462,30 +498,75 @@ export function DailyPickCard({
             </p>
             <h2
               id="daily-reroll-title"
-              className="mt-1 text-3xl font-extrabold tracking-tight text-zinc-50 sm:text-4xl"
+              className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-50"
             >
               Don’t be so picky…
             </h2>
-            <p className="mt-3 text-lg leading-7 text-zinc-300">
-              Don’t be so picky — stick with this one and go watch it!
-              <span className="ml-2" aria-hidden="true">
-                🎬
-              </span>
-            </p>
 
-            <div className="mx-auto mt-6 w-48 sm:w-56">
-              <SeriesLinkCard series={series} />
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <Button
-                variant="ghost"
-                size="md"
-                type="button"
-                onClick={() => setExhaustedOpen(false)}
+            <div
+              className={`${cardClasses('default', 'sm')} mt-4 flex flex-col gap-4 sm:flex-row`}
+            >
+              <Link
+                href={seriesHref}
+                className="w-32 shrink-0 self-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-40"
               >
-                Got it
-              </Button>
+                <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-zinc-900">
+                  {series.posterPath ? (
+                    <ImageWithFallback
+                      src={`${TMDB_POSTER_BASE}${series.posterPath}`}
+                      alt={`${series.title} poster`}
+                      sizes="160px"
+                      className="object-cover"
+                      fallback={
+                        <MutedText
+                          size="xs"
+                          as="div"
+                          className="flex h-full items-center justify-center px-3 text-center"
+                        >
+                          No poster available
+                        </MutedText>
+                      }
+                    />
+                  ) : (
+                    <MutedText
+                      size="xs"
+                      as="div"
+                      className="flex h-full items-center justify-center px-3 text-center"
+                    >
+                      No poster available
+                    </MutedText>
+                  )}
+                </span>
+              </Link>
+
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={seriesHref}
+                  className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                >
+                  <span className="block break-words text-lg font-semibold text-zinc-100">
+                    {series.title}
+                  </span>
+                </Link>
+                <p className="mt-1 text-xs text-zinc-400">{infoLine}</p>
+                <p className="mt-3 text-sm leading-6 text-zinc-300">
+                  Stick with this one and go watch it!
+                  <span className="ml-2" aria-hidden="true">
+                    🎬
+                  </span>
+                </p>
+                <div className="mt-4 flex justify-end">
+                  <Button
+                    ref={gotItRef}
+                    variant="ghost"
+                    size="lg"
+                    type="button"
+                    onClick={() => setExhaustedOpen(false)}
+                  >
+                    Got it
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
