@@ -15,21 +15,28 @@ export function SearchResultsClient() {
 
   const [items, setItems] = useState<SeriesSummary[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(query !== '');
   const [error, setError] = useState<string | null>(null);
+  const [prevQuery, setPrevQuery] = useState(query);
+
+  // When the query changes, reset the results state during render (React's
+  // documented "adjusting state when a prop changes" pattern): stale results
+  // clear immediately and loading restarts, with no cascading render from a
+  // setState-in-effect. The lint rule forbids synchronous setState in effects.
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setItems([]);
+    setTotal(0);
+    setError(null);
+    setLoading(query !== '');
+  }
 
   useEffect(() => {
     if (!query) {
-      setItems([]);
-      setTotal(0);
-      setLoading(false);
-      setError(null);
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
-    setError(null);
 
     fetchSeries({ q: query, limit: 50, page: 1 })
       .then((result) => {

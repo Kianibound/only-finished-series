@@ -33,16 +33,21 @@ export function ImageWithFallback({
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
-  const retriedRef = useRef(false);
+  const [retried, setRetried] = useState(false);
+  const [prevSrc, setPrevSrc] = useState(src);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // A new src is a new image: reset the load state so a stale "loaded" does
-  // not hide the skeleton and a spent retry does not carry over.
-  useEffect(() => {
+  // A new src is a new image: reset the load state during render (React's
+  // documented "adjusting state when a prop changes" pattern) so a stale
+  // "loaded" does not hide the skeleton and a spent retry does not carry
+  // over. Doing this reset in an effect trips the
+  // react-hooks/set-state-in-effect lint rule with a cascading render.
+  if (prevSrc !== src) {
+    setPrevSrc(src);
     setFailed(false);
     setLoaded(false);
-    retriedRef.current = false;
-  }, [src]);
+    setRetried(false);
+  }
 
   // Never fire the retry after unmount.
   useEffect(() => {
@@ -54,8 +59,8 @@ export function ImageWithFallback({
   }, []);
 
   function handleError() {
-    if (!retriedRef.current) {
-      retriedRef.current = true;
+    if (!retried) {
+      setRetried(true);
       retryTimerRef.current = setTimeout(() => {
         setRetryKey((key) => key + 1);
       }, 1500);
