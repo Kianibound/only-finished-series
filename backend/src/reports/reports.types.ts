@@ -2,9 +2,10 @@ export type ReportStatus = 'PENDING' | 'CONFIRMED' | 'DISMISSED';
 
 export type ReportAutoVerdict = 'CONFIRMED' | 'INCONCLUSIVE';
 
-export type CreateReportResponse =
-  | { outcome: 'submitted' }
-  | { outcome: 'already-reported' };
+type ReportSubmitted = { outcome: 'submitted' };
+type ReportAlreadyReported = { outcome: 'already-reported' };
+
+export type CreateReportResponse = ReportSubmitted | ReportAlreadyReported;
 
 export interface MyReportResponse {
   reported: boolean;
