@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Skeleton } from '@/components/ui';
 
 interface ImageWithFallbackProps {
   src: string;
@@ -14,9 +15,12 @@ interface ImageWithFallbackProps {
 }
 
 /**
- * Fill-mode next/image with a graceful placeholder when the image fails to
- * load (e.g. a transient upstream fetch error). The fallback replaces the
- * broken-image icon; it is a safety net, not a URL-mapping fix.
+ * Fill-mode next/image with a skeleton while loading and a graceful
+ * placeholder when the image fails to load (e.g. a transient upstream fetch
+ * error). A first failure retries once after a short delay before giving up;
+ * the fallback replaces the broken-image icon; it is a safety net, not a
+ * URL-mapping fix. The skeleton fills the same box the image will occupy,
+ * so no layout shift happens when the image arrives.
  */
 export function ImageWithFallback({
   src,
@@ -27,20 +31,59 @@ export function ImageWithFallback({
   fallback,
 }: ImageWithFallbackProps) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const retriedRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A new src is a new image: reset the load state so a stale "loaded" does
+  // not hide the skeleton and a spent retry does not carry over.
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+    retriedRef.current = false;
+  }, [src]);
+
+  // Never fire the retry after unmount.
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current !== null) {
+        clearTimeout(retryTimerRef.current);
+      }
+    };
+  }, []);
+
+  function handleError() {
+    if (!retriedRef.current) {
+      retriedRef.current = true;
+      retryTimerRef.current = setTimeout(() => {
+        setRetryKey((key) => key + 1);
+      }, 1500);
+      return;
+    }
+    setFailed(true);
+  }
 
   if (failed) {
     return <>{fallback}</>;
   }
 
   return (
-    <Image
-      src={src}
-      alt={alt}
-      fill
-      sizes={sizes}
-      priority={priority}
-      className={className}
-      onError={() => setFailed(true)}
-    />
+    <>
+      {!loaded && (
+        <Skeleton className="absolute inset-0 h-full w-full bg-zinc-900" />
+      )}
+      <Image
+        key={retryKey}
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        priority={priority}
+        className={className}
+        onLoad={() => setLoaded(true)}
+        onError={handleError}
+      />
+    </>
   );
 }
