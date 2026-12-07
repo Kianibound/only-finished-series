@@ -43,6 +43,25 @@ function formatDate(value: string): string {
   });
 }
 
+// Below the md breakpoint the detail renders inline under the list, so
+// scrolling is how the user moves between the two.
+function isMobileLayout(): boolean {
+  return window.matchMedia('(max-width: 767px)').matches;
+}
+
+function scrollElementIntoView(
+  id: string,
+  block: ScrollLogicalPosition = 'start',
+) {
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)',
+  ).matches;
+
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block });
+}
+
 function StatusBadge({
   children,
   tone,
@@ -158,6 +177,27 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
     setDeletedToastVisible(false);
   }, []);
 
+  function selectComment(id: number) {
+    setSelectedId(id);
+
+    // On mobile the detail renders below the list — bring it into view.
+    if (isMobileLayout()) {
+      window.setTimeout(() => scrollElementIntoView('admin-comment-detail'), 0);
+    }
+  }
+
+  function backToList() {
+    const id = selectedId;
+    setSelectedId(null);
+
+    if (id !== null && isMobileLayout()) {
+      window.setTimeout(
+        () => scrollElementIntoView(`admin-comment-${id}`, 'center'),
+        0,
+      );
+    }
+  }
+
   function commentSnippet(body: string): string {
     const text = body.replace(/\s+/g, ' ').trim();
 
@@ -242,8 +282,9 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               data.items.map((comment) => (
                 <button
                   key={comment.id}
+                  id={`admin-comment-${comment.id}`}
                   type="button"
-                  onClick={() => setSelectedId(comment.id)}
+                  onClick={() => selectComment(comment.id)}
                   className={`w-full rounded-xl border p-4 text-left transition ${
                     selectedId === comment.id
                       ? 'border-emerald-500 bg-zinc-900'
@@ -319,11 +360,8 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
         </section>
 
         <section
-          className={
-            selected
-              ? 'fixed inset-0 z-40 overflow-y-auto bg-zinc-950 p-4 md:static md:z-auto md:bg-transparent md:p-0'
-              : 'hidden md:block'
-          }
+          id="admin-comment-detail"
+          className={selected ? undefined : 'hidden md:block'}
         >
           {selected ? (
             <article className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 md:sticky md:top-0">
@@ -338,12 +376,12 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 </div>
                 <Button
                   variant="ghost"
-                  size="xs"
+                  size="lg"
                   type="button"
-                  onClick={() => setSelectedId(null)}
-                  className="md:hidden"
+                  onClick={backToList}
+                  className="shrink-0 md:hidden"
                 >
-                  Close
+                  Back to list
                 </Button>
               </div>
 
