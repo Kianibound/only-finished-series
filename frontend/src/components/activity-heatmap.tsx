@@ -178,7 +178,7 @@ export function ActivityHeatmap() {
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
         <span>Less</span>
         <span aria-hidden="true" className="flex items-center gap-1">
           {LEVELS.map((level) => (

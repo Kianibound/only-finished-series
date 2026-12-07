@@ -10,7 +10,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   danger: 'bg-red-600 text-white hover:bg-red-500',
   warning: 'bg-amber-500 text-zinc-950 hover:bg-amber-400',
   ghost: 'border border-zinc-700 text-zinc-200',
-  subtle: 'text-zinc-500',
+  subtle: 'text-zinc-400',
 };
 
 const ghostHoverClasses: Record<ButtonHoverTone, string> = {

@@ -218,7 +218,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               <p className="text-2xl font-extrabold text-amber-300">
                 {stats.seriesCount.toLocaleString('en-US')}
               </p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 series finished
               </p>
             </Card>
@@ -226,7 +226,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               <p className="text-2xl font-extrabold text-emerald-300">
                 ≈ {Math.round(stats.totalMinutes / 60).toLocaleString('en-US')}
               </p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 hours watched
               </p>
             </Card>
@@ -234,7 +234,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.favouriteGenre?.name ?? '—'}
               </p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 top genre
               </p>
             </Card>
@@ -242,7 +242,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.topNetwork?.name ?? '—'}
               </p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 top network
               </p>
             </Card>
@@ -250,7 +250,7 @@ export function RecapsPanel({ user }: RecapsPanelProps) {
               <p className="truncate text-lg font-bold text-zinc-100">
                 {stats.longestSeries?.title ?? '—'}
               </p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 {durationLabel(recap)}
               </p>
             </Card>

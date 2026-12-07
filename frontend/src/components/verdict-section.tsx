@@ -167,7 +167,7 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
           className={
             showAverage
               ? 'text-sm font-semibold text-emerald-300'
-              : 'text-xs text-zinc-500'
+              : 'text-xs text-zinc-400'
           }
         >
           {communityLabel}
@@ -175,11 +175,11 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
       </div>
 
       {!user ? (
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-zinc-400">
           Log in and mark the series watched to add your score.
         </p>
       ) : !watched ? (
-        <p className="mt-2 text-sm text-zinc-500">
+        <p className="mt-2 text-sm text-zinc-400">
           Mark the series as watched to add your score.
         </p>
       ) : (

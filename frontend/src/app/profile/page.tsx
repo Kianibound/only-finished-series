@@ -132,7 +132,7 @@ function ProfileCommentCard({
         <div className="flex flex-wrap items-center gap-2">
           {comment.isSpoiler ? <Badge tone="amber">Spoiler</Badge> : null}
           {comment.isHidden ? <Badge tone="red">Hidden</Badge> : null}
-          <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
+          <time dateTime={comment.createdAt} className="text-xs text-zinc-400">
             {formatCommentDate(comment.createdAt)}
           </time>
         </div>

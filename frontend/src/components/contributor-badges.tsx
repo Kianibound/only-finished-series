@@ -155,7 +155,7 @@ export function ContributorBadges() {
               const progress = familyProgress(family);
               const tierStyle = family.tier
                 ? TIER_STYLES[family.tier]
-                : 'border-zinc-700 bg-zinc-900 text-zinc-500';
+                : 'border-zinc-700 bg-zinc-900 text-zinc-400';
 
               return (
                 <Card as="article" key={family.key} className="flex gap-3">
@@ -208,7 +208,7 @@ export function ContributorBadges() {
                         style={{ width: `${progress}%` }}
                       />
                     </div>
-                    <p className="mt-1.5 text-[11px] text-zinc-500">
+                    <p className="mt-1.5 text-[11px] text-zinc-400">
                       {nextLine(family, meta.unit)}
                     </p>
                   </div>

@@ -33,11 +33,11 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
           <p className="truncate text-sm font-semibold text-zinc-100">
             {data.name}
           </p>
-          <p className="text-[11px] text-zinc-500">Watching recap</p>
+          <p className="text-[11px] text-zinc-400">Watching recap</p>
         </div>
         <div className="ml-auto text-right">
           <p className="text-xs font-bold text-amber-300">{SITE_NAME}</p>
-          <p className="text-[10px] text-zinc-500">{siteHost}</p>
+          <p className="text-[10px] text-zinc-400">{siteHost}</p>
         </div>
       </div>
 
@@ -54,7 +54,7 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
           <p className="text-2xl font-extrabold leading-none text-emerald-300">
             ≈ {data.hours.toLocaleString('en-US')}
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
             hours watched
           </p>
         </Card>
@@ -62,20 +62,20 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
 
       <div className="mt-3 space-y-1 text-[11px] text-zinc-400">
         <p>
-          <span className="text-zinc-500">Top genre:</span>{' '}
+          <span className="text-zinc-400">Top genre:</span>{' '}
           <span className="font-semibold text-zinc-200">
             {data.genre || '—'}
           </span>
         </p>
         <p>
-          <span className="text-zinc-500">Top network:</span>{' '}
+          <span className="text-zinc-400">Top network:</span>{' '}
           <span className="font-semibold text-zinc-200">
             {data.network || '—'}
           </span>
         </p>
         {data.longestHours !== null ? (
           <p>
-            <span className="text-zinc-500">Longest watch:</span>{' '}
+            <span className="text-zinc-400">Longest watch:</span>{' '}
             <span className="font-semibold text-zinc-200">
               ≈ {data.longestHours.toLocaleString('en-US')} hours
             </span>

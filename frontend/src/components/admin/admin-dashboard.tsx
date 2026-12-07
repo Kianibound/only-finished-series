@@ -370,7 +370,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                   <p className="break-words text-base font-semibold text-zinc-100">
                     {selected.user.name ?? 'Reader'}
                   </p>
-                  <p className="text-sm text-zinc-500">
+                  <p className="text-sm text-zinc-400">
                     {formatDate(selected.createdAt)}
                   </p>
                 </div>

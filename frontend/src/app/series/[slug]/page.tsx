@@ -195,13 +195,13 @@ export default async function SeriesDetailPage({
                   sizes="(max-width: 768px) 80vw, 320px"
                   className="object-cover"
                   fallback={
-                    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-500">
+                    <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-400">
                       No poster available
                     </div>
                   }
                 />
               ) : (
-                <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-500">
+                <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-400">
                   No poster available
                 </div>
               )}
@@ -227,7 +227,7 @@ export default async function SeriesDetailPage({
               {series.title}
             </h1>
             {hasOriginalTitle ? (
-              <p className="mt-1 text-sm text-zinc-500">
+              <p className="mt-1 text-sm text-zinc-400">
                 {series.originalTitle}
               </p>
             ) : null}

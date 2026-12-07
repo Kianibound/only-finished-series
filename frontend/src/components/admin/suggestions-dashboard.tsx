@@ -240,7 +240,7 @@ export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
                       </p>
                     ) : null}
                     {item.status === 'REJECTED' && item.reviewedAt ? (
-                      <p className="mt-1 text-sm text-zinc-500">
+                      <p className="mt-1 text-sm text-zinc-400">
                         Reviewed {formatDate(item.reviewedAt)}
                       </p>
                     ) : null}

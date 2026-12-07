@@ -175,10 +175,10 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
   const pastYearsList =
     pastYears.length > 0 ? (
       <details className="mt-3">
-        <summary className="cursor-pointer text-xs text-zinc-500">
+        <summary className="cursor-pointer text-xs text-zinc-400">
           Past years
         </summary>
-        <ul className="mt-2 space-y-1 text-xs text-zinc-500">
+        <ul className="mt-2 space-y-1 text-xs text-zinc-400">
           {pastYears.map((item) => (
             <li key={item.year}>
               {item.year} · {item.progress} of {item.target}
@@ -287,7 +287,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
       </div>
       <PageTitle as="p" className="mt-2 tracking-tight text-zinc-100">
         {goal.progress.toLocaleString('en-US')}{' '}
-        <span className="text-zinc-500">/ {goal.target}</span>
+        <span className="text-zinc-400">/ {goal.target}</span>
         <MutedText as="span" className="ml-2 font-medium">
           series finished
         </MutedText>

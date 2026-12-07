@@ -69,7 +69,7 @@ export function HomeWatchGoalWidget({
       </div>
       <p className="mt-1 text-lg font-bold text-zinc-100">
         {goal.progress.toLocaleString('en-US')}{' '}
-        <span className="text-zinc-500">/ {goal.target}</span>
+        <span className="text-zinc-400">/ {goal.target}</span>
         <span className="ml-2 text-xs font-medium text-zinc-400">
           {goal.completed
             ? 'goal reached'

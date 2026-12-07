@@ -105,7 +105,7 @@ export function SuggestDuplicateModal({
                 className="object-cover"
               />
             ) : (
-              <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-zinc-500">
+              <div className="flex h-full items-center justify-center px-1 text-center text-[10px] text-zinc-400">
                 No poster
               </div>
             )}

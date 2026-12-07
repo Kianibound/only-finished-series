@@ -226,7 +226,7 @@ export function TrophyShelf() {
 
                   <p
                     className={`mt-auto text-[11px] font-medium ${
-                      earned ? 'text-amber-300' : 'text-zinc-500'
+                      earned ? 'text-amber-300' : 'text-zinc-400'
                     }`}
                   >
                     {open && badge.earnedAt

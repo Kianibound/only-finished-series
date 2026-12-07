@@ -312,7 +312,7 @@ export function AvatarPicker({
                   })}
                 </div>
               ) : (
-                <p className="mt-4 text-sm text-zinc-500">
+                <p className="mt-4 text-sm text-zinc-400">
                   No avatars match that search.
                 </p>
               )}

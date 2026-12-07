@@ -112,13 +112,13 @@ export function CreditRail({ credits }: CreditRailProps) {
                     sizes="96px"
                     className="object-cover"
                     fallback={
-                      <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-500">
+                      <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-400">
                         {initials(credit.name)}
                       </div>
                     }
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-500">
+                  <div className="flex h-full items-center justify-center text-lg font-semibold text-zinc-400">
                     {initials(credit.name)}
                   </div>
                 )}

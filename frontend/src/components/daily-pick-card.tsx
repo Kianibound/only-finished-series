@@ -429,7 +429,7 @@ export function DailyPickCard({
           </div>
 
           {pick.rerolled ? (
-            <p className="mt-2 text-[11px] text-zinc-500">
+            <p className="mt-2 text-[11px] text-zinc-400">
               Re-roll used today. A new pick arrives tomorrow.
             </p>
           ) : null}
@@ -461,7 +461,7 @@ export function DailyPickCard({
 
       <div className="mt-4 border-t border-zinc-800/80 pt-3">
         {filterRow}
-        <p className="mt-2 text-[11px] text-zinc-500">
+        <p className="mt-2 text-[11px] text-zinc-400">
           Filters apply when you draw or re-roll. Duration, genre and status are
           for reference only.
         </p>

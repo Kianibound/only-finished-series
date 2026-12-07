@@ -32,7 +32,7 @@ export function WatchlistButton({ tmdbId }: WatchlistButtonProps) {
 
   if (loading) {
     return (
-      <span className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-500">
+      <span className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-400">
         Checking watchlist…
       </span>
     );

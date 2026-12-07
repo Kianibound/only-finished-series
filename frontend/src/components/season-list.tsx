@@ -20,7 +20,7 @@ function formatDate(value: string | null): string {
 
 export function SeasonList({ seasons }: SeasonListProps) {
   if (seasons.length === 0) {
-    return <p className="text-sm text-zinc-500">No season data available.</p>;
+    return <p className="text-sm text-zinc-400">No season data available.</p>;
   }
 
   return (

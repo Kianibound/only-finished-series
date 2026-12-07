@@ -458,7 +458,7 @@ export function PuzzleGame({
                     {data.puzzle.clues[index]}
                   </p>
                 ) : (
-                  <p className="text-sm italic text-zinc-500">
+                  <p className="text-sm italic text-zinc-400">
                     Hint {index + 1} — guess to reveal it.
                   </p>
                 )}

@@ -191,7 +191,7 @@ function CommentCard({
               </MutedText>
             ) : null}
           </div>
-          <time dateTime={comment.createdAt} className="text-xs text-zinc-500">
+          <time dateTime={comment.createdAt} className="text-xs text-zinc-400">
             {formatDate(comment.createdAt)}
           </time>
         </div>
@@ -320,7 +320,7 @@ function CommentCard({
           className={`flex flex-col items-center gap-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
             myVote === 'LIKE'
               ? 'text-emerald-400'
-              : 'text-zinc-500 hover:text-zinc-300'
+              : 'text-zinc-400 hover:text-zinc-300'
           }`}
         >
           <ThumbsUpIcon />
@@ -339,7 +339,7 @@ function CommentCard({
           className={`flex flex-col items-center gap-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
             myVote === 'DISLIKE'
               ? 'text-red-400'
-              : 'text-zinc-500 hover:text-zinc-300'
+              : 'text-zinc-400 hover:text-zinc-300'
           }`}
         >
           <ThumbsDownIcon />
@@ -683,7 +683,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
       </div>
 
       {userLoading ? (
-        <p className="mt-5 text-sm text-zinc-500">Checking login…</p>
+        <p className="mt-5 text-sm text-zinc-400">Checking login…</p>
       ) : user ? (
         <form className="mt-5 space-y-3" onSubmit={handleSubmit}>
           <label className="block text-sm text-zinc-300" htmlFor="comment-body">
@@ -769,7 +769,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
 
       <div className="mt-6 space-y-4">
         {comments.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-400">
             No comments yet. Be the first to comment.
           </p>
         ) : (

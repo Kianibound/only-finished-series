@@ -45,6 +45,6 @@ export function MutedText({
   size?: 'sm' | 'xs';
 }) {
   const base =
-    size === 'xs' ? 'text-xs text-zinc-500' : 'text-sm text-zinc-400';
+    size === 'xs' ? 'text-xs text-zinc-400' : 'text-sm text-zinc-400';
   return <Tag {...props} className={textClassName(base, className)} />;
 }

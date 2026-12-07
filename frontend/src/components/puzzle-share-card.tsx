@@ -97,7 +97,7 @@ function GuessTrail({ solvedOn }: { solvedOn: number | null }) {
                 row.kind === 'solved'
                   ? 'font-bold text-emerald-400'
                   : row.kind === 'missed'
-                    ? 'text-zinc-500'
+                    ? 'text-zinc-400'
                     : 'text-zinc-600'
               }
             >
@@ -152,7 +152,7 @@ export function PuzzleShareCard({
           <p className="truncate text-sm font-semibold text-zinc-100">
             {displayName}
           </p>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-400">
             {data.guest ? 'Guest player' : 'Puzzle player'} · Week{' '}
             {data.puzzleNumber}
           </p>
@@ -172,7 +172,7 @@ export function PuzzleShareCard({
           <p className="text-2xl font-extrabold leading-none text-amber-300">
             {data.points}
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
             This week
           </p>
         </div>
@@ -181,7 +181,7 @@ export function PuzzleShareCard({
             <p className="text-2xl font-extrabold leading-none text-zinc-100">
               {data.total.toLocaleString('en-US')}
             </p>
-            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
               Total score
             </p>
           </div>
