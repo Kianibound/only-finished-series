@@ -180,7 +180,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible">
           {(
             Object.entries(FILTER_LABELS) as [
               Exclude<AdminCommentFilter, 'series'>,
