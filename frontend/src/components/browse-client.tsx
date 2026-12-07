@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { Filters } from '@/components/filters';
 import { SeriesLinkCard } from '@/components/series-link-card';
@@ -16,6 +22,14 @@ import {
   type SeriesListParams,
   type SeriesSummary,
 } from '@/lib/series-api';
+import {
+  BROWSE_LIST_KEY,
+  buildListFilterKey,
+  clearListSnapshot,
+  loadListSnapshot,
+  saveListSnapshot,
+  scrollToSavedY,
+} from '@/lib/list-restore';
 import {
   Button,
   Card,
@@ -86,10 +100,32 @@ export function BrowseClient() {
   const yearFilter = textParam(searchParams.get('year'));
   const minRatingFilter = textParam(searchParams.get('minRating'));
   const sortFilter = textParam(searchParams.get('sort'));
+  const filterKey = buildListFilterKey({
+    category: categoryKey,
+    threshold,
+    genre: genreFilter || undefined,
+    network: networkFilter || undefined,
+    type: typeFilter || undefined,
+    year: yearFilter || undefined,
+    minRating: minRatingFilter || undefined,
+    sort: sortFilter || undefined,
+  });
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const requestTokenRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const scrollTargetRef = useRef<number | null>(null);
+  const prevLoadingMoreRef = useRef(false);
+  const latestRef = useRef({
+    series: [] as SeriesSummary[],
+    page: 1,
+    total: 0,
+    totalPages: 0,
+    loading: true,
+    loadingMore: false,
+    error: null as string | null,
+    filterKey: '',
+  });
 
   const [genres, setGenres] = useState<Genre[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
@@ -99,6 +135,75 @@ export function BrowseClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Mirror the latest list state for the scroll listener (registered once).
+  useEffect(() => {
+    latestRef.current = {
+      series,
+      page,
+      total,
+      totalPages,
+      loading,
+      loadingMore,
+      error,
+      filterKey,
+    };
+  });
+
+  const saveCurrent = useCallback(() => {
+    const latest = latestRef.current;
+
+    // Only save a settled list — never overwrite a good snapshot with a
+    // loading or error state.
+    if (
+      latest.loading ||
+      latest.loadingMore ||
+      latest.error !== null ||
+      latest.series.length === 0
+    ) {
+      return;
+    }
+
+    saveListSnapshot(BROWSE_LIST_KEY, {
+      items: latest.series,
+      page: latest.page,
+      total: latest.total,
+      totalPages: latest.totalPages,
+      scrollY: window.scrollY,
+      savedAt: Date.now(),
+      filterKey: latest.filterKey,
+    });
+  }, []);
+
+  // Save the position while scrolling (debounced) and once more when leaving
+  // the page, so a click on a card right after scrolling still restores.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    function onScroll() {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+
+      timer = setTimeout(() => {
+        timer = null;
+        saveCurrent();
+      }, 200);
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+
+      saveCurrent();
+    };
+  }, [saveCurrent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +230,23 @@ export function BrowseClient() {
     requestTokenRef.current = token;
 
     async function loadInitialPage() {
+      // A snapshot from this same category + filters restores the list as-is
+      // (no fetch) — the user comes back to the row they left.
+      const snapshot = loadListSnapshot(BROWSE_LIST_KEY);
+
+      if (snapshot !== null && snapshot.filterKey === filterKey) {
+        loadingMoreRef.current = false;
+        setSeries(snapshot.items);
+        setTotal(snapshot.total);
+        setPage(snapshot.page);
+        setTotalPages(snapshot.totalPages);
+        setError(null);
+        setLoadingMore(false);
+        setLoading(false);
+        scrollTargetRef.current = snapshot.scrollY;
+        return;
+      }
+
       loadingMoreRef.current = false;
       setLoading(true);
       setLoadingMore(false);
@@ -184,7 +306,23 @@ export function BrowseClient() {
     yearFilter,
     minRatingFilter,
     sortFilter,
+    filterKey,
   ]);
+
+  // A page just finished loading — save the grown list.
+  useEffect(() => {
+    if (
+      prevLoadingMoreRef.current &&
+      !loadingMore &&
+      !loading &&
+      error === null &&
+      series.length > 0
+    ) {
+      saveCurrent();
+    }
+
+    prevLoadingMoreRef.current = loadingMore;
+  }, [loadingMore, loading, error, series.length, saveCurrent]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -299,6 +437,15 @@ export function BrowseClient() {
     sortFilter,
   ]);
 
+  // After the restored items render, jump back to the saved row before paint.
+  useLayoutEffect(() => {
+    if (scrollTargetRef.current !== null && !loading && series.length > 0) {
+      const savedY = scrollTargetRef.current;
+      scrollTargetRef.current = null;
+      scrollToSavedY(savedY);
+    }
+  }, [loading, series]);
+
   function updateParams(updates: Record<string, string | undefined>) {
     const params = new URLSearchParams(searchParams.toString());
 
@@ -321,6 +468,7 @@ export function BrowseClient() {
   }
 
   function resetFilters() {
+    clearListSnapshot(BROWSE_LIST_KEY);
     updateParams({
       genre: undefined,
       network: undefined,

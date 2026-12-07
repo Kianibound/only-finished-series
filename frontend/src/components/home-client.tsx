@@ -1,7 +1,13 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
 import { Hero } from '@/components/hero';
@@ -17,6 +23,14 @@ import {
   type Genre,
   type SeriesSummary,
 } from '@/lib/series-api';
+import {
+  buildListFilterKey,
+  clearListSnapshot,
+  HOME_LIST_KEY,
+  loadListSnapshot,
+  saveListSnapshot,
+  scrollToSavedY,
+} from '@/lib/list-restore';
 import {
   Button,
   Card,
@@ -44,9 +58,29 @@ export function HomeClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQ = textParam(searchParams.get('q'));
+  const filterKey = buildListFilterKey({
+    genre: searchParams.get('genre') ?? undefined,
+    network: searchParams.get('network') ?? undefined,
+    type: searchParams.get('type') ?? undefined,
+    year: searchParams.get('year') ?? undefined,
+    minRating: searchParams.get('minRating') ?? undefined,
+    sort: searchParams.get('sort') ?? undefined,
+  });
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const requestTokenRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const scrollTargetRef = useRef<number | null>(null);
+  const prevLoadingMoreRef = useRef(false);
+  const latestRef = useRef({
+    series: [] as SeriesSummary[],
+    page: 1,
+    total: 0,
+    totalPages: 0,
+    loading: true,
+    loadingMore: false,
+    error: null as string | null,
+    filterKey: '',
+  });
 
   const [genres, setGenres] = useState<Genre[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
@@ -56,6 +90,75 @@ export function HomeClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Mirror the latest list state for the scroll listener (registered once).
+  useEffect(() => {
+    latestRef.current = {
+      series,
+      page,
+      total,
+      totalPages,
+      loading,
+      loadingMore,
+      error,
+      filterKey,
+    };
+  });
+
+  const saveCurrent = useCallback(() => {
+    const latest = latestRef.current;
+
+    // Only save a settled list — never overwrite a good snapshot with a
+    // loading or error state.
+    if (
+      latest.loading ||
+      latest.loadingMore ||
+      latest.error !== null ||
+      latest.series.length === 0
+    ) {
+      return;
+    }
+
+    saveListSnapshot(HOME_LIST_KEY, {
+      items: latest.series,
+      page: latest.page,
+      total: latest.total,
+      totalPages: latest.totalPages,
+      scrollY: window.scrollY,
+      savedAt: Date.now(),
+      filterKey: latest.filterKey,
+    });
+  }, []);
+
+  // Save the position while scrolling (debounced) and once more when leaving
+  // the page, so a click on a card right after scrolling still restores.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    function onScroll() {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+
+      timer = setTimeout(() => {
+        timer = null;
+        saveCurrent();
+      }, 200);
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+
+      saveCurrent();
+    };
+  }, [saveCurrent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +195,23 @@ export function HomeClient() {
     requestTokenRef.current = token;
 
     async function loadInitialPage() {
+      // A snapshot from this same filtered list restores the list as-is
+      // (no fetch) — the user comes back to the row they left.
+      const snapshot = loadListSnapshot(HOME_LIST_KEY);
+
+      if (snapshot !== null && snapshot.filterKey === filterKey) {
+        loadingMoreRef.current = false;
+        setSeries(snapshot.items);
+        setTotal(snapshot.total);
+        setPage(snapshot.page);
+        setTotalPages(snapshot.totalPages);
+        setError(null);
+        setLoadingMore(false);
+        setLoading(false);
+        scrollTargetRef.current = snapshot.scrollY;
+        return;
+      }
+
       loadingMoreRef.current = false;
       setLoading(true);
       setLoadingMore(false);
@@ -133,7 +253,7 @@ export function HomeClient() {
     }
 
     void loadInitialPage();
-  }, [searchParams]);
+  }, [searchParams, filterKey]);
 
   const loadMore = useCallback(async () => {
     if (
@@ -199,6 +319,21 @@ export function HomeClient() {
     }
   }, [loading, page, searchParams, series.length, totalPages]);
 
+  // A page just finished loading — save the grown list.
+  useEffect(() => {
+    if (
+      prevLoadingMoreRef.current &&
+      !loadingMore &&
+      !loading &&
+      error === null &&
+      series.length > 0
+    ) {
+      saveCurrent();
+    }
+
+    prevLoadingMoreRef.current = loadingMore;
+  }, [loadingMore, loading, error, series.length, saveCurrent]);
+
   useEffect(() => {
     const sentinel = sentinelRef.current;
 
@@ -228,6 +363,15 @@ export function HomeClient() {
     };
   }, [loading, loadingMore, loadMore, page, series.length, totalPages]);
 
+  // After the restored items render, jump back to the saved row before paint.
+  useLayoutEffect(() => {
+    if (scrollTargetRef.current !== null && !loading && series.length > 0) {
+      const savedY = scrollTargetRef.current;
+      scrollTargetRef.current = null;
+      scrollToSavedY(savedY);
+    }
+  }, [loading, series]);
+
   const updateParams = useCallback(
     (updates: Record<string, string | undefined>) => {
       const params = new URLSearchParams(searchParams.toString());
@@ -249,6 +393,7 @@ export function HomeClient() {
   );
 
   function handleReset() {
+    clearListSnapshot(HOME_LIST_KEY);
     router.replace('/', { scroll: false });
   }
 
