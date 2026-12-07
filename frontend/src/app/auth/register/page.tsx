@@ -50,8 +50,10 @@ export default function RegisterPage() {
   return (
     <main className="relative flex min-h-screen items-center justify-center px-6 py-12">
       <AuthBackground />
-      <BackToHome />
       <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl">
+        <div className="mb-5">
+          <BackToHome variant="inline" label="Back to home" />
+        </div>
         <PageTitle>Create account</PageTitle>
         <MutedText className="mt-2">
           Create an account to save your comments and watchlist.
