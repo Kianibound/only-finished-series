@@ -360,7 +360,7 @@ export default function WatchlistPage() {
             ) : null}
 
             {!loadingMore && page >= totalPages && totalPages > 0 ? (
-              <p className="mt-6 text-center text-sm text-zinc-500">
+              <p className="mt-6 text-center text-sm text-zinc-400">
                 You have reached the end.
               </p>
             ) : null}

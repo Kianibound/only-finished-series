@@ -1065,7 +1065,7 @@ function ProfileContent() {
                     {!loadingMoreWatched &&
                     watchedPage >= watchedTotalPages &&
                     watchedTotalPages > 0 ? (
-                      <p className="mt-6 text-center text-sm text-zinc-500">
+                      <p className="mt-6 text-center text-sm text-zinc-400">
                         You have reached the end.
                       </p>
                     ) : null}

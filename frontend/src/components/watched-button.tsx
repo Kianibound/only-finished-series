@@ -238,7 +238,7 @@ export function WatchedButton({
           type="button"
           onClick={dismissPrompt}
           aria-label="Dismiss"
-          className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
         >
           <svg
             viewBox="0 0 24 24"
@@ -331,7 +331,7 @@ export function WatchedButton({
               type="button"
               onClick={dismissPrompt}
               aria-label="Dismiss"
-              className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
             >
               <svg
                 viewBox="0 0 24 24"

@@ -223,7 +223,7 @@ export function SearchBox({
             type="button"
             onClick={clear}
             aria-label="Clear search"
-            className="cursor-pointer px-2 text-zinc-500 transition hover:text-zinc-200"
+            className="flex cursor-pointer items-center self-stretch px-2 text-zinc-500 transition hover:text-zinc-200"
           >
             ×
           </button>

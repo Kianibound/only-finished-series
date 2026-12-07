@@ -529,7 +529,7 @@ export function PuzzleGame({
               />
               <Button
                 variant="primary"
-                size="sm"
+                size="md"
                 type="button"
                 onClick={() => void handleGuess()}
                 disabled={(!selected && query.trim().length === 0) || busy}
