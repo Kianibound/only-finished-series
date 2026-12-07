@@ -373,8 +373,17 @@ export function WatchedButton({
         the detail page. Catch the click in the capture phase and prevent
         its default before it reaches the button; the modal itself is
         untouched and still opens, confirms and closes the same way.
+
+        The wrapper is `contents` (display: contents) on purpose: the modal
+        is fixed-position, so this div is empty in normal flow — but as a
+        plain block div it still counts as a grid/flex item wherever
+        WatchedButton is placed. Inside the two-column buttons rows
+        (profile Watchlist tab, WatchlistCard) it took the second cell and
+        pushed Remove onto a row of its own. `contents` keeps the capture
+        handler and the DOM structure while removing the phantom item.
       */}
       <div
+        className="contents"
         onClickCapture={(event) => {
           event.preventDefault();
         }}
