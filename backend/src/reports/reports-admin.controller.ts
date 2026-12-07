@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/guards/admin.guard';
-import type { ListAdminReportsQueryDto } from './dto/list-admin-reports-query.dto';
+import { ListAdminReportsQueryDto } from './dto/list-admin-reports-query.dto';
 import { ReportsService } from './reports.service';
 import type { AdminReportsResponse } from './reports.types';
 

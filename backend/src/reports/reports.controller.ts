@@ -2,8 +2,8 @@ import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AccessTokenPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import type { CreateReportDto } from './dto/create-report.dto';
-import type { MyReportQueryDto } from './dto/my-report-query.dto';
+import { CreateReportDto } from './dto/create-report.dto';
+import { MyReportQueryDto } from './dto/my-report-query.dto';
 import { ReportsService } from './reports.service';
 import type { CreateReportResponse, MyReportResponse } from './reports.types';
 
