@@ -306,6 +306,8 @@ export function formatReviewSweepSummary(
   const enabled = options.colors ?? isColorEnabled();
   const imported = summary.importedSeries ?? [];
   const wouldImport = summary.wouldImport ?? [];
+  const statusOnly = summary.statusOnlyCandidates ?? 0;
+  const noMatch = summary.noMatchCandidates ?? 0;
   const lines: string[] = [];
 
   lines.push(dim('─'.repeat(48), enabled));
@@ -320,7 +322,7 @@ export function formatReviewSweepSummary(
     );
     lines.push(
       `${summary.total} entries in the review list · ` +
-        `${summary.candidates} status-only candidates · ` +
+        `${statusOnly} status-only · ${noMatch} TVmaze-not-found · ` +
         `${summary.checked} re-checked live`,
     );
 
@@ -345,8 +347,9 @@ export function formatReviewSweepSummary(
       enabled,
     ),
   );
-  lines.push(`${summary.candidates} status-only candidates found`);
-  lines.push(`${summary.checked} re-checked live against TVmaze`);
+  lines.push(`${statusOnly} status-only candidates found`);
+  lines.push(`${noMatch} TVmaze-not-found candidates found`);
+  lines.push(`${summary.checked} re-checked live against TVmaze and IMDb`);
   lines.push(`${summary.imported} added to your library`);
 
   if (imported.length > 0) {

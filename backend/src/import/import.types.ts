@@ -142,15 +142,19 @@ export interface ReviewSweepOptions {
 
 /**
  * Review sweep summary: `total` is every entry in the review file,
- * `candidates` how many looked status-only (both sides finished, counts
- * agree), `checked` how many were live re-checked (fetch/mapping failures
- * are counted here too, and in `failed`), `imported` how many passed the
- * live exact-ID check and were upserted, and `stillInReview` how many
+ * `candidates` how many were re-checked (status-only + TVmaze-not-found),
+ * `checked` how many entered the pipeline (fetch/mapping failures are
+ * counted here too, and in `failed`), `imported` how many passed the
+ * two-of-three rule and were upserted, and `stillInReview` how many
  * entries remain in the file afterwards.
  */
 export interface ReviewSweepSummary {
   total: number;
   candidates: number;
+  /** Status-only candidates (both sides finished, counts agree). */
+  statusOnlyCandidates: number;
+  /** TVmaze-not-found candidates (no TVmaze record, TMDB finished). */
+  noMatchCandidates: number;
   checked: number;
   imported: number;
   failed: number;

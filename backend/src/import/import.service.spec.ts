@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import { ImportService, weeklyCheckSinceDate } from './import.service';
+import type { ImdbDatasetsService } from './imdb-datasets.service';
 import type { ImportVerificationService } from './import.verification.service';
 import type { OmdbTiebreaker } from './omdb.types';
 import type { TmdbClient } from './tmdb.client';
@@ -86,6 +87,8 @@ describe('ImportService verification gate', () => {
   const networkCreate = vi.fn();
   const seriesUpsert = vi.fn();
   const verify = vi.fn();
+  const hasCachedDataset = vi.fn();
+  const loadEndYears = vi.fn();
 
   const tmdbClient = {
     fetchEndedSeries,
@@ -110,6 +113,11 @@ describe('ImportService verification gate', () => {
     upsertCreditsForSeries,
   } as unknown as CreditsService;
 
+  const imdbDatasets = {
+    hasCachedDataset,
+    loadEndYears,
+  } as unknown as ImdbDatasetsService;
+
   const configService = new ConfigService({
     TMDB_IMPORT_LIMIT: 2,
   });
@@ -120,10 +128,13 @@ describe('ImportService verification gate', () => {
     configService,
     verificationService,
     creditsService,
+    imdbDatasets,
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
+    hasCachedDataset.mockResolvedValue(true);
+    loadEndYears.mockResolvedValue(new Map([['tt0903747', 2013]]));
     fetchEndedSeries.mockResolvedValue([
       makeDiscoverItem(1, 'Mismatch Show'),
       makeDiscoverItem(2, 'Agreeing Show'),
@@ -171,6 +182,49 @@ describe('ImportService verification gate', () => {
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
       where: { tmdbId: 2 },
+    });
+  });
+
+  it('loads IMDb end years once per import batch and passes them to verify', async () => {
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, id === 2 ? 'Agreeing Show' : 'Mismatch Show'),
+        external_ids: { imdb_id: 'tt0903747', tvdb_id: 81189 },
+      }),
+    );
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+
+    const summary = await service.run();
+
+    expect(loadEndYears).toHaveBeenCalledTimes(1);
+    expect(loadEndYears).toHaveBeenCalledWith(new Set(['tt0903747']));
+    expect(verify).toHaveBeenCalledTimes(2);
+    expect(verify).toHaveBeenNthCalledWith(1, expect.anything(), {
+      imdbEndYear: 2013,
+    });
+    expect(verify).toHaveBeenNthCalledWith(2, expect.anything(), {
+      imdbEndYear: 2013,
+    });
+    expect(summary.imported).toBe(2);
+  });
+
+  it('skips the IMDb vote when the dataset is not cached', async () => {
+    hasCachedDataset.mockResolvedValue(false);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, 'Show'),
+        external_ids: { imdb_id: 'tt0903747', tvdb_id: 81189 },
+      }),
+    );
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+
+    await service.run();
+
+    expect(loadEndYears).not.toHaveBeenCalled();
+    expect(verify).toHaveBeenCalledWith(expect.anything(), {
+      imdbEndYear: null,
     });
   });
 
@@ -332,6 +386,8 @@ describe('ImportService weekly check', () => {
   const networkCreate = vi.fn();
   const seriesUpsert = vi.fn();
   const verify = vi.fn();
+  const hasCachedDataset = vi.fn();
+  const loadEndYears = vi.fn();
 
   const tmdbClient = {
     fetchRecentlyEndedSeries,
@@ -356,12 +412,18 @@ describe('ImportService weekly check', () => {
     upsertCreditsForSeries,
   } as unknown as CreditsService;
 
+  const imdbDatasets = {
+    hasCachedDataset,
+    loadEndYears,
+  } as unknown as ImdbDatasetsService;
+
   const service = new ImportService(
     tmdbClient,
     prisma,
     new ConfigService({}),
     verificationService,
     creditsService,
+    imdbDatasets,
   );
 
   afterEach(() => {
@@ -370,6 +432,8 @@ describe('ImportService weekly check', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    hasCachedDataset.mockResolvedValue(true);
+    loadEndYears.mockResolvedValue(new Map());
     fetchRecentlyEndedSeries.mockResolvedValue([
       makeDiscoverItem(1, 'Ended Show'),
       makeDiscoverItem(2, 'Shared Show'),

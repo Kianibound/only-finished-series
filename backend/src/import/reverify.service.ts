@@ -5,7 +5,7 @@ import { PrismaService } from '../database/prisma.service';
 import { mapTmdbStatus, mapTmdbSeries } from './import.mapper';
 import { ImportService } from './import.service';
 import {
-  applyImdbTiebreak,
+  applyTwoOfThree,
   ImportVerificationService,
 } from './import.verification.service';
 import type { SeriesImportData } from './import.types';
@@ -235,6 +235,7 @@ export class ReverifyService {
         item.assessment,
         item.imdbId,
         endYears,
+        item.data.status,
       ),
     }));
 
@@ -375,6 +376,7 @@ export class ReverifyService {
       title: string;
       assessment: VerificationAssessment;
       imdbId: string | null;
+      tmdbStatus: string | null;
     }> = [];
 
     for (let offset = 0; offset < rows.length; offset += BATCH_SIZE) {
@@ -388,10 +390,11 @@ export class ReverifyService {
             details.external_ids?.tvdb_id !== null
               ? String(details.external_ids.tvdb_id)
               : null;
+          const tmdbStatus = mapTmdbStatus(details.status) ?? details.status;
           const { assessment } = await this.verificationService.assess({
             tmdbId: row.tmdbId,
             title: details.name,
-            status: mapTmdbStatus(details.status) ?? details.status,
+            status: tmdbStatus,
             seasonCount: details.number_of_seasons ?? row.seasonCount,
             episodeCount: details.number_of_episodes ?? row.episodeCount,
             firstAirYear: parseYear(details.first_air_date),
@@ -403,6 +406,7 @@ export class ReverifyService {
             title: details.name,
             assessment,
             imdbId,
+            tmdbStatus,
           };
         }),
       );
@@ -434,6 +438,7 @@ export class ReverifyService {
         item.assessment,
         item.imdbId,
         endYears,
+        item.tmdbStatus,
       );
 
       if (row.endedVerdict !== 'confirmed-finished') {
@@ -459,10 +464,12 @@ export class ReverifyService {
   ): Promise<Map<string, number | null>> {
     const imdbIds = new Set<string>();
 
+    // The combiner can rescue any verdict that is not already confirmed
+    // ('running' via TVmaze + IMDb, or 'unknown' via TMDB + IMDb), so
+    // collect ids for all of them — not only the 'running' ones.
     for (const item of entries) {
       if (
-        item.assessment.endedVerdict === 'running' &&
-        item.assessment.matchType === 'exact-id' &&
+        item.assessment.endedVerdict !== 'confirmed-finished' &&
         item.imdbId
       ) {
         imdbIds.add(item.imdbId);
@@ -470,6 +477,16 @@ export class ReverifyService {
     }
 
     if (imdbIds.size === 0) {
+      return new Map();
+    }
+
+    // Never download the dataset from a re-verify run: when it is not
+    // cached, the IMDb vote is simply unavailable and the TVmaze-only
+    // rule applies (no OMDb fallback either).
+    if (!(await this.imdbDatasets.hasCachedDataset())) {
+      this.logger.warn(
+        'IMDb dataset not cached — continuing without the IMDb vote',
+      );
       return new Map();
     }
 
@@ -506,9 +523,13 @@ export class ReverifyService {
     assessment: VerificationAssessment,
     imdbId: string | null,
     endYears: Map<string, number | null>,
+    tmdbStatus: string | null,
   ): VerdictRow {
     const imdbEndYear = imdbId ? (endYears.get(imdbId) ?? null) : null;
-    const finalAssessment = applyImdbTiebreak(assessment, imdbEndYear);
+    const finalAssessment = applyTwoOfThree(assessment, {
+      tmdbStatus,
+      imdbEndYear,
+    });
     const confirmed = finalAssessment.endedVerdict === 'confirmed-finished';
 
     return {

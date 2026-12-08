@@ -2,10 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ImdbDatasetsService } from './imdb-datasets.service';
 import { ImportService } from './import.service';
 import type { ImportVerificationService } from './import.verification.service';
 import {
   isReviewSweepCandidate,
+  isReviewSweepNoMatchCandidate,
   ReviewSweepService,
 } from './review-sweep.service';
 import type { TmdbClient } from './tmdb.client';
@@ -92,6 +94,28 @@ TVmaze match: Breaking Bad (TVmaze 169)
 - OMDb: Breaking Bad — Year 2008–2013, 5 seasons
 <!-- tmdb:1396 -->`;
 
+const noMatchEntry = `## Take Three Girls (TMDB 17130)
+
+TVmaze match: not found
+- Match: TVmaze not found
+- Status: TMDB \`ENDED\` / TVmaze \`n/a\`
+- Seasons: TMDB \`2\` / TVmaze \`n/a\`
+- Episodes: TMDB \`24\` / TVmaze \`n/a\`
+- First air year: TMDB \`1969\` / TVmaze \`n/a\`
+- OMDb: Take Three Girls — Year 1969–1971, 2 seasons
+<!-- tmdb:17130 -->`;
+
+const noMatchRunningEntry = `## Some Running Show (TMDB 99999)
+
+TVmaze match: not found
+- Match: TVmaze not found
+- Status: TMDB \`Returning Series\` / TVmaze \`n/a\`
+- Seasons: TMDB \`2\` / TVmaze \`n/a\`
+- Episodes: TMDB \`24\` / TVmaze \`n/a\`
+- First air year: TMDB \`2020\` / TVmaze \`n/a\`
+- OMDb: not found (Series not found!)
+<!-- tmdb:99999 -->`;
+
 describe('isReviewSweepCandidate', () => {
   it('accepts ENDED vs Ended when all counts agree', () => {
     expect(isReviewSweepCandidate(candidateEntry)).toBe(true);
@@ -160,10 +184,45 @@ describe('isReviewSweepCandidate', () => {
   });
 });
 
+describe('isReviewSweepNoMatchCandidate', () => {
+  it('accepts a TVmaze-not-found entry whose TMDB status is finished', () => {
+    expect(isReviewSweepNoMatchCandidate(noMatchEntry)).toBe(true);
+  });
+
+  it('accepts CANCELED as a finished TMDB status', () => {
+    const canceled = noMatchEntry.replace(
+      '- Status: TMDB `ENDED` / TVmaze `n/a`',
+      '- Status: TMDB `CANCELED` / TVmaze `n/a`',
+    );
+
+    expect(isReviewSweepNoMatchCandidate(canceled)).toBe(true);
+  });
+
+  it('rejects a TVmaze-not-found entry whose TMDB status is not finished', () => {
+    expect(isReviewSweepNoMatchCandidate(noMatchRunningEntry)).toBe(false);
+  });
+
+  it('rejects entries with a TVmaze match, even when counts disagree', () => {
+    expect(isReviewSweepNoMatchCandidate(candidateEntry)).toBe(false);
+    expect(isReviewSweepNoMatchCandidate(countsMismatchEntry)).toBe(false);
+  });
+
+  it('rejects a TVmaze lookup error, which is not a missing record', () => {
+    const lookupError = noMatchEntry.replace(
+      'TVmaze match: not found',
+      'TVmaze match: TVmaze request failed',
+    );
+
+    expect(isReviewSweepNoMatchCandidate(lookupError)).toBe(false);
+  });
+});
+
 describe('ReviewSweepService', () => {
   const fetchSeriesDetailsWithCredits = vi.fn();
   const assess = vi.fn();
   const importVerified = vi.fn();
+  const hasCachedDataset = vi.fn();
+  const loadEndYears = vi.fn();
 
   const tmdbClient = {
     fetchSeriesDetailsWithCredits,
@@ -177,10 +236,16 @@ describe('ReviewSweepService', () => {
     importVerified,
   } as unknown as ImportService;
 
+  const imdbDatasets = {
+    hasCachedDataset,
+    loadEndYears,
+  } as unknown as ImdbDatasetsService;
+
   const service = new ReviewSweepService(
     tmdbClient,
     verificationService,
     importService,
+    imdbDatasets,
   );
 
   let tempDir: string | null = null;
@@ -192,8 +257,18 @@ describe('ReviewSweepService', () => {
     return filePath;
   }
 
+  const noMatchAssessment: VerificationAssessment = {
+    endedVerdict: 'unknown',
+    matchType: 'none',
+    tvmaze: null,
+    warnings: [],
+    sources: ['tmdb'],
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    hasCachedDataset.mockResolvedValue(true);
+    loadEndYears.mockResolvedValue(new Map());
     fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
       Promise.resolve(makeDetails(id, 'Silent Echoes')),
     );
@@ -220,6 +295,8 @@ describe('ReviewSweepService', () => {
 
     expect(summary.total).toBe(2);
     expect(summary.candidates).toBe(1);
+    expect(summary.statusOnlyCandidates).toBe(1);
+    expect(summary.noMatchCandidates).toBe(0);
     expect(summary.checked).toBe(1);
     expect(summary.imported).toBe(0);
     expect(summary.failed).toBe(0);
@@ -250,6 +327,96 @@ describe('ReviewSweepService', () => {
     const content = await readFile(filePath, 'utf8');
     expect(content).not.toContain('tmdb:270429');
     expect(content).toContain('tmdb:1396');
+  });
+
+  it('imports a TVmaze-not-found candidate when TMDB + IMDb agree it finished', async () => {
+    assess.mockResolvedValue({
+      assessment: noMatchAssessment,
+      lookupError: null,
+    });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, 'Take Three Girls'),
+        external_ids: { imdb_id: 'tt0065989' },
+      }),
+    );
+    loadEndYears.mockResolvedValue(new Map([['tt0065989', 1971]]));
+    const filePath = await writeReviewFile(`${noMatchEntry}\n`);
+
+    const summary = await service.runReviewSweep({}, filePath);
+
+    expect(summary.candidates).toBe(1);
+    expect(summary.statusOnlyCandidates).toBe(0);
+    expect(summary.noMatchCandidates).toBe(1);
+    expect(summary.imported).toBe(1);
+    expect(summary.importedSeries).toEqual([
+      { tmdbId: 17130, name: 'Take Three Girls' },
+    ]);
+    expect(loadEndYears).toHaveBeenCalledTimes(1);
+    expect(loadEndYears).toHaveBeenCalledWith(new Set(['tt0065989']));
+    expect(importVerified).toHaveBeenCalledTimes(1);
+
+    const content = await readFile(filePath, 'utf8');
+    expect(content).not.toContain('tmdb:17130');
+  });
+
+  it('keeps a TVmaze-not-found candidate when it has no IMDb id', async () => {
+    assess.mockResolvedValue({
+      assessment: noMatchAssessment,
+      lookupError: null,
+    });
+    const filePath = await writeReviewFile(`${noMatchEntry}\n`);
+
+    const summary = await service.runReviewSweep({}, filePath);
+
+    expect(summary.imported).toBe(0);
+    expect(summary.stillInReview).toBe(1);
+    expect(loadEndYears).not.toHaveBeenCalled();
+    expect(importVerified).not.toHaveBeenCalled();
+
+    const content = await readFile(filePath, 'utf8');
+    expect(content).toContain('tmdb:17130');
+  });
+
+  it('keeps a TVmaze-not-found candidate when IMDb has no end year', async () => {
+    assess.mockResolvedValue({
+      assessment: noMatchAssessment,
+      lookupError: null,
+    });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, 'Take Three Girls'),
+        external_ids: { imdb_id: 'tt0065989' },
+      }),
+    );
+    loadEndYears.mockResolvedValue(new Map([['tt0065989', null]]));
+    const filePath = await writeReviewFile(`${noMatchEntry}\n`);
+
+    const summary = await service.runReviewSweep({}, filePath);
+
+    expect(summary.imported).toBe(0);
+    expect(summary.stillInReview).toBe(1);
+    expect(importVerified).not.toHaveBeenCalled();
+
+    const content = await readFile(filePath, 'utf8');
+    expect(content).toContain('tmdb:17130');
+  });
+
+  it('still sweeps the status-only class when the dataset is missing', async () => {
+    hasCachedDataset.mockResolvedValue(false);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, 'Silent Echoes'),
+        external_ids: { imdb_id: 'tt0903747' },
+      }),
+    );
+    const filePath = await writeReviewFile(`${candidateEntry}\n`);
+
+    const summary = await service.runReviewSweep({}, filePath);
+
+    expect(summary.imported).toBe(1);
+    expect(loadEndYears).not.toHaveBeenCalled();
+    expect(importVerified).toHaveBeenCalledTimes(1);
   });
 
   it('leaves title-only candidates in the file', async () => {

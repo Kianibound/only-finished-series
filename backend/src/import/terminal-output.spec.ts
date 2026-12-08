@@ -187,6 +187,8 @@ describe('formatReviewSweepSummary', () => {
   const summary: ReviewSweepSummary = {
     total: 1963,
     candidates: 40,
+    statusOnlyCandidates: 32,
+    noMatchCandidates: 8,
     checked: 40,
     imported: 11,
     failed: 0,
@@ -206,8 +208,9 @@ describe('formatReviewSweepSummary', () => {
     const lines = block.split('\n');
 
     expect(block).toContain('Done — 11 series added to your library');
-    expect(block).toContain('40 status-only candidates found');
-    expect(block).toContain('40 re-checked live against TVmaze');
+    expect(block).toContain('32 status-only candidates found');
+    expect(block).toContain('8 TVmaze-not-found candidates found');
+    expect(block).toContain('40 re-checked live against TVmaze and IMDb');
     expect(block).toContain('11 added to your library');
     expect(block).toContain('  1. Silent Echoes (270429)');
     expect(block).toContain('  2. Show Two (2)');
@@ -217,8 +220,9 @@ describe('formatReviewSweepSummary', () => {
     expect(block).not.toContain('\u001b');
 
     const stageOrder = [
-      '40 status-only candidates found',
-      '40 re-checked live against TVmaze',
+      '32 status-only candidates found',
+      '8 TVmaze-not-found candidates found',
+      '40 re-checked live against TVmaze and IMDb',
       '11 added to your library',
       '1. Silent Echoes (270429)',
       '1952 still in the review list',
@@ -232,6 +236,8 @@ describe('formatReviewSweepSummary', () => {
       {
         ...summary,
         candidates: 0,
+        statusOnlyCandidates: 0,
+        noMatchCandidates: 0,
         checked: 0,
         imported: 0,
         importedSeries: [],
@@ -243,6 +249,7 @@ describe('formatReviewSweepSummary', () => {
 
     expect(block).toContain('Done — no series added this time');
     expect(block).toContain('0 status-only candidates found');
+    expect(block).toContain('0 TVmaze-not-found candidates found');
     expect(block).toContain('0 added to your library');
     expect(block).toContain('1963 still in the review list');
     expect(block).toContain(
@@ -268,8 +275,8 @@ describe('formatReviewSweepSummary', () => {
 
     expect(block).toContain('Dry run — 2 of 40 candidates would be imported');
     expect(block).toContain(
-      '1963 entries in the review list · 40 status-only candidates · ' +
-        '40 re-checked live',
+      '1963 entries in the review list · 32 status-only · ' +
+        '8 TVmaze-not-found · 40 re-checked live',
     );
     expect(block).toContain('Would import:');
     expect(block).toContain('  1. Silent Echoes (270429)');

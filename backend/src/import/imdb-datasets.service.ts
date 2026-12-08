@@ -13,8 +13,13 @@ const SERIES_TYPES = new Set(['tvSeries', 'tvMiniSeries']);
 
 /**
  * Streams the free IMDb `title.basics.tsv.gz` dataset (no API key) and keeps
- * only the end years for the requested IMDb ids. Used as an offline
- * tiebreaker when TMDB says a show is finished but TVmaze still says running.
+ * only the end years for the requested IMDb ids. IMDb is the third source in
+ * the two-of-three verification rule: a show is confirmed finished when
+ * any 2 of TMDB, TVmaze and IMDb agree it ended.
+ *
+ * The dataset file must already be cached locally for import paths: it is
+ * never downloaded from a verification/import run — use
+ * hasCachedDataset() first, and treat a missing file as "no IMDb vote".
  */
 @Injectable()
 export class ImdbDatasetsService {
@@ -24,6 +29,21 @@ export class ImdbDatasetsService {
     'data',
     'imdb-title.basics.tsv.gz',
   );
+
+  /**
+   * True when the dataset file is already cached locally. Check this
+   * before loadEndYears() on import paths: loadEndYears() downloads the
+   * ~200 MB file when it is missing, which must never happen inside a
+   * verification or import run.
+   */
+  async hasCachedDataset(): Promise<boolean> {
+    try {
+      await access(this.cachePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   async loadEndYears(
     imdbIds: Set<string>,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeriesImportData } from './import.types';
 import {
-  applyImdbTiebreak,
+  applyTwoOfThree,
   ImportVerificationService,
 } from './import.verification.service';
 import type { ImportReviewService } from './import-review.service';
@@ -207,6 +207,43 @@ describe('ImportVerificationService', () => {
     expect(record).toHaveBeenCalledTimes(1);
   });
 
+  it('confirms a series when TVmaze has no matching record but IMDb ended', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue(null);
+    omdbLookup.mockResolvedValue({
+      ...omdbResult,
+      found: false,
+      error: 'not found',
+    });
+
+    const result = await service.verify(series, { imdbEndYear: 2013 });
+
+    expect(result.ok).toBe(true);
+    expect(result.assessment.matchType).toBe('none');
+    expect(result.assessment.endedVerdict).toBe('confirmed-finished');
+    expect(result.assessment.sources).toEqual(['tmdb', 'imdb']);
+    expect(omdbLookup).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('lists a series when TVmaze has no matching record and IMDb has no end year', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue(null);
+    omdbLookup.mockResolvedValue({
+      ...omdbResult,
+      found: false,
+      error: 'not found',
+    });
+
+    const result = await service.verify(series, { imdbEndYear: null });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues[0]?.field).toBe('tvmaze');
+    }
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
   it('lists a series when TVmaze has no matching record', async () => {
     lookupByExternalId.mockResolvedValue(null);
     lookupByTitle.mockResolvedValue(null);
@@ -239,8 +276,23 @@ describe('ImportVerificationService', () => {
   });
 });
 
-describe('applyImdbTiebreak', () => {
-  const running: VerificationAssessment = {
+describe('applyTwoOfThree', () => {
+  const now = new Date('2026-06-01');
+
+  function makeAssessment(
+    overrides: Partial<VerificationAssessment>,
+  ): VerificationAssessment {
+    return {
+      endedVerdict: 'unknown',
+      matchType: 'none',
+      tvmaze: null,
+      warnings: [],
+      sources: ['tmdb'],
+      ...overrides,
+    };
+  }
+
+  const running: VerificationAssessment = makeAssessment({
     endedVerdict: 'running',
     matchType: 'exact-id',
     tvmaze: {
@@ -251,23 +303,125 @@ describe('applyImdbTiebreak', () => {
       episodeCount: 10,
       firstAirYear: 2010,
     },
-    warnings: [],
-    sources: ['tmdb'],
-  };
+  });
 
-  it('confirms a running verdict when IMDb has a past end year', () => {
-    const result = applyImdbTiebreak(running, 2015, new Date('2026-01-01'));
+  const confirmedExact: VerificationAssessment = makeAssessment({
+    endedVerdict: 'confirmed-finished',
+    matchType: 'exact-id',
+    tvmaze: {
+      id: 1,
+      name: 'Example',
+      status: 'Ended',
+      seasonCount: 1,
+      episodeCount: 10,
+      firstAirYear: 2010,
+    },
+    sources: ['tmdb', 'tvmaze'],
+  });
+
+  it('confirms TMDB + TVmaze without any IMDb vote', () => {
+    const result = applyTwoOfThree(
+      confirmedExact,
+      { tmdbStatus: 'ENDED', imdbEndYear: null },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tmdb', 'tvmaze']);
+  });
+
+  it('confirms TMDB + IMDb when TVmaze says running', () => {
+    const result = applyTwoOfThree(
+      running,
+      { tmdbStatus: 'ENDED', imdbEndYear: 2015 },
+      now,
+    );
 
     expect(result.endedVerdict).toBe('confirmed-finished');
     expect(result.sources).toEqual(['tmdb', 'imdb']);
   });
 
-  it('keeps the running verdict when the end year is missing or in the future', () => {
-    expect(
-      applyImdbTiebreak(running, null, new Date('2026-01-01')).endedVerdict,
-    ).toBe('running');
-    expect(
-      applyImdbTiebreak(running, 2027, new Date('2026-01-01')).endedVerdict,
-    ).toBe('running');
+  it('confirms TVmaze + IMDb when TMDB says running', () => {
+    const result = applyTwoOfThree(
+      confirmedExact,
+      { tmdbStatus: 'Returning Series', imdbEndYear: 2015 },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tvmaze', 'imdb']);
+  });
+
+  it('confirms all three when every source agrees', () => {
+    const result = applyTwoOfThree(
+      confirmedExact,
+      { tmdbStatus: 'ENDED', imdbEndYear: 2015 },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tmdb', 'tvmaze', 'imdb']);
+  });
+
+  it('confirms TMDB + IMDb when TVmaze has no matching record', () => {
+    const result = applyTwoOfThree(
+      makeAssessment({ endedVerdict: 'unknown', matchType: 'none' }),
+      { tmdbStatus: 'ENDED', imdbEndYear: 1971 },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tmdb', 'imdb']);
+  });
+
+  it('keeps a running verdict with only the TMDB vote', () => {
+    const result = applyTwoOfThree(
+      running,
+      { tmdbStatus: 'ENDED', imdbEndYear: null },
+      now,
+    );
+
+    expect(result).toBe(running);
+  });
+
+  it('keeps a running verdict when the IMDb end year is in the future', () => {
+    const result = applyTwoOfThree(
+      running,
+      { tmdbStatus: 'ENDED', imdbEndYear: 2027 },
+      now,
+    );
+
+    expect(result).toBe(running);
+  });
+
+  it('counts an end year in the current year as finished', () => {
+    const result = applyTwoOfThree(
+      running,
+      { tmdbStatus: 'ENDED', imdbEndYear: 2026 },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('confirmed-finished');
+    expect(result.sources).toEqual(['tmdb', 'imdb']);
+  });
+
+  it('keeps an unknown verdict with only the IMDb vote', () => {
+    const result = applyTwoOfThree(
+      makeAssessment({ endedVerdict: 'unknown', matchType: 'none' }),
+      { tmdbStatus: 'Returning Series', imdbEndYear: 1971 },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('unknown');
+  });
+
+  it('keeps an unknown verdict when TVmaze is missing and IMDb has no end year', () => {
+    const result = applyTwoOfThree(
+      makeAssessment({ endedVerdict: 'unknown', matchType: 'none' }),
+      { tmdbStatus: 'ENDED', imdbEndYear: null },
+      now,
+    );
+
+    expect(result.endedVerdict).toBe('unknown');
   });
 });

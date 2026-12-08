@@ -2,13 +2,17 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { mapTmdbSeries } from './import.mapper';
+import { ImdbDatasetsService } from './imdb-datasets.service';
 import { ImportService } from './import.service';
 import type {
   ReviewSweepOptions,
   ReviewSweepSummary,
   SeriesImportData,
 } from './import.types';
-import { ImportVerificationService } from './import.verification.service';
+import {
+  applyTwoOfThree,
+  ImportVerificationService,
+} from './import.verification.service';
 import { parseReviewEntries, rewriteReviewFile } from './review.writer';
 import type { ParsedReviewEntry } from './review.writer';
 import {
@@ -47,7 +51,8 @@ function getErrorMessage(error: unknown): string {
  * This reads file text only; it never decides an import. The live
  * check in runReviewSweep is the import gate: assess() confirms a
  * candidate on an exact-ID match, or on a title-only match when every
- * field agrees (status finished on both sides, counts equal).
+ * field agrees (status finished on both sides, counts equal), and the
+ * two-of-three rule adds the IMDb vote (local dataset end year) on top.
  */
 export function isReviewSweepCandidate(raw: string): boolean {
   const status = /- Status: TMDB `([^`]*)` \/ TVmaze `([^`]*)`/.exec(raw);
@@ -71,10 +76,34 @@ export function isReviewSweepCandidate(raw: string): boolean {
   );
 }
 
-interface CheckedCandidate {
+/**
+ * Second sweep class: TVmaze has no record for the show at all — the
+ * match line says "not found" and the whole TVmaze side is n/a (mostly
+ * very old shows TVmaze does not cover). These are gated by TMDB finished
+ * + IMDb past end year via the two-of-three rule, with the live assess()
+ * retry first (TVmaze may find them now). A lookup-error line (e.g.
+ * "TVmaze match: TVmaze request failed") is NOT this class — that is a
+ * transient failure, not a missing record.
+ */
+export function isReviewSweepNoMatchCandidate(raw: string): boolean {
+  const matchLine = /TVmaze match: (.*)/.exec(raw)?.[1]?.trim() ?? '';
+
+  if (matchLine !== 'not found') {
+    return false;
+  }
+
+  const status = /- Status: TMDB `([^`]*)` \/ TVmaze `([^`]*)`/.exec(raw);
+
+  if (!status) {
+    return false;
+  }
+
+  return FINISHED_STATUSES.has(status[1].trim().toLowerCase());
+}
+
+interface FetchedCandidate {
   entry: ParsedReviewEntry;
   data: SeriesImportData | null;
-  confirmed: boolean;
   failed: boolean;
 }
 
@@ -86,13 +115,17 @@ export class ReviewSweepService {
     private readonly tmdbClient: TmdbClient,
     private readonly verificationService: ImportVerificationService,
     private readonly importService: ImportService,
+    private readonly imdbDatasets: ImdbDatasetsService,
   ) {}
 
   /**
-   * Targeted sweep of backend/data/import-review.md: re-checks only the
-   * status-only candidates (both sides finished, counts agree) against
-   * live TVmaze and imports the ones the live check confirms — an
-   * exact-ID match, or a title-only match with every field agreeing.
+   * Targeted sweep of backend/data/import-review.md, in two classes:
+   * status-only candidates (both sides finished, counts agree) and
+   * TVmaze-not-found candidates (no TVmaze record at all, TMDB finished).
+   * Each candidate is re-checked live — assess() first (TVmaze may find
+   * it now), then the two-of-three rule with the IMDb end year from the
+   * local dataset (one stream for all candidates). Confirmed candidates
+   * are imported; the rest stay in the file.
    *
    * The live check is check-only: assess() never writes review entries,
    * so a failed candidate is simply left in the file (never duplicated).
@@ -111,18 +144,27 @@ export class ReviewSweepService {
 
     printLine(formatReviewSweepHeader({ total: entries.length, dryRun }));
 
-    const candidates = entries.filter((entry) =>
+    const statusOnly = entries.filter((entry) =>
       isReviewSweepCandidate(entry.raw),
     );
+    const noMatch = entries.filter(
+      (entry) =>
+        !isReviewSweepCandidate(entry.raw) &&
+        isReviewSweepNoMatchCandidate(entry.raw),
+    );
+    const candidates = [...statusOnly, ...noMatch];
 
     printLine(
       `${entries.length} entries in the review list — ` +
-        `${candidates.length} status-only candidates to re-check`,
+        `${statusOnly.length} status-only and ${noMatch.length} ` +
+        `TVmaze-not-found candidates to re-check`,
     );
 
     const summary: ReviewSweepSummary = {
       total: entries.length,
       candidates: candidates.length,
+      statusOnlyCandidates: statusOnly.length,
+      noMatchCandidates: noMatch.length,
       checked: 0,
       imported: 0,
       failed: 0,
@@ -133,14 +175,21 @@ export class ReviewSweepService {
 
     const importedIds = new Set<number>();
 
+    // Phase 1: fetch TMDB details for every candidate and collect their
+    // IMDb ids. `checked` counts every candidate that entered the
+    // pipeline, including fetch/mapping failures (also counted in
+    // `failed`), matching the previous single-phase behavior.
+    const fetched: FetchedCandidate[] = [];
+    const imdbIds = new Set<string>();
+
     if (candidates.length > 0) {
-      printLine(dim('Re-checking each candidate live against TVmaze…'));
+      printLine(dim('Fetching details for each candidate…'));
     }
 
     for (let offset = 0; offset < candidates.length; offset += BATCH_SIZE) {
       const batch = candidates.slice(offset, offset + BATCH_SIZE);
       const results = await Promise.allSettled(
-        batch.map(async (candidate): Promise<CheckedCandidate> => {
+        batch.map(async (candidate): Promise<FetchedCandidate> => {
           const details = await this.tmdbClient.fetchSeriesDetailsWithCredits(
             candidate.tmdbId,
           );
@@ -150,19 +199,13 @@ export class ReviewSweepService {
             return {
               entry: candidate,
               data: null,
-              confirmed: false,
               failed: true,
             };
           }
 
-          const { assessment } = await this.verificationService.assess(
-            mapped.data,
-          );
-
           return {
             entry: candidate,
             data: mapped.data,
-            confirmed: assessment.endedVerdict === 'confirmed-finished',
             failed: false,
           };
         }),
@@ -179,48 +222,82 @@ export class ReviewSweepService {
           continue;
         }
 
-        const checked = result.value;
+        const item = result.value;
 
-        printProgress(summary.checked, candidates.length, checked.entry.title);
+        printProgress(summary.checked, candidates.length, item.entry.title);
 
-        if (checked.failed) {
+        if (item.failed || !item.data) {
           summary.failed += 1;
           this.logger.warn(
-            `Skipping TMDB series ${checked.entry.tmdbId}: ` +
+            `Skipping TMDB series ${item.entry.tmdbId}: ` +
               'could not be mapped',
           );
+          fetched.push(item);
           continue;
         }
 
-        if (!checked.confirmed || !checked.data) {
-          continue;
+        const imdbId = item.data.externalIds?.imdbId;
+
+        if (imdbId) {
+          imdbIds.add(imdbId);
         }
 
-        if (dryRun) {
-          (summary.wouldImport ??= []).push({
-            tmdbId: checked.entry.tmdbId,
-            name: checked.entry.title,
-          });
-          continue;
-        }
-
-        const imported = await this.importService.importVerified(checked.data);
-
-        if (imported.imported) {
-          summary.imported += 1;
-          (summary.importedSeries ??= []).push({
-            tmdbId: checked.entry.tmdbId,
-            name: checked.entry.title,
-          });
-          importedIds.add(checked.entry.tmdbId);
-          printLine(green(`✓ Imported: ${checked.entry.title}`));
-        } else {
-          summary.failed += 1;
-        }
+        fetched.push(item);
       }
 
       if (offset + BATCH_SIZE < candidates.length) {
         await delay(BATCH_DELAY_MS);
+      }
+    }
+
+    // Phase 2: one IMDb dataset stream for all candidates. The dataset is
+    // a local file — it is never downloaded from a sweep run.
+    const endYears = await this.loadImdbEndYears(imdbIds);
+
+    // Phase 3: live assess() + the two-of-three rule per candidate.
+    const assessable = fetched.filter((item) => !item.failed && item.data);
+    let assessed = 0;
+
+    if (assessable.length > 0) {
+      printLine(dim('Re-checking each candidate live against TVmaze…'));
+    }
+
+    for (const item of assessable) {
+      const data = item.data as SeriesImportData;
+      const { assessment } = await this.verificationService.assess(data);
+      assessed += 1;
+      printProgress(assessed, assessable.length, item.entry.title);
+
+      const imdbId = data.externalIds?.imdbId ?? null;
+      const finalAssessment = applyTwoOfThree(assessment, {
+        tmdbStatus: data.status,
+        imdbEndYear: imdbId ? (endYears.get(imdbId) ?? null) : null,
+      });
+
+      if (finalAssessment.endedVerdict !== 'confirmed-finished') {
+        continue;
+      }
+
+      if (dryRun) {
+        (summary.wouldImport ??= []).push({
+          tmdbId: item.entry.tmdbId,
+          name: item.entry.title,
+        });
+        continue;
+      }
+
+      const imported = await this.importService.importVerified(data);
+
+      if (imported.imported) {
+        summary.imported += 1;
+        (summary.importedSeries ??= []).push({
+          tmdbId: item.entry.tmdbId,
+          name: item.entry.title,
+        });
+        importedIds.add(item.entry.tmdbId);
+        printLine(green(`✓ Imported: ${item.entry.title}`));
+      } else {
+        summary.failed += 1;
       }
     }
 
@@ -239,6 +316,36 @@ export class ReviewSweepService {
       : unresolved.length;
 
     return summary;
+  }
+
+  /**
+   * Batch-loads IMDb end years for a whole sweep with ONE dataset stream
+   * — never per series. Returns an empty map when there is nothing to
+   * look up, when the dataset file is not cached (it is never downloaded
+   * from a sweep run), or when the stream fails.
+   */
+  private async loadImdbEndYears(
+    imdbIds: Set<string>,
+  ): Promise<Map<string, number | null>> {
+    if (imdbIds.size === 0) {
+      return new Map();
+    }
+
+    if (!(await this.imdbDatasets.hasCachedDataset())) {
+      this.logger.warn(
+        'IMDb dataset not cached — continuing without the IMDb vote',
+      );
+      return new Map();
+    }
+
+    try {
+      return await this.imdbDatasets.loadEndYears(imdbIds);
+    } catch (error) {
+      this.logger.warn(
+        `IMDb dataset unavailable: ${getErrorMessage(error)} — continuing without the IMDb vote`,
+      );
+      return new Map();
+    }
   }
 
   private async readReviewFile(filePath: string): Promise<string> {

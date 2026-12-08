@@ -14,6 +14,7 @@ import type {
   WeeklyCheckSummary,
 } from './import.types';
 import { ImportVerificationService } from './import.verification.service';
+import { ImdbDatasetsService } from './imdb-datasets.service';
 import {
   dim,
   finishProgress,
@@ -72,6 +73,7 @@ export class ImportService {
     private readonly configService: ConfigService,
     private readonly verificationService: ImportVerificationService,
     private readonly creditsService: CreditsService,
+    private readonly imdbDatasets: ImdbDatasetsService,
   ) {}
 
   async run(): Promise<ImportSummary> {
@@ -206,7 +208,7 @@ export class ImportService {
     }
 
     if (newCandidates.length > 0) {
-      printLine(dim('Checking each new series against a second source…'));
+      printLine(dim('Checking each new series against the other sources…'));
     }
 
     const onProgress = (event: ImportProgressEvent): void => {
@@ -482,10 +484,20 @@ export class ImportService {
     }
 
     summary.mapped = mapped.length;
+
+    // One IMDb dataset stream for the whole batch: IMDb is the third
+    // verification source (any 2 of TMDB / TVmaze / IMDb must agree the
+    // show finished). A missing dataset means no IMDb vote — the
+    // TVmaze-only rule still applies.
+    const endYears = await this.loadImdbEndYears(mapped);
+
     const verified: SeriesImportData[] = [];
 
     for (const series of mapped) {
-      const verification = await this.verificationService.verify(series);
+      const imdbId = series.externalIds?.imdbId ?? null;
+      const verification = await this.verificationService.verify(series, {
+        imdbEndYear: imdbId ? (endYears.get(imdbId) ?? null) : null,
+      });
 
       if (!verification.ok) {
         summary.skipped += 1;
@@ -566,6 +578,46 @@ export class ImportService {
     }
 
     return summary;
+  }
+
+  /**
+   * Batch-loads IMDb end years for a whole import batch with ONE dataset
+   * stream — never per series. Returns an empty map when no series has an
+   * IMDb id, when the dataset file is not cached (it is never downloaded
+   * from an import run), or when the stream fails.
+   */
+  private async loadImdbEndYears(
+    series: SeriesImportData[],
+  ): Promise<Map<string, number | null>> {
+    const imdbIds = new Set<string>();
+
+    for (const item of series) {
+      const imdbId = item.externalIds?.imdbId;
+
+      if (imdbId) {
+        imdbIds.add(imdbId);
+      }
+    }
+
+    if (imdbIds.size === 0) {
+      return new Map();
+    }
+
+    if (!(await this.imdbDatasets.hasCachedDataset())) {
+      this.logger.warn(
+        'IMDb dataset not cached — continuing without the IMDb vote',
+      );
+      return new Map();
+    }
+
+    try {
+      return await this.imdbDatasets.loadEndYears(imdbIds);
+    } catch (error) {
+      this.logger.warn(
+        `IMDb dataset unavailable: ${getErrorMessage(error)} — continuing without the IMDb vote`,
+      );
+      return new Map();
+    }
   }
 
   private async fetchDetails(

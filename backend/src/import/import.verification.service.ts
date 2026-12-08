@@ -61,15 +61,19 @@ function buildWarnings(
 }
 
 /**
- * Verdict rule: a show is confirmed finished when TMDB and TVmaze agree it
- * ended. An exact-ID TVmaze match decides on its own status. A title-only
- * match also confirms — but only when every field agrees: the TMDB status
- * is finished, the TVmaze status is finished, and seasons, episodes and
- * first air year are all equal (no warnings). The same title in both
- * catalogues with identical counts is the same show — any user seeing Ended
- * on both would conclude it finished — so requiring an exact ID for that
- * combination was over-cautious. A title-only match with any disagreement
- * stays unknown: it may be a different show.
+ * Verdict rule (TMDB + TVmaze half): a show is confirmed finished when
+ * TMDB and TVmaze agree it ended. An exact-ID TVmaze match decides on its
+ * own status. A title-only match also confirms — but only when every field
+ * agrees: the TMDB status is finished, the TVmaze status is finished, and
+ * seasons, episodes and first air year are all equal (no warnings). The
+ * same title in both catalogues with identical counts is the same show —
+ * any user seeing Ended on both would conclude it finished — so requiring
+ * an exact ID for that combination was over-cautious. A title-only match
+ * with any disagreement stays unknown: it may be a different show.
+ *
+ * This is only half of the final rule: applyTwoOfThree() below adds the
+ * IMDb vote (local dataset end year) — any 2 of the 3 sources agreeing
+ * confirms the show.
  */
 function decideVerdict(
   series: AssessableSeries,
@@ -100,27 +104,58 @@ function decideVerdict(
   return 'unknown';
 }
 
+export interface TwoOfThreeOptions {
+  /** TMDB status string (e.g. 'ENDED'); null when unknown. */
+  tmdbStatus: string | null;
+  /**
+   * IMDb end year from the local dataset; null when the show has no IMDb id
+   * or no end year on record. A past (or current) end year votes finished.
+   */
+  imdbEndYear: number | null;
+}
+
 /**
- * IMDb end-year tiebreaker: a year present and already in the past confirms
- * the show is finished (TMDB + IMDb vs a TVmaze "Running"/"TBD" verdict).
+ * Two-of-three rule: IMDb is a third source alongside TMDB and TVmaze.
+ * Each source votes "finished": TMDB when its status is in the finished
+ * family, TVmaze when assess() already confirmed it, IMDb when its end
+ * year is in the past (or this year). Any 2 agreeing votes confirm the
+ * show; otherwise the assessment stands as assess() decided it. `sources`
+ * lists the agreeing sources. This supersedes the old IMDb tiebreaker,
+ * which only rescued a 'running' verdict — a missing TVmaze record
+ * ('unknown') can now also be confirmed by TMDB + IMDb.
  */
-export function applyImdbTiebreak(
+export function applyTwoOfThree(
   assessment: VerificationAssessment,
-  imdbEndYear: number | null,
+  options: TwoOfThreeOptions,
   now: Date = new Date(),
 ): VerificationAssessment {
-  if (
-    assessment.endedVerdict !== 'running' ||
-    imdbEndYear === null ||
-    imdbEndYear > now.getFullYear()
-  ) {
+  const tmdbVote = FINISHED_STATUSES.has(normalizeStatus(options.tmdbStatus));
+  const tvmazeVote = assessment.endedVerdict === 'confirmed-finished';
+  const imdbVote =
+    options.imdbEndYear !== null && options.imdbEndYear <= now.getFullYear();
+
+  const agreeing: Array<'tmdb' | 'tvmaze' | 'imdb'> = [];
+
+  if (tmdbVote) {
+    agreeing.push('tmdb');
+  }
+
+  if (tvmazeVote) {
+    agreeing.push('tvmaze');
+  }
+
+  if (imdbVote) {
+    agreeing.push('imdb');
+  }
+
+  if (agreeing.length < 2) {
     return assessment;
   }
 
   return {
     ...assessment,
     endedVerdict: 'confirmed-finished',
-    sources: ['tmdb', 'imdb'],
+    sources: agreeing,
   };
 }
 
@@ -244,27 +279,44 @@ export class ImportVerificationService {
     return { assessment, lookupError };
   }
 
-  async verify(series: SeriesImportData): Promise<VerificationResult> {
+  /**
+   * Full check for one series: TMDB + TVmaze via assess(), then the
+   * two-of-three rule when an IMDb end year is supplied. Pass
+   * `imdbEndYear` only when the caller batch-loaded it from the local
+   * dataset; when it is absent (undefined) the behavior is exactly the
+   * old TMDB + TVmaze rule, with no dataset access at all.
+   */
+  async verify(
+    series: SeriesImportData,
+    options?: { imdbEndYear?: number | null },
+  ): Promise<VerificationResult> {
     const { assessment, lookupError } = await this.assess(series);
+    const finalAssessment =
+      options?.imdbEndYear !== undefined
+        ? applyTwoOfThree(assessment, {
+            tmdbStatus: series.status,
+            imdbEndYear: options.imdbEndYear,
+          })
+        : assessment;
 
-    if (assessment.endedVerdict === 'confirmed-finished') {
-      if (assessment.warnings.length > 0) {
+    if (finalAssessment.endedVerdict === 'confirmed-finished') {
+      if (finalAssessment.warnings.length > 0) {
         this.logger.log(
-          `Data warnings for "${series.title}" (TMDB ${series.tmdbId}): ${assessment.warnings
+          `Data warnings for "${series.title}" (TMDB ${series.tmdbId}): ${finalAssessment.warnings
             .map((warning) => warning.field)
             .join(', ')}`,
         );
       }
 
-      return { ok: true, assessment };
+      return { ok: true, assessment: finalAssessment };
     }
 
     const issues = buildIssues(
       series,
-      assessment.tvmaze,
-      assessment.matchType,
+      finalAssessment.tvmaze,
+      finalAssessment.matchType,
       lookupError,
-      assessment.warnings,
+      finalAssessment.warnings,
     );
 
     const omdb = await this.omdbClient.lookup(series.title);
@@ -288,9 +340,9 @@ export class ImportVerificationService {
     return {
       ok: false,
       issues,
-      tvmaze: assessment.tvmaze,
+      tvmaze: finalAssessment.tvmaze,
       omdb,
-      assessment,
+      assessment: finalAssessment,
     };
   }
 }
