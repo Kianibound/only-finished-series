@@ -331,6 +331,7 @@ export function BrowseClient() {
       !sentinel ||
       loading ||
       loadingMoreRef.current ||
+      error !== null ||
       series.length === 0 ||
       page >= totalPages
     ) {
@@ -424,6 +425,7 @@ export function BrowseClient() {
     };
   }, [
     categoryKey,
+    error,
     loading,
     page,
     requestedThreshold,
@@ -558,7 +560,16 @@ export function BrowseClient() {
             className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
-            {error}
+            <p>{error}</p>
+            <Button
+              variant="primary"
+              size="sm"
+              type="button"
+              onClick={() => setError(null)}
+              className="mt-2"
+            >
+              Try again
+            </Button>
           </Card>
         ) : null}
 

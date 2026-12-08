@@ -341,6 +341,7 @@ export function HomeClient() {
       !sentinel ||
       loading ||
       loadingMore ||
+      error !== null ||
       series.length === 0 ||
       page >= totalPages
     ) {
@@ -361,7 +362,7 @@ export function HomeClient() {
     return () => {
       observer.disconnect();
     };
-  }, [loading, loadingMore, loadMore, page, series.length, totalPages]);
+  }, [error, loading, loadingMore, loadMore, page, series.length, totalPages]);
 
   // After the restored items render, jump back to the saved row before paint.
   useLayoutEffect(() => {
@@ -467,7 +468,19 @@ export function HomeClient() {
             className="mt-4 px-4 py-3 text-sm text-red-300"
             role="alert"
           >
-            {error}
+            <p>{error}</p>
+            <Button
+              variant="primary"
+              size="sm"
+              type="button"
+              onClick={() => {
+                setError(null);
+                void loadMore();
+              }}
+              className="mt-2"
+            >
+              Try again
+            </Button>
           </Card>
         ) : null}
 
