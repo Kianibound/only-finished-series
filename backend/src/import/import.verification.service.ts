@@ -60,17 +60,44 @@ function buildWarnings(
   return warnings;
 }
 
+/**
+ * Verdict rule: a show is confirmed finished when TMDB and TVmaze agree it
+ * ended. An exact-ID TVmaze match decides on its own status. A title-only
+ * match also confirms — but only when every field agrees: the TMDB status
+ * is finished, the TVmaze status is finished, and seasons, episodes and
+ * first air year are all equal (no warnings). The same title in both
+ * catalogues with identical counts is the same show — any user seeing Ended
+ * on both would conclude it finished — so requiring an exact ID for that
+ * combination was over-cautious. A title-only match with any disagreement
+ * stays unknown: it may be a different show.
+ */
 function decideVerdict(
+  series: AssessableSeries,
   tvmaze: TvmazeVerificationData | null,
   matchType: VerificationMatchType,
+  warnings: DataWarning[],
 ): EndedVerdict {
-  if (!tvmaze || matchType !== 'exact-id') {
+  if (!tvmaze) {
     return 'unknown';
   }
 
-  return FINISHED_STATUSES.has(normalizeStatus(tvmaze.status))
-    ? 'confirmed-finished'
-    : 'running';
+  if (!FINISHED_STATUSES.has(normalizeStatus(tvmaze.status))) {
+    return matchType === 'exact-id' ? 'running' : 'unknown';
+  }
+
+  if (matchType === 'exact-id') {
+    return 'confirmed-finished';
+  }
+
+  if (
+    matchType === 'title-only' &&
+    FINISHED_STATUSES.has(normalizeStatus(series.status)) &&
+    warnings.length === 0
+  ) {
+    return 'confirmed-finished';
+  }
+
+  return 'unknown';
 }
 
 /**
@@ -194,13 +221,20 @@ export class ImportVerificationService {
     }
 
     const warnings = buildWarnings(series, tvmaze);
+    const endedVerdict = decideVerdict(series, tvmaze, matchType, warnings);
     const assessment: VerificationAssessment = {
-      endedVerdict: decideVerdict(tvmaze, matchType),
+      endedVerdict,
       matchType,
       tvmaze,
       warnings,
+      // TVmaze counts as an agreeing source when it found the show by
+      // exact ID, or when a title-only match confirmed it (every field
+      // agreeing). A disagreeing title-only match stays TMDB-only.
       sources:
-        tvmaze && matchType === 'exact-id' ? ['tmdb', 'tvmaze'] : ['tmdb'],
+        tvmaze &&
+        (matchType === 'exact-id' || endedVerdict === 'confirmed-finished')
+          ? ['tmdb', 'tvmaze']
+          : ['tmdb'],
     };
 
     if (assessment.endedVerdict !== 'confirmed-finished' && lookupError) {

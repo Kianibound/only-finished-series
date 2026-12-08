@@ -9,9 +9,9 @@ import { formatReviewSweepSummary } from './terminal-output';
  * Review sweep: re-checks only the status-only entries in
  * backend/data/import-review.md — both sides say the show finished and
  * seasons/episodes/year all agree — against live TVmaze. The live
- * exact-ID check is the gate: a candidate imports only when TVmaze now
- * matches by exact ID (tvdb/imdb) and says finished. Title-only matches
- * stay in the file; the review file is rewritten with only unresolved
+ * check is the gate: a candidate imports when the check confirms it
+ * finished — an exact-ID TVmaze match, or a title-only match with every
+ * field agreeing. The review file is rewritten with only unresolved
  * entries.
  *
  * The sweep never imports from file text alone, and it never calls the

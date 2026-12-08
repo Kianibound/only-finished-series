@@ -125,9 +125,62 @@ describe('ImportVerificationService', () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it('never auto-imports a title-only match', async () => {
+  it('accepts a title-only match when every field agrees', async () => {
     lookupByExternalId.mockResolvedValue(null);
     lookupByTitle.mockResolvedValue(tvmazeMatch);
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(true);
+    expect(result.assessment.matchType).toBe('title-only');
+    expect(result.assessment.endedVerdict).toBe('confirmed-finished');
+    expect(result.assessment.sources).toEqual(['tmdb', 'tvmaze']);
+    expect(omdbLookup).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('lists a title-only match when the seasons disagree', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue({ ...tvmazeMatch, seasonCount: 4 });
+    omdbLookup.mockResolvedValue(omdbResult);
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(false);
+    expect(result.assessment.matchType).toBe('title-only');
+    expect(result.assessment.endedVerdict).toBe('unknown');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a title-only match when the episodes disagree', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue({ ...tvmazeMatch, episodeCount: 50 });
+    omdbLookup.mockResolvedValue(omdbResult);
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(false);
+    expect(result.assessment.matchType).toBe('title-only');
+    expect(result.assessment.endedVerdict).toBe('unknown');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a title-only match when the first air year disagrees', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue({ ...tvmazeMatch, firstAirYear: 2007 });
+    omdbLookup.mockResolvedValue(omdbResult);
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(false);
+    expect(result.assessment.matchType).toBe('title-only');
+    expect(result.assessment.endedVerdict).toBe('unknown');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists a title-only match when TVmaze says it is still running', async () => {
+    lookupByExternalId.mockResolvedValue(null);
+    lookupByTitle.mockResolvedValue({ ...tvmazeMatch, status: 'Running' });
     omdbLookup.mockResolvedValue(omdbResult);
 
     const result = await service.verify(series);

@@ -45,7 +45,9 @@ function getErrorMessage(error: unknown): string {
  * Any missing or unparseable line disqualifies the entry (skip safely).
  *
  * This reads file text only; it never decides an import. The live
- * exact-ID check in runReviewSweep is the import gate.
+ * check in runReviewSweep is the import gate: assess() confirms a
+ * candidate on an exact-ID match, or on a title-only match when every
+ * field agrees (status finished on both sides, counts equal).
  */
 export function isReviewSweepCandidate(raw: string): boolean {
   const status = /- Status: TMDB `([^`]*)` \/ TVmaze `([^`]*)`/.exec(raw);
@@ -89,7 +91,8 @@ export class ReviewSweepService {
   /**
    * Targeted sweep of backend/data/import-review.md: re-checks only the
    * status-only candidates (both sides finished, counts agree) against
-   * live TVmaze and imports the ones that now match by exact ID.
+   * live TVmaze and imports the ones the live check confirms — an
+   * exact-ID match, or a title-only match with every field agreeing.
    *
    * The live check is check-only: assess() never writes review entries,
    * so a failed candidate is simply left in the file (never duplicated).
