@@ -9,10 +9,20 @@ function BrowseFallback() {
   );
 }
 
-export default function BrowsePage() {
+type SearchParams = Record<string, string | string[] | undefined>;
+
+interface BrowsePageProps {
+  searchParams: Promise<SearchParams>;
+}
+
+export default async function BrowsePage({ searchParams }: BrowsePageProps) {
+  const params = await searchParams;
+  const category =
+    typeof params.category === 'string' ? params.category : undefined;
+
   return (
     <Suspense fallback={<BrowseFallback />}>
-      <BrowseClient />
+      <BrowseClient key={category ?? 'popular'} />
     </Suspense>
   );
 }

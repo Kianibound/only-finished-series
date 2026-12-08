@@ -88,7 +88,7 @@ export const BROWSE_CATEGORIES: BrowseCategory[] = [
     title: 'Japanese Series',
     description:
       'Finished Japanese live-action series (no anime — anime has its own section), highest-rated first.',
-    params: { region: 'japanese', sort: 'rating', minVotes: 500 },
+    params: { region: 'japanese', sort: 'rating', minVotes: 100 },
     showOnHome: true,
   },
   {
