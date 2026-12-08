@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { WeeklyCheckSummary } from './import.types';
+import type { ReviewSweepSummary, WeeklyCheckSummary } from './import.types';
 import {
   finishProgress,
   formatProgressLine,
+  formatReviewSweepHeader,
+  formatReviewSweepSummary,
   formatWeeklyCheckHeader,
   formatWeeklyCheckSummary,
   printLine,
@@ -148,6 +150,129 @@ describe('formatWeeklyCheckSummary', () => {
     expect(block).toContain('Dry run — 95 series would be checked');
     expect(block).toContain('Would check:');
     expect(block).toContain('  1. Ended Show (1)');
+    expect(block).toContain('  2. Canceled Show (3)');
+    expect(block).toContain('Run without --dry-run to import them.');
+    expect(block).not.toContain('added to your library');
+  });
+});
+
+describe('formatReviewSweepHeader', () => {
+  it('shows the total and the dry-run note', () => {
+    const header = formatReviewSweepHeader({
+      total: 1963,
+      dryRun: true,
+      colors: false,
+    });
+
+    expect(header).toContain(
+      'Review sweep — re-checking status-only entries in the review list',
+    );
+    expect(header).toContain('1963 entries in the review list');
+    expect(header).toContain('Dry run — nothing will be imported');
+    expect(header).not.toContain('\u001b');
+  });
+
+  it('omits the dry-run note on a real run', () => {
+    const header = formatReviewSweepHeader({
+      total: 1963,
+      dryRun: false,
+      colors: false,
+    });
+
+    expect(header).not.toContain('Dry run');
+  });
+});
+
+describe('formatReviewSweepSummary', () => {
+  const summary: ReviewSweepSummary = {
+    total: 1963,
+    candidates: 40,
+    checked: 40,
+    imported: 11,
+    failed: 0,
+    importedSeries: [
+      { tmdbId: 270429, name: 'Silent Echoes' },
+      { tmdbId: 2, name: 'Show Two' },
+    ],
+    wouldImport: [],
+    stillInReview: 1952,
+  };
+
+  it('tells the story stage by stage, in order', () => {
+    const block = formatReviewSweepSummary(summary, {
+      dryRun: false,
+      colors: false,
+    });
+    const lines = block.split('\n');
+
+    expect(block).toContain('Done — 11 series added to your library');
+    expect(block).toContain('40 status-only candidates found');
+    expect(block).toContain('40 re-checked live against TVmaze');
+    expect(block).toContain('11 added to your library');
+    expect(block).toContain('  1. Silent Echoes (270429)');
+    expect(block).toContain('  2. Show Two (2)');
+    expect(block).toContain(
+      '1952 still in the review list — see backend/data/import-review.md',
+    );
+    expect(block).not.toContain('\u001b');
+
+    const stageOrder = [
+      '40 status-only candidates found',
+      '40 re-checked live against TVmaze',
+      '11 added to your library',
+      '1. Silent Echoes (270429)',
+      '1952 still in the review list',
+    ].map((text) => lines.findIndex((line) => line.includes(text)));
+
+    expect(stageOrder).toEqual([...stageOrder].sort((a, b) => a - b));
+  });
+
+  it('says so plainly when nothing was imported and shows failures', () => {
+    const block = formatReviewSweepSummary(
+      {
+        ...summary,
+        candidates: 0,
+        checked: 0,
+        imported: 0,
+        importedSeries: [],
+        failed: 2,
+        stillInReview: 1963,
+      },
+      { dryRun: false, colors: false },
+    );
+
+    expect(block).toContain('Done — no series added this time');
+    expect(block).toContain('0 status-only candidates found');
+    expect(block).toContain('0 added to your library');
+    expect(block).toContain('1963 still in the review list');
+    expect(block).toContain(
+      '2 could not be processed — run the sweep again to retry them.',
+    );
+    expect(block).not.toContain('Silent Echoes');
+  });
+
+  it('dry run lists the candidates it would import', () => {
+    const block = formatReviewSweepSummary(
+      {
+        ...summary,
+        imported: 0,
+        importedSeries: [],
+        wouldImport: [
+          { tmdbId: 270429, name: 'Silent Echoes' },
+          { tmdbId: 3, name: 'Canceled Show' },
+        ],
+        stillInReview: 1961,
+      },
+      { dryRun: true, colors: false },
+    );
+
+    expect(block).toContain('Dry run — 2 of 40 candidates would be imported');
+    expect(block).toContain(
+      '1963 entries in the review list · 40 status-only candidates · ' +
+        '40 re-checked live',
+    );
+    expect(block).toContain('Would import:');
+    expect(block).toContain('  1. Silent Echoes (270429)');
     expect(block).toContain('  2. Canceled Show (3)');
     expect(block).toContain('Run without --dry-run to import them.');
     expect(block).not.toContain('added to your library');

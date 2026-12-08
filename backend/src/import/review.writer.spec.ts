@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SeriesImportData } from './import.types';
 import type { OmdbTiebreaker } from './omdb.types';
-import { appendReviewEntry } from './review.writer';
+import { appendReviewEntry, buildReviewEntry } from './review.writer';
 import type { TvmazeVerificationData } from './tvmaze.types';
 import type { VerificationIssue } from './verification.types';
 
@@ -60,6 +60,57 @@ const omdb: OmdbTiebreaker = {
   totalSeasons: 5,
   error: null,
 };
+
+describe('buildReviewEntry reason line', () => {
+  it('records a title-only match so agreeing values do not look like a missed match', () => {
+    const entry = buildReviewEntry({
+      series,
+      tvmaze,
+      issues: [
+        {
+          field: 'status',
+          tmdbValue: 'title-only match',
+          tvmazeValue: 'Ended',
+        },
+      ],
+      omdb,
+    });
+
+    expect(entry).toContain(
+      '- Match: title-only — TVmaze found by title, not by exact ID',
+    );
+    expect(entry).toContain('TVmaze match: Breaking Bad (TVmaze 1396)');
+  });
+
+  it('records TVmaze not found', () => {
+    const entry = buildReviewEntry({
+      series,
+      tvmaze: null,
+      issues: [
+        {
+          field: 'tvmaze',
+          tmdbValue: 'found',
+          tvmazeValue: 'not found',
+        },
+      ],
+      omdb,
+    });
+
+    expect(entry).toContain('- Match: TVmaze not found');
+  });
+
+  it('adds no reason line when the values themselves explain the entry', () => {
+    const entry = buildReviewEntry({
+      series,
+      tvmaze,
+      issues,
+      omdb,
+    });
+
+    expect(entry).not.toContain('- Match:');
+    expect(entry).toContain('TVmaze `4`');
+  });
+});
 
 describe('appendReviewEntry', () => {
   let tempDir: string | null = null;

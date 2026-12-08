@@ -1,4 +1,4 @@
-import type { WeeklyCheckSummary } from './import.types';
+import type { ReviewSweepSummary, WeeklyCheckSummary } from './import.types';
 
 /**
  * Tiny zero-dependency terminal output helper for CLI scripts.
@@ -260,6 +260,111 @@ export function formatWeeklyCheckSummary(
     lines.push('');
     lines.push(
       `${summary.failed} could not be processed — run the check again ` +
+        'to retry them.',
+    );
+  }
+
+  return lines.join('\n');
+}
+
+export interface ReviewSweepHeaderOptions {
+  total: number;
+  dryRun: boolean;
+  colors?: boolean;
+}
+
+export function formatReviewSweepHeader(
+  options: ReviewSweepHeaderOptions,
+): string {
+  const enabled = options.colors ?? isColorEnabled();
+  const title =
+    'Review sweep — re-checking status-only entries in the review list';
+  const totalLine = `${options.total} entries in the review list`;
+  const dryRunNote = options.dryRun
+    ? ' · Dry run — nothing will be imported'
+    : '';
+
+  return `${bold(title, enabled)}\n${dim(totalLine + dryRunNote, enabled)}`;
+}
+
+export interface ReviewSweepSummaryOptions {
+  dryRun: boolean;
+  colors?: boolean;
+}
+
+/**
+ * Full final block for the review sweep, telling the story stage by
+ * stage, in order: status-only candidates found → re-checked live →
+ * added (with the numbered names list) → still in the review list.
+ * `checked` counts every candidate the sweep attempted live, including
+ * the ones that failed (those are also counted in `failed`).
+ */
+export function formatReviewSweepSummary(
+  summary: ReviewSweepSummary,
+  options: ReviewSweepSummaryOptions,
+): string {
+  const enabled = options.colors ?? isColorEnabled();
+  const imported = summary.importedSeries ?? [];
+  const wouldImport = summary.wouldImport ?? [];
+  const lines: string[] = [];
+
+  lines.push(dim('─'.repeat(48), enabled));
+
+  if (options.dryRun) {
+    lines.push(
+      bold(
+        `Dry run — ${wouldImport.length} of ${summary.candidates} ` +
+          'candidates would be imported',
+        enabled,
+      ),
+    );
+    lines.push(
+      `${summary.total} entries in the review list · ` +
+        `${summary.candidates} status-only candidates · ` +
+        `${summary.checked} re-checked live`,
+    );
+
+    if (wouldImport.length > 0) {
+      lines.push('');
+      lines.push('Would import:');
+      wouldImport.forEach((series, index) => {
+        lines.push(`  ${index + 1}. ${series.name} (${series.tmdbId})`);
+      });
+    }
+
+    lines.push('');
+    lines.push(dim('Run without --dry-run to import them.', enabled));
+    return lines.join('\n');
+  }
+
+  lines.push(
+    bold(
+      summary.imported > 0
+        ? `Done — ${summary.imported} series added to your library`
+        : 'Done — no series added this time',
+      enabled,
+    ),
+  );
+  lines.push(`${summary.candidates} status-only candidates found`);
+  lines.push(`${summary.checked} re-checked live against TVmaze`);
+  lines.push(`${summary.imported} added to your library`);
+
+  if (imported.length > 0) {
+    lines.push('');
+    imported.forEach((series, index) => {
+      lines.push(`  ${index + 1}. ${series.name} (${series.tmdbId})`);
+    });
+  }
+
+  lines.push(
+    `${summary.stillInReview} still in the review list — see ` +
+      'backend/data/import-review.md',
+  );
+
+  if (summary.failed > 0) {
+    lines.push('');
+    lines.push(
+      `${summary.failed} could not be processed — run the sweep again ` +
         'to retry them.',
     );
   }

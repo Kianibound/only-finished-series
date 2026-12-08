@@ -29,6 +29,7 @@
     "import:anime": "nest build && node dist/import/anime-import.script.js",
     "import:networks": "nest build && node dist/import/networks-reverify.script.js",
     "import:weekly": "nest build && node dist/import/weekly-check.script.js",
+    "import:review-sweep": "nest build && node dist/import/review-sweep.script.js",
     "import:countries": "nest build && node dist/import/country-backfill.script.js",
     "import:credits": "nest build && node dist/import/credits-backfill.script.js",
     "import:languages": "nest build && node dist/import/language-backfill.script.js",

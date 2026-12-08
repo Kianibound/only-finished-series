@@ -57,14 +57,28 @@ function reviewMarker(tmdbId: number): string {
 export function buildReviewEntry(input: ReviewEntryInput): string {
   const { series, tvmaze, issues, omdb } = input;
   const tvmazeLookupIssue = issues.find((issue) => issue.field === 'tvmaze');
+  const titleOnlyIssue = issues.find(
+    (issue) =>
+      issue.field === 'status' && issue.tmdbValue === 'title-only match',
+  );
   const tvmazeMatch = tvmaze
     ? `${tvmaze.name} (TVmaze ${tvmaze.id})`
     : (tvmazeLookupIssue?.tvmazeValue ?? 'not found');
+  // The Status line alone cannot explain why the entry exists: a
+  // title-only TVmaze match renders as agreeing values (e.g. ENDED /
+  // Ended) even though the match type is the real reason. Record it so
+  // the file does not look like a missed match.
+  const matchReason = !tvmaze
+    ? 'TVmaze not found'
+    : titleOnlyIssue
+      ? 'title-only — TVmaze found by title, not by exact ID'
+      : null;
+  const matchLine = matchReason ? `- Match: ${matchReason}\n` : '';
 
   return `## ${series.title} (TMDB ${series.tmdbId})
 
 TVmaze match: ${tvmazeMatch}
-- Status: TMDB \`${series.status}\` / TVmaze \`${formatValue(tvmaze?.status)}\`
+${matchLine}- Status: TMDB \`${series.status}\` / TVmaze \`${formatValue(tvmaze?.status)}\`
 - Seasons: TMDB \`${series.seasonCount}\` / TVmaze \`${formatValue(
     tvmaze?.seasonCount,
   )}\`

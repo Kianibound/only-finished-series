@@ -135,3 +135,29 @@ export interface WeeklyCheckSummary extends ImportSummary {
   /** Dry-run only: the candidates that would be checked, in order. */
   wouldCheck?: ImportedSeriesEntry[];
 }
+
+export interface ReviewSweepOptions {
+  dryRun?: boolean;
+}
+
+/**
+ * Review sweep summary: `total` is every entry in the review file,
+ * `candidates` how many looked status-only (both sides finished, counts
+ * agree), `checked` how many were live re-checked (fetch/mapping failures
+ * are counted here too, and in `failed`), `imported` how many passed the
+ * live exact-ID check and were upserted, and `stillInReview` how many
+ * entries remain in the file afterwards.
+ */
+export interface ReviewSweepSummary {
+  total: number;
+  candidates: number;
+  checked: number;
+  imported: number;
+  failed: number;
+  /** Series that were successfully upserted, in import order. */
+  importedSeries?: ImportedSeriesEntry[];
+  /** Dry-run only: the candidates that would be imported, in order. */
+  wouldImport?: ImportedSeriesEntry[];
+  /** Entries left in the review file after the sweep. */
+  stillInReview: number;
+}
