@@ -9,6 +9,8 @@ function BrowseFallback() {
   );
 }
 
+export const instant = false;
+
 type SearchParams = Record<string, string | string[] | undefined>;
 
 interface BrowsePageProps {
