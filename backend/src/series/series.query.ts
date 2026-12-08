@@ -1,6 +1,47 @@
 import type { Prisma } from '../generated/prisma/client';
-import type { SeriesSort } from './dto/list-series-query.dto';
+import type { SeriesRegion, SeriesSort } from './dto/list-series-query.dto';
 import type { SeriesListQuery } from './series.types';
+
+// European region: origin countries in continental Europe. GB is excluded
+// on purpose — British series have their own section.
+const EUROPEAN_COUNTRIES = [
+  'FR',
+  'DE',
+  'ES',
+  'IT',
+  'SE',
+  'DK',
+  'NO',
+  'FI',
+  'NL',
+  'BE',
+  'AT',
+  'CH',
+  'PL',
+  'CZ',
+  'GR',
+  'PT',
+  'IE',
+  'HU',
+];
+
+/**
+ * Region mapping. British is country-only (English is shared with the US),
+ * Korean/Turkish accept country or language, and Japanese is live-action
+ * only: Japanese animation stays in the separate anime section.
+ */
+const REGION_WHERE: Record<SeriesRegion, Prisma.SeriesWhereInput> = {
+  british: { originCountry: 'GB' },
+  european: { originCountry: { in: EUROPEAN_COUNTRIES } },
+  korean: { OR: [{ originCountry: 'KR' }, { originalLanguage: 'ko' }] },
+  japanese: {
+    AND: [
+      { OR: [{ originCountry: 'JP' }, { originalLanguage: 'ja' }] },
+      { genres: { none: { slug: 'animation' } } },
+    ],
+  },
+  turkish: { OR: [{ originCountry: 'TR' }, { originalLanguage: 'tr' }] },
+};
 
 export function buildSeriesWhere(
   query: SeriesListQuery,
@@ -19,6 +60,11 @@ export function buildSeriesWhere(
       { persianTitle: { contains: q, mode: 'insensitive' } },
     ];
   }
+
+  // AND conditions are collected in one array and assigned once at the
+  // end, so the genre branch and the region branch can never clobber each
+  // other: region AND genre always both apply.
+  const andFilters: Prisma.SeriesWhereInput[] = [];
 
   if (query.type) {
     where.type = query.type;
@@ -83,8 +129,12 @@ export function buildSeriesWhere(
         });
       }
 
-      where.AND = genreFilters;
+      andFilters.push(...genreFilters);
     }
+  }
+
+  if (query.region) {
+    andFilters.push(REGION_WHERE[query.region]);
   }
 
   if (query.network && query.network.length > 0) {
@@ -93,6 +143,10 @@ export function buildSeriesWhere(
         slug: { in: query.network },
       },
     };
+  }
+
+  if (andFilters.length > 0) {
+    where.AND = andFilters;
   }
 
   return where;

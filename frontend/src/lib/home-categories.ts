@@ -62,6 +62,42 @@ export const BROWSE_CATEGORIES: BrowseCategory[] = [
     params: { sort: 'rating', minRating: 7.5, maxVotes: 499 },
     showOnHome: true,
   },
+  {
+    key: 'british',
+    title: 'British Series',
+    description: 'Finished British series, highest-rated first.',
+    params: { region: 'british', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
+  {
+    key: 'european',
+    title: 'European Series',
+    description: 'Finished series from across Europe, highest-rated first.',
+    params: { region: 'european', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
+  {
+    key: 'korean',
+    title: 'Korean Series',
+    description: 'Finished Korean series, highest-rated first.',
+    params: { region: 'korean', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
+  {
+    key: 'japanese',
+    title: 'Japanese Series',
+    description:
+      'Finished Japanese live-action series (no anime — anime has its own section), highest-rated first.',
+    params: { region: 'japanese', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
+  {
+    key: 'turkish',
+    title: 'Turkish Series',
+    description: 'Finished Turkish series, highest-rated first.',
+    params: { region: 'turkish', sort: 'rating', minVotes: 500 },
+    showOnHome: true,
+  },
 ];
 
 export function getBrowseCategory(key: string | null): BrowseCategory {

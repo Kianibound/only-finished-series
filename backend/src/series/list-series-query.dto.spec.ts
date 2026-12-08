@@ -53,6 +53,27 @@ describe('ListSeriesQueryDto', () => {
     expect(dto.genre).toEqual(['anime']);
   });
 
+  it('accepts each region value', async () => {
+    for (const region of [
+      'british',
+      'european',
+      'korean',
+      'japanese',
+      'turkish',
+    ]) {
+      const { dto, errors } = await parseQuery({ region });
+
+      expect(errors).toHaveLength(0);
+      expect(dto.region).toBe(region);
+    }
+  });
+
+  it('rejects an unknown region', async () => {
+    const { errors } = await parseQuery({ region: 'martian' });
+
+    expect(errors.length).toBeGreaterThan(0);
+  });
+
   it('accepts repeatable slugs', async () => {
     const { dto, errors } = await parseQuery({
       genre: ['drama', 'crime'],

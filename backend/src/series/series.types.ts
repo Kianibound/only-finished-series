@@ -1,5 +1,5 @@
 import type { CreditRole, SeriesType } from '../generated/prisma/client';
-import type { SeriesSort } from './dto/list-series-query.dto';
+import type { SeriesRegion, SeriesSort } from './dto/list-series-query.dto';
 
 export interface SeriesListItem {
   id: number;
@@ -87,6 +87,7 @@ export interface SeriesListQuery {
   q?: string;
   genre?: string[];
   network?: string[];
+  region?: SeriesRegion;
   type?: 'SERIES' | 'MINISERIES';
   year?: number;
   minRating?: number;

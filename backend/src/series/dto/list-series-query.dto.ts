@@ -22,6 +22,16 @@ export const SERIES_SORTS = [
 
 export type SeriesSort = (typeof SERIES_SORTS)[number];
 
+export const SERIES_REGIONS = [
+  'british',
+  'european',
+  'korean',
+  'japanese',
+  'turkish',
+] as const;
+
+export type SeriesRegion = (typeof SERIES_REGIONS)[number];
+
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 function toSlugArray({ value }: TransformFnParams): unknown {
@@ -63,6 +73,10 @@ export class ListSeriesQueryDto {
   @IsString({ each: true })
   @Matches(SLUG_PATTERN, { each: true })
   network?: string[];
+
+  @IsOptional()
+  @IsIn(SERIES_REGIONS)
+  region?: SeriesRegion;
 
   @IsOptional()
   @IsIn(['SERIES', 'MINISERIES'])

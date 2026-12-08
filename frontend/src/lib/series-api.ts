@@ -68,6 +68,7 @@ export interface SeriesListParams {
   q?: string;
   genre?: string;
   network?: string;
+  region?: string;
   type?: string;
   year?: number;
   minRating?: number;

@@ -112,6 +112,107 @@ describe('buildSeriesWhere', () => {
       { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
     ]);
   });
+
+  it('filters British series by GB origin country only', () => {
+    const where = buildSeriesWhere({ region: 'british' });
+
+    expect(where.AND).toEqual([{ originCountry: 'GB' }]);
+  });
+
+  it('filters European series by continental origin country, excluding GB', () => {
+    const where = buildSeriesWhere({ region: 'european' });
+
+    expect(where.AND).toEqual([
+      {
+        originCountry: {
+          in: [
+            'FR',
+            'DE',
+            'ES',
+            'IT',
+            'SE',
+            'DK',
+            'NO',
+            'FI',
+            'NL',
+            'BE',
+            'AT',
+            'CH',
+            'PL',
+            'CZ',
+            'GR',
+            'PT',
+            'IE',
+            'HU',
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('filters Korean series by country or language', () => {
+    const where = buildSeriesWhere({ region: 'korean' });
+
+    expect(where.AND).toEqual([
+      { OR: [{ originCountry: 'KR' }, { originalLanguage: 'ko' }] },
+    ]);
+  });
+
+  it('filters Japanese series as live-action only, excluding animation', () => {
+    const where = buildSeriesWhere({ region: 'japanese' });
+
+    expect(where.AND).toEqual([
+      {
+        AND: [
+          { OR: [{ originCountry: 'JP' }, { originalLanguage: 'ja' }] },
+          { genres: { none: { slug: 'animation' } } },
+        ],
+      },
+    ]);
+  });
+
+  it('filters Turkish series by country or language', () => {
+    const where = buildSeriesWhere({ region: 'turkish' });
+
+    expect(where.AND).toEqual([
+      { OR: [{ originCountry: 'TR' }, { originalLanguage: 'tr' }] },
+    ]);
+  });
+
+  it('combines region with a plain genre filter', () => {
+    const where = buildSeriesWhere({ region: 'korean', genre: ['drama'] });
+
+    expect(where.AND).toEqual([
+      { OR: [{ originCountry: 'KR' }, { originalLanguage: 'ko' }] },
+    ]);
+    expect(where.genres).toEqual({ some: { slug: { in: ['drama'] } } });
+  });
+
+  it('combines region with the anime genre filter without clobbering', () => {
+    const where = buildSeriesWhere({ region: 'british', genre: ['anime'] });
+
+    expect(where.AND).toEqual([
+      { genres: { some: { slug: 'animation' } } },
+      { OR: [{ originalLanguage: 'ja' }, { originCountry: 'JP' }] },
+      { originCountry: 'GB' },
+    ]);
+  });
+
+  it('combines region with type and year', () => {
+    const where = buildSeriesWhere({
+      region: 'turkish',
+      type: 'MINISERIES',
+      year: 2020,
+    });
+
+    expect(where).toMatchObject({
+      type: 'MINISERIES',
+      firstAirYear: 2020,
+    });
+    expect(where.AND).toEqual([
+      { OR: [{ originCountry: 'TR' }, { originalLanguage: 'tr' }] },
+    ]);
+  });
 });
 
 describe('buildSeriesOrderBy', () => {
