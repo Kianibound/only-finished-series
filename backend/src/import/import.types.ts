@@ -82,3 +82,19 @@ export interface ImportSummary {
   skipped: number;
   failed: number;
 }
+
+export interface WeeklyCheckOptions {
+  sinceDays?: number;
+  dryRun?: boolean;
+}
+
+/**
+ * Weekly newly-finished check summary: the ImportSummary counts plus the
+ * DB pre-filter outcome. `discovered` is the total found by TMDB discover,
+ * `alreadyKnown` how many of those are already in the DB, and
+ * `newCandidates` how many went through the import pipeline.
+ */
+export interface WeeklyCheckSummary extends ImportSummary {
+  alreadyKnown: number;
+  newCandidates: number;
+}

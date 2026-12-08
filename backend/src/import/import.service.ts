@@ -8,6 +8,8 @@ import type {
   ImportNetwork,
   ImportSummary,
   SeriesImportData,
+  WeeklyCheckOptions,
+  WeeklyCheckSummary,
 } from './import.types';
 import { ImportVerificationService } from './import.verification.service';
 import { TmdbClient } from './tmdb.client';
@@ -23,6 +25,9 @@ const DEFAULT_RATING_IMPORT_LIMIT = 1000;
 const MAX_RATING_IMPORT_LIMIT = 2000;
 const DETAIL_BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 150;
+const DEFAULT_WEEKLY_CHECK_DAYS = 14;
+const MAX_WEEKLY_CHECK_DAYS = 365;
+const WEEKLY_CHECK_DISCOVER_LIMIT = 1000;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -32,6 +37,19 @@ function delay(ms: number): Promise<void> {
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * First day (YYYY-MM-DD, UTC) of the weekly-check window: `sinceDays` days
+ * before `now`. Pure for testability; the service passes `new Date()`.
+ */
+export function weeklyCheckSinceDate(
+  sinceDays: number,
+  now: Date = new Date(),
+): string {
+  const since = new Date(now);
+  since.setUTCDate(since.getUTCDate() - sinceDays);
+  return since.toISOString().slice(0, 10);
 }
 
 @Injectable()
@@ -91,6 +109,111 @@ export class ImportService {
 
     const discovered = await this.tmdbClient.fetchCanceledSeriesByRating(limit);
     return this.importDiscovered(discovered);
+  }
+
+  /**
+   * Weekly check for newly finished series: discovers ended/canceled shows
+   * whose finale aired inside the window (default 14 days, covering a
+   * missed week plus TMDB status lag), skips ids already in the DB with a
+   * single query BEFORE fetching details, and runs the rest through the
+   * normal pipeline (details -> map -> verify -> upsert; unverified series
+   * go to the review list, same policy as a normal import).
+   *
+   * Dry-run only reads: it reports the candidates and imports/writes
+   * nothing (verify() is never called, so no review entries are written).
+   * The check is stateless and window-based; there is no backfill of old
+   * missed series here.
+   */
+  async runWeeklyCheck(
+    options: WeeklyCheckOptions = {},
+  ): Promise<WeeklyCheckSummary> {
+    const sinceDays = this.getWeeklyCheckWindowDays(options.sinceDays);
+    const since = weeklyCheckSinceDate(sinceDays);
+    const dryRun = options.dryRun ?? false;
+
+    this.logger.log(
+      `Starting weekly newly-finished check (since: ${since}, window: ` +
+        `${sinceDays} days${dryRun ? ', dry run' : ''})`,
+    );
+
+    const [ended, canceled] = await Promise.all([
+      this.tmdbClient.fetchRecentlyEndedSeries(
+        since,
+        WEEKLY_CHECK_DISCOVER_LIMIT,
+      ),
+      this.tmdbClient.fetchRecentlyCanceledSeries(
+        since,
+        WEEKLY_CHECK_DISCOVER_LIMIT,
+      ),
+    ]);
+
+    const byId = new Map<number, TmdbDiscoverItem>();
+
+    for (const item of [...ended, ...canceled]) {
+      if (!byId.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+
+    const discovered = [...byId.values()];
+
+    let knownIds = new Set<number>();
+
+    if (discovered.length > 0) {
+      const known = await this.prisma.series.findMany({
+        where: { tmdbId: { in: discovered.map((item) => item.id) } },
+        select: { tmdbId: true },
+      });
+      knownIds = new Set(known.map((row) => row.tmdbId));
+    }
+
+    const newCandidates = discovered.filter((item) => !knownIds.has(item.id));
+    const alreadyKnown = discovered.length - newCandidates.length;
+
+    this.logger.log(
+      `Weekly check discovered ${discovered.length} series ` +
+        `(${alreadyKnown} already known, ${newCandidates.length} new)`,
+    );
+
+    if (dryRun) {
+      for (const item of newCandidates) {
+        this.logger.log(`Would check TMDB series ${item.id} (${item.name})`);
+      }
+
+      const summary: WeeklyCheckSummary = {
+        discovered: discovered.length,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        alreadyKnown,
+        newCandidates: newCandidates.length,
+      };
+
+      this.logger.log(
+        `Weekly check dry run complete: ${JSON.stringify(summary)}`,
+      );
+      return summary;
+    }
+
+    const importSummary = await this.importDiscovered(newCandidates);
+    const summary: WeeklyCheckSummary = {
+      ...importSummary,
+      discovered: discovered.length,
+      alreadyKnown,
+      newCandidates: newCandidates.length,
+    };
+
+    this.logger.log(`Weekly check complete: ${JSON.stringify(summary)}`);
+    return summary;
+  }
+
+  private getWeeklyCheckWindowDays(sinceDays?: number): number {
+    if (!sinceDays || !Number.isFinite(sinceDays) || sinceDays <= 0) {
+      return DEFAULT_WEEKLY_CHECK_DAYS;
+    }
+
+    return Math.min(Math.floor(sinceDays), MAX_WEEKLY_CHECK_DAYS);
   }
 
   /**

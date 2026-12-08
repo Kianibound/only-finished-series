@@ -1,0 +1,74 @@
+import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { ImportModule } from './import.module';
+import { ImportService } from './import.service';
+
+/**
+ * Weekly check for newly finished series.
+ *
+ * Discovers ended/canceled shows whose finale aired inside the window
+ * (default 14 days), skips ids already in the DB, and runs the rest
+ * through the normal import pipeline (verify -> upsert; unverified go to
+ * the review list). Stateless and window-based: it never backfills old
+ * missed series.
+ *
+ * Flags:
+ *   --dry-run        print the candidates and the summary; import nothing,
+ *                    write nothing (no review entries either)
+ *   --since-days N   window in days (default 14; invalid values fall back
+ *                    to 14, values above 365 are capped at 365)
+ *
+ * Usage:
+ *   npm run import:weekly [-- --dry-run] [-- --since-days 7]
+ */
+function parseSinceDays(args: string[]): number | undefined {
+  const flagIndex = args.indexOf('--since-days');
+
+  if (flagIndex !== -1) {
+    if (flagIndex + 1 >= args.length) {
+      return undefined;
+    }
+
+    const parsed = Number(args[flagIndex + 1]);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+
+  const equalsArg = args.find((arg) => arg.startsWith('--since-days='));
+
+  if (!equalsArg) {
+    return undefined;
+  }
+
+  const parsed = Number(equalsArg.split('=')[1]);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+async function main(): Promise<void> {
+  const logger = new Logger('WeeklyCheckScript');
+  const args = process.argv.slice(2);
+  const dryRun = args.includes('--dry-run');
+  const sinceDays = parseSinceDays(args);
+
+  const app = await NestFactory.createApplicationContext(ImportModule, {
+    logger: ['error', 'warn', 'log'],
+  });
+
+  try {
+    const importService = app.get(ImportService);
+    const summary = await importService.runWeeklyCheck({ sinceDays, dryRun });
+    logger.log(
+      `Weekly check ${dryRun ? 'dry run' : 'run'} finished: ${JSON.stringify(
+        summary,
+      )}`,
+    );
+  } finally {
+    await app.close();
+  }
+}
+
+void main().catch((error: unknown) => {
+  const logger = new Logger('WeeklyCheckScript');
+  logger.error(error instanceof Error ? error.message : 'Weekly check failed');
+  process.exitCode = 1;
+});

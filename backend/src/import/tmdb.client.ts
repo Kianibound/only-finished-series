@@ -90,6 +90,46 @@ export class TmdbClient {
   }
 
   /**
+   * Recently ended series: discover with_status 3 plus `air_date.gte`.
+   * TMDB's `air_date.gte` looks at ALL episode air dates (unlike
+   * `first_air_date.gte`, which is the premiere date), so combined with
+   * with_status it matches shows whose finale aired on/after `since`.
+   */
+  async fetchRecentlyEndedSeries(
+    since: string,
+    limit: number,
+  ): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 3,
+        'air_date.gte': since,
+        sort_by: 'popularity.desc',
+      },
+      'recently-ended',
+    );
+  }
+
+  /**
+   * Recently canceled series: same air-date window as
+   * `fetchRecentlyEndedSeries`, but with_status 4.
+   */
+  async fetchRecentlyCanceledSeries(
+    since: string,
+    limit: number,
+  ): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      limit,
+      {
+        with_status: 4,
+        'air_date.gte': since,
+        sort_by: 'popularity.desc',
+      },
+      'recently-canceled',
+    );
+  }
+
+  /**
    * Full coverage discover for one network + status (ticket 76). Unlike the
    * capped `fetchEndedSeries`/`fetchCanceledSeries` helpers, this pages through
    * every TMDB result (up to TMDB's 500-page discover cap) with a small

@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
-import { ImportService } from './import.service';
+import { ImportService, weeklyCheckSinceDate } from './import.service';
 import type { ImportVerificationService } from './import.verification.service';
 import type { OmdbTiebreaker } from './omdb.types';
 import type { TmdbClient } from './tmdb.client';
@@ -309,6 +309,218 @@ describe('ImportService verification gate', () => {
         create: expect.objectContaining({ episodeRuntime: 47 }),
         update: expect.objectContaining({ episodeRuntime: 47 }),
       }),
+    );
+  });
+});
+
+describe('ImportService weekly check', () => {
+  const fetchRecentlyEndedSeries = vi.fn();
+  const fetchRecentlyCanceledSeries = vi.fn();
+  const fetchSeriesDetailsWithCredits = vi.fn();
+  const seriesFindMany = vi.fn();
+  const upsertCreditsForSeries = vi.fn();
+  const genreUpsert = vi.fn();
+  const networkFindUnique = vi.fn();
+  const networkCreate = vi.fn();
+  const seriesUpsert = vi.fn();
+  const verify = vi.fn();
+
+  const tmdbClient = {
+    fetchRecentlyEndedSeries,
+    fetchRecentlyCanceledSeries,
+    fetchSeriesDetailsWithCredits,
+  } as unknown as TmdbClient;
+
+  const prisma = {
+    genre: { upsert: genreUpsert },
+    network: {
+      findUnique: networkFindUnique,
+      create: networkCreate,
+    },
+    series: { upsert: seriesUpsert, findMany: seriesFindMany },
+  } as unknown as PrismaService;
+
+  const verificationService = {
+    verify,
+  } as unknown as ImportVerificationService;
+
+  const creditsService = {
+    upsertCreditsForSeries,
+  } as unknown as CreditsService;
+
+  const service = new ImportService(
+    tmdbClient,
+    prisma,
+    new ConfigService({}),
+    verificationService,
+    creditsService,
+  );
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchRecentlyEndedSeries.mockResolvedValue([
+      makeDiscoverItem(1, 'Ended Show'),
+      makeDiscoverItem(2, 'Shared Show'),
+    ]);
+    fetchRecentlyCanceledSeries.mockResolvedValue([
+      makeDiscoverItem(2, 'Shared Show'),
+      makeDiscoverItem(3, 'Canceled Show'),
+    ]);
+    seriesFindMany.mockResolvedValue([{ tmdbId: 2 }]);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+    verify.mockResolvedValue({ ok: true });
+    genreUpsert.mockResolvedValue({ id: 1 });
+    networkFindUnique.mockResolvedValue(null);
+    networkCreate.mockResolvedValue({ id: 1 });
+    seriesUpsert.mockResolvedValue({ id: 1 });
+    upsertCreditsForSeries.mockResolvedValue(undefined);
+  });
+
+  it('skips already-known ids before fetching details', async () => {
+    const summary = await service.runWeeklyCheck();
+
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      1000,
+    );
+    expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      1000,
+    );
+    expect(seriesFindMany).toHaveBeenCalledTimes(1);
+    expect(seriesFindMany).toHaveBeenCalledWith({
+      where: { tmdbId: { in: [1, 2, 3] } },
+      select: { tmdbId: true },
+    });
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledTimes(2);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(1);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(3);
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalledWith(2);
+    expect(summary).toEqual({
+      discovered: 3,
+      mapped: 2,
+      imported: 2,
+      skipped: 0,
+      failed: 0,
+      alreadyKnown: 1,
+      newCandidates: 2,
+    });
+    expect(seriesUpsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('dry run imports nothing', async () => {
+    const summary = await service.runWeeklyCheck({ dryRun: true });
+
+    expect(seriesFindMany).toHaveBeenCalledTimes(1);
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+    expect(seriesUpsert).not.toHaveBeenCalled();
+    expect(summary).toEqual({
+      discovered: 3,
+      mapped: 0,
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      alreadyKnown: 1,
+      newCandidates: 2,
+    });
+  });
+
+  it('defaults to a 14-day window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'));
+
+    await service.runWeeklyCheck({ dryRun: true });
+
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-11-24', 1000);
+    expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
+      '2026-11-24',
+      1000,
+    );
+  });
+
+  it('uses the requested window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'));
+
+    await service.runWeeklyCheck({ sinceDays: 7, dryRun: true });
+
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-12-01', 1000);
+    expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
+      '2026-12-01',
+      1000,
+    );
+  });
+
+  it('falls back to 14 days for an invalid window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'));
+
+    await service.runWeeklyCheck({ sinceDays: 0, dryRun: true });
+
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-11-24', 1000);
+  });
+
+  it('imports only verified new candidates', async () => {
+    seriesFindMany.mockResolvedValue([]);
+    verify
+      .mockResolvedValueOnce({
+        ok: false,
+        issues: [
+          {
+            field: 'status',
+            tmdbValue: 'ENDED',
+            tvmazeValue: 'Running',
+          },
+        ],
+        tvmaze: null,
+        omdb,
+      })
+      .mockResolvedValue({ ok: true });
+
+    const summary = await service.runWeeklyCheck();
+
+    expect(summary).toEqual({
+      discovered: 3,
+      mapped: 3,
+      imported: 2,
+      skipped: 1,
+      failed: 0,
+      alreadyKnown: 0,
+      newCandidates: 3,
+    });
+    expect(seriesUpsert).toHaveBeenCalledTimes(2);
+    expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
+      where: { tmdbId: 2 },
+    });
+    expect(seriesUpsert.mock.calls[1]?.[0]).toMatchObject({
+      where: { tmdbId: 3 },
+    });
+  });
+});
+
+describe('weeklyCheckSinceDate', () => {
+  it('subtracts the window in UTC days', () => {
+    expect(weeklyCheckSinceDate(14, new Date('2026-12-08T12:00:00.000Z'))).toBe(
+      '2026-11-24',
+    );
+    expect(weeklyCheckSinceDate(7, new Date('2026-12-08T12:00:00.000Z'))).toBe(
+      '2026-12-01',
+    );
+  });
+
+  it('rolls over month and year boundaries', () => {
+    expect(weeklyCheckSinceDate(1, new Date('2026-01-01T00:00:00.000Z'))).toBe(
+      '2025-12-31',
+    );
+    expect(weeklyCheckSinceDate(7, new Date('2026-03-01T00:00:00.000Z'))).toBe(
+      '2026-02-22',
     );
   });
 });
