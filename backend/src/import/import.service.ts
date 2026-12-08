@@ -4,14 +4,24 @@ import { PrismaService } from '../database/prisma.service';
 import { CreditsService } from './credits.service';
 import { mapTmdbSeries } from './import.mapper';
 import type {
+  ImportDiscoveredOptions,
   ImportGenre,
   ImportNetwork,
+  ImportProgressEvent,
   ImportSummary,
   SeriesImportData,
   WeeklyCheckOptions,
   WeeklyCheckSummary,
 } from './import.types';
 import { ImportVerificationService } from './import.verification.service';
+import {
+  dim,
+  finishProgress,
+  formatWeeklyCheckHeader,
+  green,
+  printLine,
+  printProgress,
+} from './terminal-output';
 import { TmdbClient } from './tmdb.client';
 import type {
   TmdbDiscoverItem,
@@ -131,10 +141,7 @@ export class ImportService {
     const since = weeklyCheckSinceDate(sinceDays);
     const dryRun = options.dryRun ?? false;
 
-    this.logger.log(
-      `Starting weekly newly-finished check (since: ${since}, window: ` +
-        `${sinceDays} days${dryRun ? ', dry run' : ''})`,
-    );
+    printLine(formatWeeklyCheckHeader({ since, sinceDays, dryRun }));
 
     const [ended, canceled] = await Promise.all([
       this.tmdbClient.fetchRecentlyEndedSeries(
@@ -170,41 +177,64 @@ export class ImportService {
     const newCandidates = discovered.filter((item) => !knownIds.has(item.id));
     const alreadyKnown = discovered.length - newCandidates.length;
 
-    this.logger.log(
-      `Weekly check discovered ${discovered.length} series ` +
-        `(${alreadyKnown} already known, ${newCandidates.length} new)`,
+    printLine(
+      `Found ${discovered.length} recently finished series — ` +
+        `${alreadyKnown} already in your library, ${newCandidates.length} ` +
+        `new to check`,
     );
 
     if (dryRun) {
-      for (const item of newCandidates) {
-        this.logger.log(`Would check TMDB series ${item.id} (${item.name})`);
-      }
-
+      const wouldCheck = newCandidates.map((item) => ({
+        tmdbId: item.id,
+        name: item.name,
+      }));
       const summary: WeeklyCheckSummary = {
         discovered: discovered.length,
         mapped: 0,
         imported: 0,
         skipped: 0,
         failed: 0,
+        importedSeries: [],
         alreadyKnown,
         newCandidates: newCandidates.length,
+        wouldCheck,
+        mappingSkipped: 0,
+        reviewListed: 0,
       };
 
-      this.logger.log(
-        `Weekly check dry run complete: ${JSON.stringify(summary)}`,
-      );
       return summary;
     }
 
-    const importSummary = await this.importDiscovered(newCandidates);
+    if (newCandidates.length > 0) {
+      printLine(dim('Checking each new series against a second source…'));
+    }
+
+    const onProgress = (event: ImportProgressEvent): void => {
+      if (event.outcome === 'imported') {
+        printLine(green(`✓ Imported: ${event.name}`));
+      }
+
+      printProgress(event.done, event.total, event.name);
+    };
+
+    const importSummary = await this.importDiscovered(newCandidates, {
+      onProgress,
+      quiet: true,
+    });
+    finishProgress();
+
     const summary: WeeklyCheckSummary = {
       ...importSummary,
       discovered: discovered.length,
       alreadyKnown,
       newCandidates: newCandidates.length,
+      // Stage split, counted directly in importDetails: mapping failures
+      // never reach verification, verification failures go to the review
+      // list. Exact even when an upsert fails (that lands in `failed`).
+      mappingSkipped: importSummary.mappingSkipped ?? 0,
+      reviewListed: importSummary.reviewListed ?? 0,
     };
 
-    this.logger.log(`Weekly check complete: ${JSON.stringify(summary)}`);
     return summary;
   }
 
@@ -235,6 +265,7 @@ export class ImportService {
       imported: 0,
       skipped: 0,
       failed: 0,
+      importedSeries: [],
     };
 
     let details: TmdbSeriesDetailsWithCredits;
@@ -300,6 +331,10 @@ export class ImportService {
       );
 
       summary.imported = 1;
+      (summary.importedSeries ??= []).push({
+        tmdbId: result.data.tmdbId,
+        name: result.data.title,
+      });
     } catch (error) {
       summary.failed += 1;
       this.logger.error(
@@ -327,6 +362,7 @@ export class ImportService {
       imported: 0,
       skipped: 0,
       failed: 0,
+      importedSeries: [],
     };
 
     const details: TmdbSeriesDetailsWithCredits[] = [];
@@ -390,6 +426,7 @@ export class ImportService {
 
   private async importDiscovered(
     discovered: TmdbDiscoverItem[],
+    options: ImportDiscoveredOptions = {},
   ): Promise<ImportSummary> {
     const summary: ImportSummary = {
       discovered: discovered.length,
@@ -397,27 +434,47 @@ export class ImportService {
       imported: 0,
       skipped: 0,
       failed: 0,
+      importedSeries: [],
+      mappingSkipped: 0,
+      reviewListed: 0,
     };
 
-    const details = await this.fetchDetails(discovered, summary);
+    const details = await this.fetchDetails(discovered, summary, options);
 
-    return this.importDetails(details, summary);
+    return this.importDetails(details, summary, options);
   }
 
   private async importDetails(
     details: TmdbSeriesDetailsWithCredits[],
     summary: ImportSummary,
+    options: ImportDiscoveredOptions = {},
   ): Promise<ImportSummary> {
     const mapped: SeriesImportData[] = [];
+    const onProgress = options.onProgress;
+    const quiet = options.quiet ?? false;
+    let done = 0;
+    const total = details.length;
 
     for (const detail of details) {
       const result = mapTmdbSeries(detail);
 
       if (!result.ok) {
         summary.skipped += 1;
-        this.logger.warn(
-          `Skipping TMDB series ${result.tmdbId}: ${result.reason}`,
-        );
+        summary.mappingSkipped = (summary.mappingSkipped ?? 0) + 1;
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: detail.name,
+          outcome: 'skipped',
+        });
+
+        if (!quiet) {
+          this.logger.warn(
+            `Skipping TMDB series ${result.tmdbId}: ${result.reason}`,
+          );
+        }
+
         continue;
       }
 
@@ -432,20 +489,34 @@ export class ImportService {
 
       if (!verification.ok) {
         summary.skipped += 1;
-        this.logger.warn(
-          `Skipping TMDB series ${series.tmdbId}: verification failed (${verification.issues
-            .map((issue) => issue.field)
-            .join(', ')})`,
-        );
+        summary.reviewListed = (summary.reviewListed ?? 0) + 1;
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: series.title,
+          outcome: 'review',
+        });
+
+        if (!quiet) {
+          this.logger.warn(
+            `Skipping TMDB series ${series.tmdbId}: verification failed (${verification.issues
+              .map((issue) => issue.field)
+              .join(', ')})`,
+          );
+        }
+
         continue;
       }
 
       verified.push(series);
     }
 
-    this.logger.log(
-      `Verified ${verified.length} of ${mapped.length} mapped series`,
-    );
+    if (!quiet) {
+      this.logger.log(
+        `Verified ${verified.length} of ${mapped.length} mapped series`,
+      );
+    }
 
     const genreIds = await this.ensureGenres(
       verified.flatMap((series) => series.genres),
@@ -462,8 +533,26 @@ export class ImportService {
           series.credits,
         );
         summary.imported += 1;
+        (summary.importedSeries ??= []).push({
+          tmdbId: series.tmdbId,
+          name: series.title,
+        });
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: series.title,
+          outcome: 'imported',
+        });
       } catch (error) {
         summary.failed += 1;
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: series.title,
+          outcome: 'failed',
+        });
         this.logger.error(
           `Failed to import TMDB series ${series.tmdbId}: ${getErrorMessage(
             error,
@@ -472,13 +561,17 @@ export class ImportService {
       }
     }
 
-    this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
+    if (!quiet) {
+      this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
+    }
+
     return summary;
   }
 
   private async fetchDetails(
     items: TmdbDiscoverItem[],
     summary: ImportSummary,
+    options: ImportDiscoveredOptions = {},
   ): Promise<TmdbSeriesDetailsWithCredits[]> {
     const details: TmdbSeriesDetailsWithCredits[] = [];
 
@@ -497,11 +590,14 @@ export class ImportService {
         }
 
         summary.failed += 1;
-        this.logger.warn(
-          `Failed to fetch TMDB series ${batch[index].id}: ${getErrorMessage(
-            result.reason,
-          )}`,
-        );
+
+        if (!options.quiet) {
+          this.logger.warn(
+            `Failed to fetch TMDB series ${batch[index].id}: ${getErrorMessage(
+              result.reason,
+            )}`,
+          );
+        }
       });
 
       if (offset + DETAIL_BATCH_SIZE < items.length) {

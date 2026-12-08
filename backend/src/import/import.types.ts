@@ -75,12 +75,47 @@ export type SeriesMappingResult =
   | { ok: true; data: SeriesImportData }
   | { ok: false; tmdbId: number; reason: MappingSkipReason };
 
+export interface ImportedSeriesEntry {
+  tmdbId: number;
+  name: string;
+}
+
 export interface ImportSummary {
   discovered: number;
   mapped: number;
   imported: number;
   skipped: number;
   failed: number;
+  /** Series that were successfully upserted, in import order. */
+  importedSeries?: ImportedSeriesEntry[];
+  /**
+   * Stage split of `skipped`, counted directly in importDetails:
+   * mappingSkipped = failed mapping (not finished yet / missing info),
+   * reviewListed = passed mapping but failed verification (written to the
+   * review list). `skipped` stays the total of both.
+   */
+  mappingSkipped?: number;
+  reviewListed?: number;
+}
+
+/** One candidate's final disposition, fired as the pipeline finishes it. */
+export interface ImportProgressEvent {
+  /** Candidates fully processed so far (1-based). */
+  done: number;
+  /** Candidates the pipeline is processing in total. */
+  total: number;
+  name: string;
+  outcome: 'imported' | 'review' | 'skipped' | 'failed';
+}
+
+export interface ImportDiscoveredOptions {
+  onProgress?: (event: ImportProgressEvent) => void;
+  /**
+   * Quiet mode (weekly check): the pretty terminal output replaces the
+   * per-item Nest logs, so info/warn logs inside the pipeline are
+   * suppressed. Errors are always logged.
+   */
+  quiet?: boolean;
 }
 
 export interface WeeklyCheckOptions {
@@ -97,4 +132,6 @@ export interface WeeklyCheckOptions {
 export interface WeeklyCheckSummary extends ImportSummary {
   alreadyKnown: number;
   newCandidates: number;
+  /** Dry-run only: the candidates that would be checked, in order. */
+  wouldCheck?: ImportedSeriesEntry[];
 }

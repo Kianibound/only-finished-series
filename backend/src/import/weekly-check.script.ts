@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ImportModule } from './import.module';
 import { ImportService } from './import.service';
+import { formatWeeklyCheckSummary } from './terminal-output';
 
 /**
  * Weekly check for newly finished series.
@@ -12,6 +13,10 @@ import { ImportService } from './import.service';
  * through the normal import pipeline (verify -> upsert; unverified go to
  * the review list). Stateless and window-based: it never backfills old
  * missed series.
+ *
+ * Output is a pretty terminal UX (progress line + final summary block)
+ * instead of Nest logs: the app context runs with only error/warn logs
+ * and the service runs in quiet mode.
  *
  * Flags:
  *   --dry-run        print the candidates and the summary; import nothing,
@@ -45,23 +50,18 @@ function parseSinceDays(args: string[]): number | undefined {
 }
 
 async function main(): Promise<void> {
-  const logger = new Logger('WeeklyCheckScript');
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
   const sinceDays = parseSinceDays(args);
 
   const app = await NestFactory.createApplicationContext(ImportModule, {
-    logger: ['error', 'warn', 'log'],
+    logger: ['error', 'warn'],
   });
 
   try {
     const importService = app.get(ImportService);
     const summary = await importService.runWeeklyCheck({ sinceDays, dryRun });
-    logger.log(
-      `Weekly check ${dryRun ? 'dry run' : 'run'} finished: ${JSON.stringify(
-        summary,
-      )}`,
-    );
+    process.stdout.write(`${formatWeeklyCheckSummary(summary, { dryRun })}\n`);
   } finally {
     await app.close();
   }

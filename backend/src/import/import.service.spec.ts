@@ -163,6 +163,9 @@ describe('ImportService verification gate', () => {
       imported: 1,
       skipped: 1,
       failed: 0,
+      importedSeries: [{ tmdbId: 2, name: 'Agreeing Show' }],
+      mappingSkipped: 0,
+      reviewListed: 1,
     });
     expect(verify).toHaveBeenCalledTimes(2);
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
@@ -191,6 +194,9 @@ describe('ImportService verification gate', () => {
       imported: 1,
       skipped: 0,
       failed: 0,
+      importedSeries: [{ tmdbId: 3, name: 'Rated Show' }],
+      mappingSkipped: 0,
+      reviewListed: 0,
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
   });
@@ -222,6 +228,7 @@ describe('ImportService verification gate', () => {
       imported: 1,
       skipped: 0,
       failed: 0,
+      importedSeries: [{ tmdbId: 60622, name: 'Fargo' }],
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
@@ -255,6 +262,7 @@ describe('ImportService verification gate', () => {
       imported: 0,
       skipped: 1,
       failed: 0,
+      importedSeries: [],
     });
     expect(seriesUpsert).not.toHaveBeenCalled();
   });
@@ -408,8 +416,14 @@ describe('ImportService weekly check', () => {
       imported: 2,
       skipped: 0,
       failed: 0,
+      importedSeries: [
+        { tmdbId: 1, name: 'Show 1' },
+        { tmdbId: 3, name: 'Show 3' },
+      ],
       alreadyKnown: 1,
       newCandidates: 2,
+      mappingSkipped: 0,
+      reviewListed: 0,
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(2);
   });
@@ -427,8 +441,15 @@ describe('ImportService weekly check', () => {
       imported: 0,
       skipped: 0,
       failed: 0,
+      importedSeries: [],
       alreadyKnown: 1,
       newCandidates: 2,
+      wouldCheck: [
+        { tmdbId: 1, name: 'Ended Show' },
+        { tmdbId: 3, name: 'Canceled Show' },
+      ],
+      mappingSkipped: 0,
+      reviewListed: 0,
     });
   });
 
@@ -492,8 +513,14 @@ describe('ImportService weekly check', () => {
       imported: 2,
       skipped: 1,
       failed: 0,
+      importedSeries: [
+        { tmdbId: 2, name: 'Show 2' },
+        { tmdbId: 3, name: 'Show 3' },
+      ],
       alreadyKnown: 0,
       newCandidates: 3,
+      mappingSkipped: 0,
+      reviewListed: 1,
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(2);
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
@@ -502,6 +529,54 @@ describe('ImportService weekly check', () => {
     expect(seriesUpsert.mock.calls[1]?.[0]).toMatchObject({
       where: { tmdbId: 3 },
     });
+  });
+
+  it('lists imported series names in import order', async () => {
+    seriesFindMany.mockResolvedValue([]);
+
+    const summary = await service.runWeeklyCheck();
+
+    expect(summary.importedSeries).toEqual([
+      { tmdbId: 1, name: 'Show 1' },
+      { tmdbId: 2, name: 'Show 2' },
+      { tmdbId: 3, name: 'Show 3' },
+    ]);
+    expect(summary.reviewListed).toBe(0);
+  });
+
+  it('splits skipped into mapping skips and review-listed', async () => {
+    seriesFindMany.mockResolvedValue([]);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(
+        id === 1
+          ? { ...makeDetails(id, 'Show 1'), status: 'Returning Series' }
+          : makeDetails(id, `Show ${id}`),
+      ),
+    );
+
+    const summary = await service.runWeeklyCheck();
+
+    expect(summary.mapped).toBe(2);
+    expect(summary.imported).toBe(2);
+    expect(summary.skipped).toBe(1);
+    expect(summary.mappingSkipped).toBe(1);
+    expect(summary.reviewListed).toBe(0);
+    expect(summary.importedSeries).toEqual([
+      { tmdbId: 2, name: 'Show 2' },
+      { tmdbId: 3, name: 'Show 3' },
+    ]);
+  });
+
+  it('dry run lists the candidates it would check', async () => {
+    const summary = await service.runWeeklyCheck({ dryRun: true });
+
+    expect(summary.wouldCheck).toEqual([
+      { tmdbId: 1, name: 'Ended Show' },
+      { tmdbId: 3, name: 'Canceled Show' },
+    ]);
+    expect(summary.importedSeries).toEqual([]);
+    expect(summary.mappingSkipped).toBe(0);
+    expect(summary.reviewListed).toBe(0);
   });
 });
 
