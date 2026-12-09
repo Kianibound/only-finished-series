@@ -20,20 +20,27 @@ interface RailData {
   series: SeriesSummary[];
 }
 
+// Returns the cached rails when the cache exists and is still fresh.
+function getCachedRails(): RailData[] | null {
+  if (
+    railsCache !== null &&
+    Date.now() - railsCache.fetchedAt < RAILS_CACHE_TTL_MS
+  ) {
+    return railsCache.rails;
+  }
+
+  return null;
+}
+
 export function HomeRails() {
-  const [rails, setRails] = useState<RailData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rails, setRails] = useState<RailData[]>(() => getCachedRails() ?? []);
+  const [loading, setLoading] = useState(() => getCachedRails() === null);
 
   useEffect(() => {
     let cancelled = false;
 
-    // A fresh cache means no fetch: the rails are already here.
-    if (
-      railsCache !== null &&
-      Date.now() - railsCache.fetchedAt < RAILS_CACHE_TTL_MS
-    ) {
-      setRails(railsCache.rails);
-      setLoading(false);
+    // A fresh cache means no fetch: the state is already initialized from it.
+    if (getCachedRails() !== null) {
       return;
     }
 
