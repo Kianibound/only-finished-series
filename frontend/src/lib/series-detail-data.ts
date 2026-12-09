@@ -4,6 +4,7 @@ import type {
   SeasonDetail,
   SeriesSummary,
 } from './series-api';
+import { cacheLife } from 'next/cache';
 
 export type CreditRole = 'CAST' | 'DIRECTOR' | 'WRITER' | 'CREATOR';
 
@@ -62,15 +63,15 @@ export interface PaginatedWatchlistResponse {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
-// ISR: these fetches are cached for 1 hour (matching the detail page's
-// `revalidate`). `cache: 'no-store'` would force the route dynamic and
-// defeat ISR, so it must not come back here.
+// Cache Components: each fetcher below is cached via 'use cache' +
+// cacheLife('hours') (revalidate 1 hour). Do not disable caching here —
+// it would force the route dynamic and defeat the cache.
 export async function fetchSeriesDetail(
   tmdbId: number,
 ): Promise<SeriesDetail | null> {
-  const response = await fetch(`${API_URL}/series/${tmdbId}`, {
-    next: { revalidate: 3600 },
-  });
+  'use cache';
+  cacheLife('hours');
+  const response = await fetch(`${API_URL}/series/${tmdbId}`);
 
   if (response.status === 404) {
     return null;
@@ -86,9 +87,9 @@ export async function fetchSeriesDetail(
 export async function fetchSimilarSeries(
   tmdbId: number,
 ): Promise<SeriesSummary[]> {
-  const response = await fetch(`${API_URL}/series/${tmdbId}/similar`, {
-    next: { revalidate: 3600 },
-  });
+  'use cache';
+  cacheLife('hours');
+  const response = await fetch(`${API_URL}/series/${tmdbId}/similar`);
 
   if (!response.ok) {
     return [];
@@ -101,9 +102,10 @@ export async function fetchInitialComments(
   tmdbId: number,
   limit = 20,
 ): Promise<PaginatedCommentsResponse> {
+  'use cache';
+  cacheLife('hours');
   const response = await fetch(
     `${API_URL}/series/${tmdbId}/comments?limit=${limit}`,
-    { next: { revalidate: 3600 } },
   );
 
   if (!response.ok) {
