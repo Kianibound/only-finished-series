@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { SpamFilterService } from '../comments/spam-filter.service';
@@ -12,6 +13,7 @@ import { ImportService } from '../import/import.service';
 import { ImportVerificationService } from '../import/import.verification.service';
 import { mapTmdbSeries } from '../import/import.mapper';
 import { TmdbClient } from '../import/tmdb.client';
+import { MailService } from '../mail/mail.service';
 import type { CreateSuggestionDto } from './dto/create-suggestion.dto';
 import type { ListAdminSuggestionsQueryDto } from './dto/list-admin-suggestions-query.dto';
 import { SuggestionRateLimiter } from './suggestion-rate-limiter';
@@ -107,6 +109,8 @@ export class SuggestionsService {
     private readonly tmdbClient: TmdbClient,
     private readonly verificationService: ImportVerificationService,
     private readonly importService: ImportService,
+    private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {}
 
   async create(
@@ -150,6 +154,8 @@ export class SuggestionsService {
       select: { id: true },
     });
 
+    this.notifySuggestion(suggestion.id, nameTitle, dto);
+
     if (tmdbId !== null) {
       void this.verifyAndMaybeImport(suggestion.id, tmdbId).catch((error) => {
         this.logger.error(
@@ -161,6 +167,108 @@ export class SuggestionsService {
     }
 
     return { outcome: 'submitted' };
+  }
+
+  // Best-effort notifications only: an email failure must never fail the
+  // suggestion or the response, so this runs fire-and-forget like the
+  // verification below. Each email is sent (and logged) independently, so a
+  // failed admin email does not block the thank-you and vice versa.
+  private notifySuggestion(
+    suggestionId: number,
+    nameTitle: string,
+    dto: CreateSuggestionDto,
+  ): void {
+    void this.sendSuggestionEmails(suggestionId, nameTitle, dto).catch(
+      (error) => {
+        this.logger.error(
+          `Suggestion email failed for suggestion ${suggestionId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      },
+    );
+  }
+
+  private async sendSuggestionEmails(
+    suggestionId: number,
+    nameTitle: string,
+    dto: CreateSuggestionDto,
+  ): Promise<void> {
+    const adminEmail =
+      this.configService.get<string>('ADMIN_EMAIL')?.trim() ?? '';
+    const tmdbRef = dto.tmdbRef ?? '—';
+    const endYear = dto.endYear ?? '—';
+    const submittedAt = new Date().toISOString();
+    const reviewLink = this.buildAdminSuggestionsLink();
+
+    if (adminEmail) {
+      const lines = [
+        `New series suggestion: ${nameTitle}`,
+        '',
+        `Series: ${nameTitle}`,
+        `TMDB ref: ${tmdbRef}`,
+        `End year: ${endYear}`,
+        `Submitter email: ${dto.email}`,
+        `Submitted at: ${submittedAt}`,
+      ];
+
+      if (reviewLink) {
+        lines.push('', `Review it here: ${reviewLink}`);
+      }
+
+      try {
+        await this.mailService.sendMail({
+          to: adminEmail,
+          subject: `New series suggestion: ${nameTitle}`,
+          text: lines.join('\n'),
+        });
+      } catch (error) {
+        this.logger.error(
+          `Admin email failed for suggestion ${suggestionId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    } else {
+      this.logger.warn(
+        `ADMIN_EMAIL is not set; skipping admin email for suggestion ${suggestionId}.`,
+      );
+    }
+
+    try {
+      await this.mailService.sendMail({
+        to: dto.email,
+        subject: 'Thanks for your series suggestion!',
+        text: [
+          'Hi,',
+          '',
+          `Thanks for suggesting "${nameTitle}". We've received it and will review it.`,
+          'This address is only used to let you know when the series is added.',
+        ].join('\n'),
+      });
+    } catch (error) {
+      this.logger.error(
+        `Thank-you email failed for suggestion ${suggestionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  // The admin path secret comes from env, never hardcoded. No link when the
+  // secret is unset (the email still carries the suggestion details).
+  private buildAdminSuggestionsLink(): string | null {
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL')?.trim() ||
+      'http://localhost:3001';
+    const adminSecret =
+      this.configService.get<string>('ADMIN_PATH_SECRET')?.trim() ?? '';
+
+    if (!adminSecret) {
+      return null;
+    }
+
+    return `${frontendUrl.replace(/\/$/, '')}/${adminSecret}/suggestions`;
   }
 
   async listForAdmin(
