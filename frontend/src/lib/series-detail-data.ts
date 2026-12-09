@@ -62,11 +62,14 @@ export interface PaginatedWatchlistResponse {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
+// ISR: these fetches are cached for 1 hour (matching the detail page's
+// `revalidate`). `cache: 'no-store'` would force the route dynamic and
+// defeat ISR, so it must not come back here.
 export async function fetchSeriesDetail(
   tmdbId: number,
 ): Promise<SeriesDetail | null> {
   const response = await fetch(`${API_URL}/series/${tmdbId}`, {
-    cache: 'no-store',
+    next: { revalidate: 3600 },
   });
 
   if (response.status === 404) {
@@ -84,7 +87,7 @@ export async function fetchSimilarSeries(
   tmdbId: number,
 ): Promise<SeriesSummary[]> {
   const response = await fetch(`${API_URL}/series/${tmdbId}/similar`, {
-    cache: 'no-store',
+    next: { revalidate: 3600 },
   });
 
   if (!response.ok) {
@@ -100,7 +103,7 @@ export async function fetchInitialComments(
 ): Promise<PaginatedCommentsResponse> {
   const response = await fetch(
     `${API_URL}/series/${tmdbId}/comments?limit=${limit}`,
-    { cache: 'no-store' },
+    { next: { revalidate: 3600 } },
   );
 
   if (!response.ok) {

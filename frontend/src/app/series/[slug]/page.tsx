@@ -28,6 +28,13 @@ import { Badge, MutedText, PageTitle, SectionTitle } from '@/components/ui';
 
 export const instant = false;
 
+// ISR: series data barely changes, so each detail page is generated on
+// first visit and revalidated once an hour. No generateStaticParams —
+// pre-rendering all ~7,000 series at build time would be far too heavy.
+// User-specific parts (comments, verdict, watchlist, report) are client
+// components and stay live.
+export const revalidate = 3600;
+
 const DETAIL_POSTER_BASE = 'https://image.tmdb.org/t/p/w780';
 
 interface SeriesDetailPageProps {
