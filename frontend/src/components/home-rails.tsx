@@ -7,6 +7,11 @@ import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
 import { Skeleton } from '@/components/ui';
 
 const RAIL_LIMIT = 12;
+const RAILS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+// Module-level cache: survives home <-> More navigation, so a round trip
+// does not refetch all 11 rails (and trip the backend rate limiter).
+let railsCache: { rails: RailData[]; fetchedAt: number } | null = null;
 
 interface RailData {
   key: string;
@@ -21,6 +26,17 @@ export function HomeRails() {
 
   useEffect(() => {
     let cancelled = false;
+
+    // A fresh cache means no fetch: the rails are already here.
+    if (
+      railsCache !== null &&
+      Date.now() - railsCache.fetchedAt < RAILS_CACHE_TTL_MS
+    ) {
+      setRails(railsCache.rails);
+      setLoading(false);
+      return;
+    }
+
     const categories = BROWSE_CATEGORIES.filter(
       (category) => category.showOnHome,
     );
@@ -45,7 +61,9 @@ export function HomeRails() {
         );
 
         if (!cancelled) {
-          setRails(results.filter((rail) => rail.series.length >= 5));
+          const visible = results.filter((rail) => rail.series.length >= 5);
+          railsCache = { rails: visible, fetchedAt: Date.now() };
+          setRails(visible);
         }
       } catch {
         if (!cancelled) {
