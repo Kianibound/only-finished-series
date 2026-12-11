@@ -58,7 +58,10 @@ const PRELOAD_RETRY_DELAY_MS = 2500;
  * max-age=0/must-revalidate, so retries and later <img> loads
  * revalidate instead of reusing the placeholder from HTTP cache.
  */
-export function preloadImage(url: string | null | undefined): void {
+export function preloadImage(
+  url: string | null | undefined,
+  priority: 'high' | 'low' = 'high',
+): void {
   if (
     !url ||
     typeof window === 'undefined' ||
@@ -74,11 +77,11 @@ export function preloadImage(url: string | null | undefined): void {
   const retryOrGiveUp = () => {
     preloadInFlight.delete(url);
     if (attempt < PRELOAD_MAX_ATTEMPTS) {
-      setTimeout(() => preloadImage(url), PRELOAD_RETRY_DELAY_MS);
+      setTimeout(() => preloadImage(url, priority), PRELOAD_RETRY_DELAY_MS);
     }
   };
 
-  fetch(url, { priority: 'high' } as RequestInit)
+  fetch(url, { priority } as RequestInit)
     .then(async (response) => {
       // Consume the body so the full response lands in HTTP cache.
       await response.blob().catch(() => undefined);
@@ -103,13 +106,19 @@ export interface SeriesArtworkPaths {
 }
 
 /**
- * Warm everything the detail page shows above the fold: the backdrop
- * (page-transition reveal + detail banner, identical proxy URL) first,
- * then the large poster. Surfaces whose API payload has no backdrop
- * path still warm the poster.
+ * Warm everything the detail page shows above the fold: the wash-size
+ * backdrop first, then the large poster. The page-transition reveal and
+ * the detail banner both use the 'wash' preset (780px, ~72 KB WebP) —
+ * not the 1280px 'backdrop' (~169 KB) — because the banner is dimmed to
+ * 40% opacity under a gradient mask and the transition lasts ~1s, so
+ * the extra pixels were pure latency: the image often arrived after the
+ * transition had already ended. Transition, banner, and this preload
+ * all use the identical wash URL, so it is a cache hit end to end. The
+ * hero keeps the full 1280px backdrop. Surfaces whose API payload has
+ * no backdrop path still warm the poster.
  */
 export function preloadSeriesArtwork(series: SeriesArtworkPaths): void {
-  preloadImage(imageUrl(series.backdropPath, 'backdrop'));
+  preloadImage(imageUrl(series.backdropPath, 'wash'));
   preloadImage(imageUrl(series.posterPath, 'poster-lg'));
 }
 
@@ -171,4 +180,130 @@ export function youtubeThumbnailUrl(
   quality: YouTubeThumbnailQuality,
 ): string {
   return `${API_BASE_URL}/images/youtube/${encodeURIComponent(videoId)}/${quality}`;
+}
+
+/**
+ * Idle viewport prefetch: while the browser is idle, warm the wash-size
+ * backdrop of cards currently on screen, so a click is instant even
+ * without a hover first (touch devices, fast clickers). Deliberately
+ * conservative so it never competes with the page's own images:
+ * - starts only after window load, inside requestIdleCallback;
+ * - low-priority fetches, staggered, at most ~12 queued at a time;
+ * - skipped entirely on Save-Data or 2g/slow-2g connections;
+ * - only the wash variant (the transition/detail image), never posters.
+ * Returns a cleanup function that stops observing the element.
+ */
+const IDLE_PREFETCH_MAX_QUEUED = 12;
+const IDLE_PREFETCH_STAGGER_MS = 150;
+
+const idlePrefetchQueue: string[] = [];
+const idlePrefetchQueued = new Set<string>();
+let idlePrefetchScheduled = false;
+let idleObserver: IntersectionObserver | null = null;
+const idleObservedPaths = new WeakMap<Element, string>();
+
+function idlePrefetchAllowed(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  if (connection?.saveData) {
+    return false;
+  }
+  const effectiveType = connection?.effectiveType;
+  return effectiveType !== '2g' && effectiveType !== 'slow-2g';
+}
+
+function scheduleIdlePrefetchDrain(): void {
+  if (idlePrefetchScheduled || idlePrefetchQueue.length === 0) {
+    return;
+  }
+  idlePrefetchScheduled = true;
+  const drainOne = () => {
+    idlePrefetchScheduled = false;
+    if (!idlePrefetchAllowed()) {
+      idlePrefetchQueue.length = 0;
+      idlePrefetchQueued.clear();
+      return;
+    }
+    const url = idlePrefetchQueue.shift();
+    if (!url) {
+      return;
+    }
+    idlePrefetchQueued.delete(url);
+    preloadImage(url, 'low');
+    if (idlePrefetchQueue.length > 0) {
+      idlePrefetchScheduled = true;
+      setTimeout(() => {
+        idlePrefetchScheduled = false;
+        scheduleIdlePrefetchDrain();
+      }, IDLE_PREFETCH_STAGGER_MS);
+    }
+  };
+  const runWhenIdle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(drainOne, { timeout: 2000 });
+    } else {
+      setTimeout(drainOne, 200);
+    }
+  };
+  if (document.readyState === 'complete') {
+    runWhenIdle();
+  } else {
+    window.addEventListener('load', runWhenIdle, { once: true });
+  }
+}
+
+function enqueueIdlePrefetch(url: string): void {
+  if (
+    preloaded.has(url) ||
+    preloadInFlight.has(url) ||
+    idlePrefetchQueued.has(url) ||
+    idlePrefetchQueue.length >= IDLE_PREFETCH_MAX_QUEUED ||
+    !idlePrefetchAllowed()
+  ) {
+    return;
+  }
+  idlePrefetchQueue.push(url);
+  idlePrefetchQueued.add(url);
+  scheduleIdlePrefetchDrain();
+}
+
+export function observeIdleWashPrefetch(
+  element: Element | null,
+  backdropPath: string | null | undefined,
+): () => void {
+  const url = imageUrl(backdropPath, 'wash');
+  if (!element || !url || typeof window === 'undefined') {
+    return () => undefined;
+  }
+  if (!idleObserver) {
+    idleObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+          const observedUrl = idleObservedPaths.get(entry.target);
+          if (observedUrl) {
+            enqueueIdlePrefetch(observedUrl);
+          }
+          idleObserver?.unobserve(entry.target);
+        }
+      },
+      // Slightly ahead of the viewport so cards about to scroll in are
+      // warmed too, without prefetching the whole grid.
+      { rootMargin: '200px' },
+    );
+  }
+  idleObservedPaths.set(element, url);
+  idleObserver.observe(element);
+  return () => {
+    idleObserver?.unobserve(element);
+    idleObservedPaths.delete(element);
+  };
 }

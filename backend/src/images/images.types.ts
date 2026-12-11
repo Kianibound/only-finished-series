@@ -14,15 +14,39 @@ export const IMAGE_PRESETS = {
   'poster-card': { width: 342, height: 513, upstream: 'w342' },
   /** Larger posters (detail page, puzzle answer, daily pick). */
   'poster-lg': { width: 500, height: 750, upstream: 'w500' },
-  /** Blurred section washes: heavily blurred, so 780px is plenty. */
+  /**
+   * Blurred section washes, page-transition reveal, and the detail-page
+   * banner (dimmed + masked): 780px is plenty and far faster to fetch
+   * than the 1280px backdrop for a ~1s transition.
+   */
   wash: { width: 780, height: 439, upstream: 'w780' },
-  /** Hero / page-transition / detail backdrops. */
+  /** Hero backdrops only (full-screen, undimmed). */
   backdrop: { width: 1280, height: 720, upstream: 'w1280' },
 } as const;
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;
 
 export type ImageFormat = 'avif' | 'webp';
+
+/**
+ * Upstream fetch priority. Wash/backdrop/poster-lg are the images a
+ * navigation waits on (transition reveal, detail banner + poster, hero),
+ * so their first fetches jump the upstream queue ahead of the dozens of
+ * lazy poster-card/thumb/cast fetches a page burst generates. Without
+ * this, a hover preload queued FIFO behind card posters and the
+ * transition finished before its image arrived.
+ */
+export type ImageFetchPriority = 'high' | 'normal';
+
+const HIGH_PRIORITY_PRESETS: ReadonlySet<ImagePreset> = new Set([
+  'wash',
+  'backdrop',
+  'poster-lg',
+]);
+
+export function imagePresetPriority(preset: ImagePreset): ImageFetchPriority {
+  return HIGH_PRIORITY_PRESETS.has(preset) ? 'high' : 'normal';
+}
 
 /**
  * YouTube thumbnail qualities are allowlisted separately from TMDB

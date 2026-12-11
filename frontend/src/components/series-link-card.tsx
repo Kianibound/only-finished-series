@@ -2,9 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import { PosterCard } from '@/components/poster-card';
-import { preloadSeriesArtwork, seriesArtworkPreloadProps } from '@/lib/images';
+import {
+  observeIdleWashPrefetch,
+  preloadSeriesArtwork,
+  seriesArtworkPreloadProps,
+} from '@/lib/images';
 import {
   navigateWithTransition,
   transitionOrigin,
@@ -24,6 +29,15 @@ export function SeriesLinkCard({
   showBookmark = true,
 }: SeriesLinkCardProps) {
   const router = useRouter();
+  const linkRef = useRef<HTMLAnchorElement>(null);
+
+  // While the browser is idle, warm this card's transition/detail wash
+  // image once the card is on screen, so clicks are instant even
+  // without a hover first. No-op on Save-Data / 2g (see lib/images).
+  useEffect(
+    () => observeIdleWashPrefetch(linkRef.current, series.backdropPath),
+    [series.backdropPath],
+  );
   const href = `/series/${buildSeriesSlugFromSeries(
     series.originalTitle,
     series.title,
@@ -57,6 +71,7 @@ export function SeriesLinkCard({
 
   return (
     <Link
+      ref={linkRef}
       href={href}
       onClick={handleClick}
       {...seriesArtworkPreloadProps(series)}

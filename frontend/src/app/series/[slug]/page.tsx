@@ -146,9 +146,13 @@ export default async function SeriesDetailPage({
   );
 
   const posterUrl = imageUrl(series.posterPath, 'poster-lg');
-  const backdropUrl = imageUrl(series.backdropPath, 'backdrop');
+  // Wash preset (780px), not the 1280px backdrop: this banner renders at
+  // 40% opacity under a gradient mask, so the smaller file is visually
+  // identical and arrives much sooner. It is also the exact URL the
+  // page transition revealed and hover/idle preload warmed.
+  const backdropUrl = imageUrl(series.backdropPath, 'wash');
   // Start the above-the-fold artwork before the browser parses down to
-  // the <img> tags: backdrop first (it is the page-transition image,
+  // the <img> tags: banner first (it is the page-transition image,
   // usually already cached), poster second. Both high priority.
   if (backdropUrl) {
     preload(backdropUrl, { as: 'image', fetchPriority: 'high' });

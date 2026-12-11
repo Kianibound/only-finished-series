@@ -81,8 +81,12 @@ export function PageTransition() {
       const animationDone = new Promise<void>((resolve) => {
         timersRef.current.push(setTimeout(resolve, navigateAt));
       });
+      // Wash preset (780px): identical URL to the detail banner and to
+      // the hover/idle preload, so this is normally a cache hit. The
+      // 1280px backdrop was too heavy for a ~1s reveal and often
+      // arrived after the transition had already ended.
       const backdropDecoded = waitForImageDecode(
-        imageUrl(detail.backdropPath, 'backdrop'),
+        imageUrl(detail.backdropPath, 'wash'),
         navigateAt + 700,
       );
       void Promise.all([animationDone, backdropDecoded]).then(() => {
@@ -122,7 +126,7 @@ export function PageTransition() {
     return null;
   }
 
-  const backdropUrl = imageUrl(request.backdropPath, 'backdrop') ?? '/hero.jpg';
+  const backdropUrl = imageUrl(request.backdropPath, 'wash') ?? '/hero.jpg';
   const style = {
     '--ox': `${request.originX}%`,
     '--oy': `${request.originY}%`,

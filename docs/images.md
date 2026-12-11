@@ -76,11 +76,24 @@ local assets; YouTube thumbnails use the proxy like TMDB artwork.
   are mounted, the next backdrop is preloaded while the current shows,
   and rotation waits until the next image has actually loaded instead
   of crossfading into black. Pauses when the tab is hidden.
-- **Intent preload**: hovering/focusing/touching a card, a rail's More
-  link, or a search suggestion preloads that series' backdrop. The
-  page-transition overlay and the detail page use the *identical*
-  proxy URL, so the image is already in the browser cache when the
-  detail page opens.
+- **Intent preload**: hovering/focusing/touching/pressing a card, a
+  rail's More link, or a search suggestion preloads that series'
+  transition artwork and large poster. The page-transition overlay and
+  the detail banner use the *identical* proxy URL, so the image is
+  already in the browser cache when the detail page opens.
+- **Transition/detail use the wash preset** (780px, ~72 KB WebP), not
+  the 1280px backdrop (~169 KB): the detail banner renders at 40%
+  opacity under a gradient mask and the transition lasts ~1s, so the
+  larger file was pure latency — it often arrived after the transition
+  had ended. Only the undimmed full-screen hero uses 1280px.
+- **Idle viewport prefetch**: after page load, while the browser is
+  idle, the wash image of on-screen cards is warmed with low-priority,
+  staggered fetches (at most ~12 queued), so clicks are instant even
+  without a hover. Skipped on Save-Data and 2g/slow-2g connections.
+- **Upstream priority lanes**: the backend's 6-slot upstream fetch gate
+  serves wash/backdrop/poster-lg (navigation artwork) before lazy
+  poster-card/thumb/cast fetches, so a hover preload never queues FIFO
+  behind a burst of card posters.
 - **No layout shift**: fixed aspect-ratio boxes, skeleton + blur
   placeholder while loading.
 - **Decode/render cost**: `decoding="async"` on imagery, lazy loading

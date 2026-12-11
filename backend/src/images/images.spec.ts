@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { createPlaceholderImage } from './images.service';
+import { UpstreamPriorityGate, createPlaceholderImage } from './images.service';
 import {
+  imagePresetPriority,
   isImagePreset,
   isValidImageFileName,
   isYouTubeThumbnailQuality,
@@ -74,5 +75,49 @@ describe('image proxy validation', () => {
     expect(avifMetadata.format).toBe('heif');
     expect(avifMetadata.width).toBe(640);
     expect(avifMetadata.height).toBe(360);
+  });
+});
+
+describe('upstream fetch priority', () => {
+  it('marks navigation artwork high priority, card artwork normal', () => {
+    expect(imagePresetPriority('wash')).toBe('high');
+    expect(imagePresetPriority('backdrop')).toBe('high');
+    expect(imagePresetPriority('poster-lg')).toBe('high');
+    expect(imagePresetPriority('poster-card')).toBe('normal');
+    expect(imagePresetPriority('thumb')).toBe('normal');
+    expect(imagePresetPriority('cast')).toBe('normal');
+  });
+
+  it('serves high-priority waiters before earlier normal waiters', async () => {
+    const gate = new UpstreamPriorityGate(1);
+    await gate.acquire('normal'); // occupy the only slot
+    const order: string[] = [];
+    const normalWaiter = gate.acquire('normal').then(() => {
+      order.push('normal');
+    });
+    const highWaiter = gate.acquire('high').then(() => {
+      order.push('high');
+    });
+    gate.release(); // frees one slot: high waiter must win it
+    await highWaiter;
+    expect(order).toEqual(['high']);
+    gate.release();
+    await normalWaiter;
+    expect(order).toEqual(['high', 'normal']);
+  });
+
+  it('keeps FIFO order within a lane and respects the cap', async () => {
+    const gate = new UpstreamPriorityGate(2);
+    await gate.acquire('high');
+    await gate.acquire('normal');
+    const order: string[] = [];
+    const first = gate.acquire('high').then(() => order.push('first'));
+    const second = gate.acquire('high').then(() => order.push('second'));
+    gate.release();
+    await first;
+    expect(order).toEqual(['first']);
+    gate.release();
+    await second;
+    expect(order).toEqual(['first', 'second']);
   });
 });

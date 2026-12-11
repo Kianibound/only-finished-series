@@ -16,6 +16,8 @@ import sharp from 'sharp';
 import {
   IMAGE_PRESETS,
   YOUTUBE_THUMBNAIL_QUALITIES,
+  imagePresetPriority,
+  type ImageFetchPriority,
   type ImageFormat,
   type ImagePreset,
   type YouTubeThumbnailQuality,
@@ -38,6 +40,45 @@ interface ImageDescriptor {
   upstreamUrl: string;
   width: number;
   height: number;
+  /** Upstream queue lane; navigation-critical artwork goes first. */
+  priority: ImageFetchPriority;
+}
+
+/**
+ * Bounded upstream concurrency with two priority lanes. At most
+ * `maxConcurrency` fetches run at once; when a slot frees, the oldest
+ * high-priority waiter (transition/detail/hero artwork) takes it before
+ * any normal waiter (lazy card posters). FIFO within each lane, so
+ * normal traffic is delayed, never starved indefinitely by a single
+ * burst — high-priority requests are few per navigation.
+ * Exported for tests.
+ */
+export class UpstreamPriorityGate {
+  private active = 0;
+  private readonly highQueue: Array<() => void> = [];
+  private readonly normalQueue: Array<() => void> = [];
+
+  constructor(private readonly maxConcurrency: number) {}
+
+  async acquire(priority: ImageFetchPriority): Promise<void> {
+    if (this.active < this.maxConcurrency) {
+      this.active += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      (priority === 'high' ? this.highQueue : this.normalQueue).push(resolve);
+    });
+    // The released slot is transferred directly to this waiter.
+  }
+
+  release(): void {
+    const next = this.highQueue.shift() ?? this.normalQueue.shift();
+    if (next) {
+      next();
+    } else {
+      this.active -= 1;
+    }
+  }
 }
 
 const TMDB_UPSTREAM_BASE = 'https://image.tmdb.org/t/p';
@@ -124,8 +165,9 @@ export class ImagesService {
     maxSockets: MAX_UPSTREAM_CONCURRENCY,
     timeout: UPSTREAM_TIMEOUT_MS,
   });
-  private activeUpstreamFetches = 0;
-  private readonly upstreamQueue: Array<() => void> = [];
+  private readonly upstreamGate = new UpstreamPriorityGate(
+    MAX_UPSTREAM_CONCURRENCY,
+  );
 
   constructor(configService: ConfigService) {
     const configured = configService.get<string>('IMAGE_CACHE_DIR');
@@ -152,6 +194,7 @@ export class ImagesService {
         upstreamUrl: `${TMDB_UPSTREAM_BASE}/${spec.upstream}/${fileName}`,
         width: spec.width,
         height: spec.height,
+        priority: imagePresetPriority(preset),
       },
       format,
     );
@@ -170,6 +213,7 @@ export class ImagesService {
         upstreamUrl: `${YOUTUBE_UPSTREAM_BASE}/${videoId}/${quality}.jpg`,
         width: spec.width,
         height: spec.height,
+        priority: 'normal',
       },
       format,
     );
@@ -335,7 +379,10 @@ export class ImagesService {
     descriptor: ImageDescriptor,
     format: ImageFormat,
   ): Promise<Buffer> {
-    const original = await this.fetchUpstream(descriptor.upstreamUrl);
+    const original = await this.fetchUpstream(
+      descriptor.upstreamUrl,
+      descriptor.priority,
+    );
 
     const pipeline = sharp(original).resize({
       width: descriptor.width,
@@ -420,37 +467,22 @@ export class ImagesService {
   }
 
   /**
-   * FIFO upstream gate. A home-page burst can ask for dozens of new
+   * Priority upstream gate. A home-page burst can ask for dozens of new
    * images at once; without this cap they all compete for the same slow
    * connection and every one becomes slower. Six in flight keeps the
-   * pipe busy without turning first load into a thundering herd.
+   * pipe busy without turning first load into a thundering herd, and
+   * high-priority lanes keep navigation artwork (transition wash,
+   * detail poster) from queueing behind lazy card posters.
    */
-  private async fetchUpstream(url: string): Promise<Buffer> {
-    await this.acquireUpstreamSlot();
+  private async fetchUpstream(
+    url: string,
+    priority: ImageFetchPriority,
+  ): Promise<Buffer> {
+    await this.upstreamGate.acquire(priority);
     try {
       return await this.fetchUpstreamOnce(url, 0);
     } finally {
-      this.releaseUpstreamSlot();
-    }
-  }
-
-  private async acquireUpstreamSlot(): Promise<void> {
-    if (this.activeUpstreamFetches < MAX_UPSTREAM_CONCURRENCY) {
-      this.activeUpstreamFetches += 1;
-      return;
-    }
-    await new Promise<void>((resolve) => {
-      this.upstreamQueue.push(resolve);
-    });
-    // The released slot is transferred directly to this waiter.
-  }
-
-  private releaseUpstreamSlot(): void {
-    const next = this.upstreamQueue.shift();
-    if (next) {
-      next();
-    } else {
-      this.activeUpstreamFetches -= 1;
+      this.upstreamGate.release();
     }
   }
 
