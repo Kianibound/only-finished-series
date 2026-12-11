@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl } from '@/lib/images';
+import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -393,6 +393,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                {...seriesArtworkPreloadProps(selected.series)}
                 className={`${cardClasses('default', 'sm')} mt-4 flex max-w-full items-center gap-3 text-zinc-200 transition hover:border-emerald-500`}
               >
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">

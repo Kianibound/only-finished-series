@@ -1,4 +1,5 @@
 ﻿import type { Metadata } from 'next';
+import { preload } from 'react-dom';
 import { notFound } from 'next/navigation';
 import { BackToHome } from '@/components/back-to-home';
 import { BookmarkButton } from '@/components/bookmark-button';
@@ -146,6 +147,15 @@ export default async function SeriesDetailPage({
 
   const posterUrl = imageUrl(series.posterPath, 'poster-lg');
   const backdropUrl = imageUrl(series.backdropPath, 'backdrop');
+  // Start the above-the-fold artwork before the browser parses down to
+  // the <img> tags: backdrop first (it is the page-transition image,
+  // usually already cached), poster second. Both high priority.
+  if (backdropUrl) {
+    preload(backdropUrl, { as: 'image', fetchPriority: 'high' });
+  }
+  if (posterUrl) {
+    preload(posterUrl, { as: 'image', fetchPriority: 'high' });
+  }
   const hasOriginalTitle =
     series.originalTitle.trim() !== '' &&
     series.originalTitle.trim() !== series.title.trim();

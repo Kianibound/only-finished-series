@@ -80,9 +80,17 @@ export class ImagesController {
     // which blocks the frontend (different origin) from embedding
     // these images. They are public artwork, so allow embedding.
     response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    // Public artwork: allow cross-origin fetch so the frontend intent
+    // preload can read X-Image-Placeholder and avoid treating a
+    // placeholder response as a warmed cache entry.
+    response.setHeader('Access-Control-Allow-Origin', '*');
+    response.setHeader('Access-Control-Expose-Headers', 'X-Image-Placeholder');
+    if (image.placeholder) {
+      response.setHeader('X-Image-Placeholder', '1');
+    }
     // Real artwork is immutable and cached forever. A generated
-    // placeholder is only cached briefly so the next view can pick up
-    // the real image after the background retry populates the cache.
+    // placeholder must revalidate on every load so the next view picks
+    // up the real image as soon as the background retry lands it.
     response.setHeader('Cache-Control', image.cacheControl);
     response.setHeader('ETag', image.etag);
     response.setHeader('Vary', 'Accept');

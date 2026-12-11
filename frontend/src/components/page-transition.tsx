@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl } from '@/lib/images';
+import { imageUrl, waitForImageDecode } from '@/lib/images';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -73,11 +73,23 @@ export function PageTransition() {
       ).matches;
       const navigateAt = reduceMotion ? 160 : 980;
 
-      timersRef.current.push(
-        setTimeout(() => {
-          router.push(detail.href);
-        }, navigateAt),
+      // Navigate once the iris animation has had its time AND the
+      // backdrop is decoded/paintable, so the reveal shows the real
+      // image instead of a late pop-in when the click beat the hover
+      // preload. The decode wait is capped: navigation never hangs
+      // on a slow network, it just proceeds after the cap.
+      const animationDone = new Promise<void>((resolve) => {
+        timersRef.current.push(setTimeout(resolve, navigateAt));
+      });
+      const backdropDecoded = waitForImageDecode(
+        imageUrl(detail.backdropPath, 'backdrop'),
+        navigateAt + 700,
       );
+      void Promise.all([animationDone, backdropDecoded]).then(() => {
+        if (phaseRef.current === 'playing') {
+          router.push(detail.href);
+        }
+      });
       // Safety: never trap the user behind the overlay.
       timersRef.current.push(
         setTimeout(() => {

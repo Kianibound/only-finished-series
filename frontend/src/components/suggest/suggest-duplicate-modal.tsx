@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl } from '@/lib/images';
+import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -93,6 +93,7 @@ export function SuggestDuplicateModal({
 
         <Link
           href={href}
+          {...seriesArtworkPreloadProps(series)}
           className={`${cardClasses('default', 'sm')} mt-5 flex gap-4 transition hover:border-emerald-500`}
         >
           <div className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-900">

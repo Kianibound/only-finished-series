@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { imageUrl } from '@/lib/images';
+import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import Link from 'next/link';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ImageWithFallback } from '@/components/image-with-fallback';
@@ -509,6 +509,7 @@ export function DailyPickCard({
             >
               <Link
                 href={seriesHref}
+                {...seriesArtworkPreloadProps(series)}
                 className="w-32 shrink-0 self-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-40"
               >
                 <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-zinc-900">
@@ -543,6 +544,7 @@ export function DailyPickCard({
               <div className="min-w-0 flex-1">
                 <Link
                   href={seriesHref}
+                  {...seriesArtworkPreloadProps(series)}
                   className="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
                   <span className="block break-words text-lg font-semibold text-zinc-100">

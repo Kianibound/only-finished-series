@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError } from '@/lib/api-client';
+import { preloadSeriesArtwork } from '@/lib/images';
 import { navigateWithTransition } from '@/lib/page-transition';
 import { fetchRandomSeries } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
@@ -45,6 +46,7 @@ export function RandomSeriesButton({
         series.title,
         series.tmdbId,
       )}`;
+      preloadSeriesArtwork(series);
       navigateWithTransition(
         {
           href,

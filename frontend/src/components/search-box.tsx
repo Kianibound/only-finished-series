@@ -1,7 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { imageUrl, preloadBackdrop } from '@/lib/images';
+import {
+  imageUrl,
+  preloadSeriesArtwork,
+  seriesArtworkPreloadProps,
+} from '@/lib/images';
 import { useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
@@ -177,6 +181,7 @@ export function SearchBox({
       series.title,
       series.tmdbId,
     )}`;
+    preloadSeriesArtwork(series);
     navigateWithTransition(
       {
         href,
@@ -278,8 +283,7 @@ export function SearchBox({
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => preloadBackdrop(series.backdropPath)}
-                onFocus={() => preloadBackdrop(series.backdropPath)}
+                {...seriesArtworkPreloadProps(series)}
                 onClick={(event) => pickSuggestion(series, event)}
                 style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
                 className={`suggest-item flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-2.5 py-2 text-left text-sm transition ${

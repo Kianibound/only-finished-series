@@ -49,7 +49,9 @@ Browser ──► GET /images/:preset/:fileName ──► Nest ImagesModule
   every image compete for the same slow connection or starve the API.
 - **Failure behavior**: 5s upstream timeout and a 5s foreground
   deadline. On timeout/failure the request immediately receives a
-  generated branded placeholder at the correct aspect (60s cache),
+  generated branded placeholder at the correct aspect
+  (`max-age=0, must-revalidate` + `X-Image-Placeholder: 1`, so browsers
+  revalidate and intent preloads retry instead of caching the placeholder),
   while exactly one background retry populates the real image for the
   next view — never a broken image and never a long hang. Cached
   images keep serving during a TMDB/YouTube outage.

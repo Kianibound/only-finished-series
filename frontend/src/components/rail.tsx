@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import type { MouseEvent } from 'react';
 import { SectionToneWrap, type SectionTone } from '@/components/section-wash';
 import { SeriesLinkCard } from '@/components/series-link-card';
-import { preloadBackdrop } from '@/lib/images';
+import { seriesArtworkPreloadProps } from '@/lib/images';
 import {
   navigateWithTransition,
   transitionOrigin,
@@ -99,9 +99,7 @@ export function Rail({ title, moreHref, series, tone = 'plain' }: RailProps) {
               <Link
                 href={moreHref}
                 onClick={handleMoreClick}
-                onMouseEnter={() => preloadBackdrop(washBackdrop)}
-                onFocus={() => preloadBackdrop(washBackdrop)}
-                onTouchStart={() => preloadBackdrop(washBackdrop)}
+                {...seriesArtworkPreloadProps({ backdropPath: washBackdrop })}
                 aria-label={`More ${title}`}
                 className="rounded-full px-3.5 py-2 text-sm font-bold text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.4)] transition hover:-translate-y-px hover:bg-emerald-400/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >

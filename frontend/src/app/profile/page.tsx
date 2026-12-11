@@ -1,7 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl } from '@/lib/images';
+import {
+  imageUrl,
+  preloadSeriesArtwork,
+  seriesArtworkPreloadProps,
+} from '@/lib/images';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -182,6 +186,7 @@ function ProfileCommentCard({
         )}`}
         target="_blank"
         rel="noopener noreferrer"
+        {...seriesArtworkPreloadProps(comment.series)}
         className={`${buttonClasses('ghost', 'xs', 'emerald')} mt-3 max-w-full`}
       >
         <span className="relative h-8 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
@@ -662,6 +667,7 @@ function ProfileContent() {
       comment.series.title,
       comment.series.tmdbId,
     );
+    preloadSeriesArtwork(comment.series);
     router.push(`/series/${slug}?editComment=${comment.id}`);
   }
 

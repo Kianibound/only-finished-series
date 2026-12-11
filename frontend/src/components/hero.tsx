@@ -1,7 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl, preloadBackdrop } from '@/lib/images';
+import {
+  imageUrl,
+  preloadBackdrop,
+  preloadSeriesArtwork,
+  seriesArtworkPreloadProps,
+} from '@/lib/images';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -95,6 +100,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
       series.title,
       series.tmdbId,
     )}`;
+    preloadSeriesArtwork(series);
     navigateWithTransition(
       {
         href,
@@ -187,6 +193,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
           <button
             type="button"
             onClick={(event) => openSeries(active, event)}
+            {...seriesArtworkPreloadProps(active)}
             aria-label={`Open ${active.title}`}
             className="max-w-[34vw] truncate whitespace-nowrap rounded-lg px-1 py-1 text-sm font-bold leading-tight text-white transition hover:text-emerald-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:max-w-none"
           >

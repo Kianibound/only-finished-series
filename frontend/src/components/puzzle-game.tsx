@@ -1,7 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { imageUrl } from '@/lib/images';
+import {
+  imageUrl,
+  preloadSeriesArtwork,
+  seriesArtworkPreloadProps,
+} from '@/lib/images';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -632,6 +636,7 @@ export function PuzzleGame({
             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
               <Link
                 href={`/series/${answerSlug}`}
+                {...seriesArtworkPreloadProps(answer)}
                 className="flex min-w-0 items-center gap-3"
               >
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
@@ -663,6 +668,7 @@ export function PuzzleGame({
                   variant="detail"
                   onWatched={() => {
                     if (answerSlug) {
+                      preloadSeriesArtwork(answer);
                       router.push(`/series/${answerSlug}#verdict`);
                     }
                   }}
@@ -773,6 +779,7 @@ export function PuzzleGame({
             {answer ? (
               <Link
                 href={`/series/${answerSlug}`}
+                {...seriesArtworkPreloadProps(answer)}
                 className={`${cardClasses('default', 'sm')} mt-4 flex items-center gap-3`}
               >
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">

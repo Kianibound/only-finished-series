@@ -49,7 +49,7 @@ const BACKGROUND_RETRY_DELAY_MS = 10_000;
 const MAX_UPSTREAM_BYTES = 15 * 1024 * 1024;
 const MAX_UPSTREAM_CONCURRENCY = 6;
 const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const PLACEHOLDER_CACHE_CONTROL = 'public, max-age=60';
+const PLACEHOLDER_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 // Image conversion is CPU work. Two libvips threads are enough for this
 // workload and keep a burst of first-fetches from starving the API's
