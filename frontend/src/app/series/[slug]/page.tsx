@@ -23,6 +23,7 @@ import {
   buildSeriesSlugFromSeries,
   parseSeriesTmdbId,
 } from '@/lib/series-slug';
+import { imageUrl } from '@/lib/images';
 import { getSiteUrl } from '@/lib/site-url';
 import { Badge, MutedText, PageTitle, SectionTitle } from '@/components/ui';
 
@@ -32,8 +33,6 @@ export const instant = false;
 // 'use cache' + cacheLife('hours'): route-segment `revalidate` is not
 // compatible with cacheComponents. User-specific parts (comments, verdict,
 // watchlist, report) are client components and stay live.
-
-const DETAIL_POSTER_BASE = 'https://image.tmdb.org/t/p/w780';
 
 interface SeriesDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -90,9 +89,7 @@ export async function generateMetadata({
   )}`;
   const title = seriesMetaTitle(series);
   const description = seriesMetaDescription(series);
-  const image = series.posterPath
-    ? `${DETAIL_POSTER_BASE}${series.posterPath}`
-    : '/hero.jpg';
+  const image = imageUrl(series.posterPath, 'poster-lg') ?? '/hero.jpg';
 
   return {
     title,
@@ -147,9 +144,8 @@ export default async function SeriesDetailPage({
     series.tmdbId,
   );
 
-  const posterUrl = series.posterPath
-    ? `${DETAIL_POSTER_BASE}${series.posterPath}`
-    : null;
+  const posterUrl = imageUrl(series.posterPath, 'poster-lg');
+  const backdropUrl = imageUrl(series.backdropPath, 'backdrop');
   const hasOriginalTitle =
     series.originalTitle.trim() !== '' &&
     series.originalTitle.trim() !== series.title.trim();
@@ -187,7 +183,24 @@ export default async function SeriesDetailPage({
       />
       <SiteHeader />
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="relative mx-auto max-w-6xl px-4 py-8">
+        {backdropUrl ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+          >
+            {/* Same proxy URL the page transition revealed, so it is
+                already in the browser cache when the detail opens. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={backdropUrl}
+              alt=""
+              fetchPriority="high"
+              className="h-full w-full object-cover object-[center_25%] opacity-40"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/30 via-zinc-950/55 to-zinc-950" />
+          </div>
+        ) : null}
         <BackToHome variant="inline" label="Back to series" />
 
         <div className="mt-6 grid gap-8 md:grid-cols-[320px_1fr]">

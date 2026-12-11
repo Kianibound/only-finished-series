@@ -1,10 +1,9 @@
 ﻿'use client';
 
 import { useRef } from 'react';
+import { imageUrl } from '@/lib/images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import type { CreditDetail } from '@/lib/series-detail-data';
-
-const TMDB_PROFILE_BASE = 'https://image.tmdb.org/t/p/w185';
 
 interface CreditRailProps {
   credits: CreditDetail[];
@@ -96,7 +95,7 @@ export function CreditRail({ credits }: CreditRailProps) {
       >
         {credits.map((credit) => {
           const profileUrl = credit.profilePath
-            ? `${TMDB_PROFILE_BASE}${credit.profilePath}`
+            ? imageUrl(credit.profilePath, 'cast')
             : null;
 
           return (

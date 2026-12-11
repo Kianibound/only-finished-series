@@ -1,7 +1,8 @@
 import { BookmarkButton } from '@/components/bookmark-button';
+import { imageUrl } from '@/lib/images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
-import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
+import { type SeriesSummary } from '@/lib/series-api';
 import { MutedText } from '@/components/ui';
 
 interface PosterCardProps {
@@ -11,7 +12,7 @@ interface PosterCardProps {
 
 export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
   const posterUrl = series.posterPath
-    ? `${TMDB_POSTER_BASE}${series.posterPath}`
+    ? imageUrl(series.posterPath, 'poster-card')
     : null;
 
   return (

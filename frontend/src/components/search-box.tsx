@@ -1,13 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { imageUrl, preloadBackdrop } from '@/lib/images';
 import { useEffect, useRef, useState } from 'react';
 import { ImageWithFallback } from '@/components/image-with-fallback';
-import {
-  fetchSeries,
-  TMDB_POSTER_BASE,
-  type SeriesSummary,
-} from '@/lib/series-api';
+import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
 import {
   navigateWithTransition,
   transitionOrigin,
@@ -281,6 +278,8 @@ export function SearchBox({
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => preloadBackdrop(series.backdropPath)}
+                onFocus={() => preloadBackdrop(series.backdropPath)}
                 onClick={(event) => pickSuggestion(series, event)}
                 style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
                 className={`suggest-item flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-2.5 py-2 text-left text-sm transition ${
@@ -292,7 +291,7 @@ export function SearchBox({
                 <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {series.posterPath ? (
                     <ImageWithFallback
-                      src={`${TMDB_POSTER_BASE}${series.posterPath}`}
+                      src={imageUrl(series.posterPath, 'thumb') ?? ''}
                       alt=""
                       sizes="40px"
                       className="object-cover"

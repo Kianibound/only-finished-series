@@ -1,10 +1,10 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import type { DuplicateSeries } from '@/lib/suggestions-api';
 import {
@@ -59,7 +59,7 @@ export function SuggestDuplicateModal({
   }
 
   const posterUrl = series.posterPath
-    ? `${TMDB_POSTER_BASE}${series.posterPath}`
+    ? imageUrl(series.posterPath, 'thumb')
     : null;
   const href = `/series/${buildSeriesSlugFromSeries(
     series.originalTitle,
@@ -102,6 +102,8 @@ export function SuggestDuplicateModal({
                 alt={`${series.title} poster`}
                 fill
                 sizes="80px"
+                loading="lazy"
+                unoptimized
                 className="object-cover"
               />
             ) : (

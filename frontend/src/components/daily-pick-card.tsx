@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { imageUrl } from '@/lib/images';
 import Link from 'next/link';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ImageWithFallback } from '@/components/image-with-fallback';
@@ -14,7 +15,7 @@ import {
   type DailyPickResponse,
   type DailyPickSeries,
 } from '@/lib/daily-pick-api';
-import { fetchGenres, TMDB_POSTER_BASE, type Genre } from '@/lib/series-api';
+import { fetchGenres, type Genre } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import {
   Badge,
@@ -513,7 +514,7 @@ export function DailyPickCard({
                 <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-zinc-900">
                   {series.posterPath ? (
                     <ImageWithFallback
-                      src={`${TMDB_POSTER_BASE}${series.posterPath}`}
+                      src={imageUrl(series.posterPath, 'poster-card') ?? ''}
                       alt={`${series.title} poster`}
                       sizes="160px"
                       className="object-cover"

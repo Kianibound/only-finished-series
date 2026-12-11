@@ -13,18 +13,28 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // Posters are immutable: a new poster means a new TMDB path/URL, so a
-    // long cache TTL is safe and avoids re-fetching from the TMDB CDN
-    // (slow/flaky from Tehran) on every expiry.
+    // Long optimizer cache for the images it still handles.
     minimumCacheTTL: 2592000, // 30 days, in seconds
+    // TMDB imagery is served pre-optimized (WebP/AVIF, exact preset
+    // sizes) by our backend image proxy, so next/image is used with
+    // `unoptimized` for those and the optimizer only handles local
+    // assets and YouTube thumbnails. See docs/images.md.
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'image.tmdb.org',
+        hostname: 'i.ytimg.com',
+      },
+      {
+        // Backend image proxy (dev + production API host). Images are
+        // requested unoptimized; this pattern only whitelists the host.
+        protocol: 'http',
+        hostname: 'localhost',
       },
       {
         protocol: 'https',
-        hostname: 'i.ytimg.com',
+        hostname: '**',
+        pathname: '/images/**',
       },
     ],
   },

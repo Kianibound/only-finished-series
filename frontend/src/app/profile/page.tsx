@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -60,7 +61,6 @@ import {
   buttonClasses,
 } from '@/components/ui';
 
-const MY_COMMENT_POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 const MY_COMMENTS_PAGE_LIMIT = 20;
 const WATCHED_PAGE_LIMIT = 20;
 
@@ -187,7 +187,9 @@ function ProfileCommentCard({
         <span className="relative h-8 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
           {comment.series.posterPath ? (
             <Image
-              src={`${MY_COMMENT_POSTER_BASE}${comment.series.posterPath}`}
+              src={imageUrl(comment.series.posterPath, 'thumb') ?? ''}
+              unoptimized
+              loading="lazy"
               alt=""
               fill
               sizes="24px"

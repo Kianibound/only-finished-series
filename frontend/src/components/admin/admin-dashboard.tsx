@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -12,7 +13,6 @@ import {
   type AdminCommentItem,
   type AdminCommentsResponse,
 } from '@/lib/admin-api';
-import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { Toast } from '@/components/toast';
@@ -398,7 +398,9 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">
                   {selected.series.posterPath ? (
                     <Image
-                      src={`${TMDB_POSTER_BASE}${selected.series.posterPath}`}
+                      src={imageUrl(selected.series.posterPath, 'thumb') ?? ''}
+                      unoptimized
+                      loading="lazy"
                       alt=""
                       fill
                       sizes="44px"

@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -8,7 +9,6 @@ import {
   PAGE_TRANSITION_EVENT,
   type PageTransitionRequest,
 } from '@/lib/page-transition';
-import { TMDB_BACKDROP_BASE } from '@/lib/series-api';
 
 type Phase = 'idle' | 'playing' | 'arrived' | 'leaving';
 
@@ -110,9 +110,7 @@ export function PageTransition() {
     return null;
   }
 
-  const backdropUrl = request.backdropPath
-    ? `${TMDB_BACKDROP_BASE}${request.backdropPath}`
-    : '/hero.jpg';
+  const backdropUrl = imageUrl(request.backdropPath, 'backdrop') ?? '/hero.jpg';
   const style = {
     '--ox': `${request.originX}%`,
     '--oy': `${request.originY}%`,
@@ -132,6 +130,9 @@ export function PageTransition() {
         src={backdropUrl}
         alt=""
         fill
+        priority
+        fetchPriority="high"
+        unoptimized
         sizes="100vw"
         className="pt-img object-cover object-[center_30%]"
       />

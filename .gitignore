@@ -35,3 +35,6 @@ backend/data/
 
 # Local avatar uploads
 backend/uploads/
+
+# Optimized image proxy disk cache
+backend/.cache/

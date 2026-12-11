@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent } from 'react';
 import { PosterCard } from '@/components/poster-card';
+import { preloadBackdrop } from '@/lib/images';
 import {
   navigateWithTransition,
   transitionOrigin,
@@ -57,6 +58,9 @@ export function SeriesLinkCard({
     <Link
       href={href}
       onClick={handleClick}
+      onMouseEnter={() => preloadBackdrop(series.backdropPath)}
+      onFocus={() => preloadBackdrop(series.backdropPath)}
+      onTouchStart={() => preloadBackdrop(series.backdropPath)}
       className={`block rounded-[18px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
     >
       <PosterCard series={series} showBookmark={showBookmark} />

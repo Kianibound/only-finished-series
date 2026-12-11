@@ -8,6 +8,7 @@ import { BadgesModule } from './badges/badges.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { ImagesModule } from './images/images.module';
 import { PicksModule } from './picks/picks.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
 import { RecapsModule } from './recaps/recaps.module';
@@ -46,6 +47,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     DatabaseModule,
     BadgesModule,
     HealthModule,
+    ImagesModule,
     SeriesModule,
     UsersModule,
     AuthModule,

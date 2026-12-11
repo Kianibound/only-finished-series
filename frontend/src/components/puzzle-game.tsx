@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,6 @@ import {
   type PuzzleSeriesSummary,
   type PuzzleStatsResponse,
 } from '@/lib/puzzle-api';
-import { TMDB_POSTER_BASE } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { WatchedButton } from '@/components/watched-button';
 import { WatchlistButton } from '@/components/watchlist-button';
@@ -559,7 +559,9 @@ export function PuzzleGame({
                       <span className="relative h-10 w-7 shrink-0 overflow-hidden rounded bg-zinc-800">
                         {series.posterPath ? (
                           <Image
-                            src={`${TMDB_POSTER_BASE}${series.posterPath}`}
+                            src={imageUrl(series.posterPath, 'poster-lg') ?? ''}
+                            unoptimized
+                            loading="lazy"
                             alt=""
                             fill
                             sizes="28px"
@@ -634,7 +636,9 @@ export function PuzzleGame({
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {answer.posterPath ? (
                     <Image
-                      src={`${TMDB_POSTER_BASE}${answer.posterPath}`}
+                      src={imageUrl(answer.posterPath, 'poster-lg') ?? ''}
+                      unoptimized
+                      loading="lazy"
                       alt=""
                       fill
                       sizes="44px"
@@ -772,7 +776,9 @@ export function PuzzleGame({
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {answer.posterPath ? (
                     <Image
-                      src={`${TMDB_POSTER_BASE}${answer.posterPath}`}
+                      src={imageUrl(answer.posterPath, 'poster-lg') ?? ''}
+                      unoptimized
+                      loading="lazy"
                       alt=""
                       fill
                       sizes="44px"

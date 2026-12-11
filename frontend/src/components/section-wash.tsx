@@ -1,6 +1,6 @@
 import Image from 'next/image';
+import { imageUrl } from '@/lib/images';
 import type { ReactNode } from 'react';
-import { TMDB_BACKDROP_BASE } from '@/lib/series-api';
 
 export type SectionTone = 'wash' | 'plain';
 
@@ -44,7 +44,9 @@ export function SectionToneWrap({
       >
         {backdropPath ? (
           <Image
-            src={`${TMDB_BACKDROP_BASE}${backdropPath}`}
+            src={imageUrl(backdropPath, 'wash') ?? ''}
+            unoptimized
+            loading="lazy"
             alt=""
             fill
             sizes="(max-width: 1280px) 100vw, 1280px"

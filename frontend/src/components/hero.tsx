@@ -1,15 +1,16 @@
 'use client';
 
 import Image from 'next/image';
+import { imageUrl, preloadBackdrop } from '@/lib/images';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { RandomSeriesButton } from '@/components/random-series-button';
 import {
   navigateWithTransition,
   transitionOrigin,
 } from '@/lib/page-transition';
-import { TMDB_BACKDROP_BASE, type SeriesSummary } from '@/lib/series-api';
+import { type SeriesSummary } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface HeroProps {
@@ -38,18 +39,50 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
   const activeIndex = slides.length > 0 ? index % slides.length : 0;
   const active = slides[activeIndex] ?? null;
 
+  // Backdrops that have finished loading. Rotation only advances to a
+  // slide that is ready, so a slow connection never crossfades into a
+  // blank/black hero: the current backdrop simply stays longer.
+  const loadedRef = useRef<Set<number>>(new Set());
+  const [tabVisible, setTabVisible] = useState(true);
+
   useEffect(() => {
-    if (paused || slides.length < 2) {
+    function onVisibility() {
+      setTabVisible(document.visibilityState === 'visible');
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Warm the next backdrop while the current one is on screen.
+  useEffect(() => {
+    if (slides.length > 1) {
+      preloadBackdrop(slides[(activeIndex + 1) % slides.length].backdropPath);
+    }
+  }, [activeIndex, slides]);
+
+  useEffect(() => {
+    if (paused || !tabVisible || slides.length < 2) {
       return undefined;
     }
 
-    const timer = setTimeout(() => {
-      setIndex((current) => current + 1);
-      setCycle((current) => current + 1);
-    }, ROTATE_MS);
+    let timer: ReturnType<typeof setTimeout>;
+    const startedAt = Date.now();
+    const tick = () => {
+      const next = (activeIndex + 1) % slides.length;
+      const waited = Date.now() - startedAt;
+      if (loadedRef.current.has(next) || waited > ROTATE_MS * 4) {
+        setIndex((current) => current + 1);
+        setCycle((current) => current + 1);
+        return;
+      }
+      // Next backdrop not ready yet: keep showing the current one and
+      // check again shortly instead of fading to nothing.
+      timer = setTimeout(tick, 400);
+    };
+    timer = setTimeout(tick, ROTATE_MS);
 
     return () => clearTimeout(timer);
-  }, [activeIndex, cycle, paused, slides.length]);
+  }, [activeIndex, cycle, paused, tabVisible, slides.length]);
 
   function goToSlide(next: number) {
     setIndex(next);
@@ -79,19 +112,35 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
       className="relative flex min-h-[560px] items-center overflow-hidden border-b border-white/10"
     >
       {slides.length > 0 ? (
-        slides.map((series, slideIndex) => (
-          <Image
-            key={series.tmdbId}
-            src={`${TMDB_BACKDROP_BASE}${series.backdropPath}`}
-            alt=""
-            fill
-            priority={slideIndex === 0}
-            sizes="100vw"
-            className={`hero-slide object-cover object-[center_30%] ${
-              slideIndex === activeIndex ? 'hero-slide-active' : ''
-            }`}
-          />
-        ))
+        slides.map((series, slideIndex) => {
+          // Only mount the previous, current, and next slides: mounting
+          // every backdrop would download them all up front and starve
+          // the one actually on screen on slow connections.
+          const distance = Math.min(
+            Math.abs(slideIndex - activeIndex),
+            slides.length - Math.abs(slideIndex - activeIndex),
+          );
+          if (distance > 1) {
+            return null;
+          }
+          return (
+            <Image
+              key={series.tmdbId}
+              src={imageUrl(series.backdropPath, 'backdrop') ?? '/hero.jpg'}
+              alt=""
+              fill
+              priority={slideIndex === 0}
+              fetchPriority={slideIndex === activeIndex ? 'high' : 'low'}
+              loading={slideIndex === 0 ? 'eager' : 'lazy'}
+              unoptimized
+              sizes="100vw"
+              onLoad={() => loadedRef.current.add(slideIndex)}
+              className={`hero-slide object-cover object-[center_30%] ${
+                slideIndex === activeIndex ? 'hero-slide-active' : ''
+              }`}
+            />
+          );
+        })
       ) : (
         <Image
           src="/hero.jpg"

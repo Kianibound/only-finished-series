@@ -1,9 +1,10 @@
 'use client';
 
 import { BookmarkButton } from '@/components/bookmark-button';
+import { imageUrl } from '@/lib/images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
-import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
+import { type SeriesSummary } from '@/lib/series-api';
 import { Button, Card, MutedText } from '@/components/ui';
 
 interface WatchlistCardProps {
@@ -20,7 +21,7 @@ export function WatchlistCard({
   onRemove,
 }: WatchlistCardProps) {
   const posterUrl = series.posterPath
-    ? `${TMDB_POSTER_BASE}${series.posterPath}`
+    ? imageUrl(series.posterPath, 'poster-card')
     : null;
   const score = series.voteAverage > 0 ? series.voteAverage.toFixed(1) : '—';
 

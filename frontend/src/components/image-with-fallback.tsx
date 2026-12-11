@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { BLUR_DATA_URL } from '@/lib/images';
 import { Skeleton } from '@/components/ui';
 
 interface ImageWithFallbackProps {
@@ -85,6 +86,11 @@ export function ImageWithFallback({
         fill
         sizes={sizes}
         priority={priority}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        placeholder="blur"
+        blurDataURL={BLUR_DATA_URL}
+        unoptimized
         className={className}
         onLoad={() => setLoaded(true)}
         onError={handleError}
