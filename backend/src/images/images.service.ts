@@ -8,37 +8,103 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises';
+import { Agent, get as httpsGet } from 'node:https';
 import { join, resolve } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import sharp from 'sharp';
 import {
   IMAGE_PRESETS,
+  YOUTUBE_THUMBNAIL_QUALITIES,
   type ImageFormat,
   type ImagePreset,
+  type YouTubeThumbnailQuality,
 } from './images.types';
 
 export interface ServedImage {
   body: Buffer;
   contentType: string;
   etag: string;
+  /** True when this is the generated fallback, not upstream artwork. */
+  placeholder: boolean;
+  cacheControl: string;
 }
 
-const UPSTREAM_BASE = 'https://image.tmdb.org/t/p';
-const UPSTREAM_TIMEOUT_MS = 8_000;
+interface ImageDescriptor {
+  /** Cache subdirectory; always one of our fixed preset names. */
+  cacheDirectory: string;
+  /** Flat cache file base name; always allowlist-validated. */
+  cacheFileBase: string;
+  upstreamUrl: string;
+  width: number;
+  height: number;
+}
+
+const TMDB_UPSTREAM_BASE = 'https://image.tmdb.org/t/p';
+const YOUTUBE_UPSTREAM_BASE = 'https://i.ytimg.com/vi';
+const ALLOWED_UPSTREAM_HOSTS = new Set(['image.tmdb.org', 'i.ytimg.com']);
+const UPSTREAM_TIMEOUT_MS = 5_000;
+const FOREGROUND_DEADLINE_MS = 5_000;
+const BACKGROUND_RETRY_DELAY_MS = 10_000;
 const MAX_UPSTREAM_BYTES = 15 * 1024 * 1024;
+const MAX_UPSTREAM_CONCURRENCY = 6;
+const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+const PLACEHOLDER_CACHE_CONTROL = 'public, max-age=60';
+
+// Image conversion is CPU work. Two libvips threads are enough for this
+// workload and keep a burst of first-fetches from starving the API's
+// event loop / request handling.
+sharp.concurrency(2);
+
+/**
+ * Generate the branded fallback served while an upstream image is
+ * unavailable. Exported for tests; the service memoizes one buffer per
+ * size/format so the failure path itself stays cheap.
+ */
+export async function createPlaceholderImage(
+  width: number,
+  height: number,
+  format: ImageFormat,
+): Promise<Buffer> {
+  const fontSize = Math.max(11, Math.round(Math.min(width, height) * 0.075));
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#10251f"/>
+          <stop offset="0.55" stop-color="#10161d"/>
+          <stop offset="1" stop-color="#05080b"/>
+        </linearGradient>
+        <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+          <stop offset="0" stop-color="#10b981" stop-opacity="0.28"/>
+          <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#g)"/>
+      <rect width="100%" height="100%" fill="url(#glow)"/>
+      <text x="50%" y="52%" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fontSize}" font-weight="700" letter-spacing="1" fill="#a7f3d0">ONLY FINISHED SERIES</text>
+    </svg>`;
+  const pipeline = sharp(Buffer.from(svg)).resize(width, height, {
+    fit: 'cover',
+  });
+  return format === 'avif'
+    ? pipeline.avif({ quality: 55 }).toBuffer()
+    : pipeline.webp({ quality: 72 }).toBuffer();
+}
 
 /**
  * Image proxy + disk cache + recompression.
  *
- * Why: image.tmdb.org is slow/flaky from some networks (notably Tehran),
- * so browsers were waiting on — or failing — direct CDN requests for
- * every poster and backdrop. Now the browser only talks to our API:
- * the first request for an image fetches it upstream once, sharp
- * resizes/recompresses it to the exact display size as WebP/AVIF, and
- * the result is cached on disk and served with immutable cache
- * headers. Every later visitor (and every repeat view) gets the small
- * optimized file from our server / browser cache instead of the CDN.
+ * Why: image.tmdb.org and i.ytimg.com are slow/flaky from some networks
+ * (notably Tehran), so browsers were waiting on — or failing — direct
+ * CDN requests for posters, backdrops, and trailer thumbnails. Now the
+ * browser only talks to our API. A cached image is a plain disk read.
+ * A first fetch is coalesced per image, bounded by a global upstream
+ * concurrency cap, given a five-second foreground deadline, and then
+ * resized/recompressed by sharp and disk-cached with immutable HTTP
+ * headers. If upstream is too slow or fails, the request still gets a
+ * branded placeholder immediately (short cache) while one background
+ * retry populates the real image for the next view.
  */
 @Injectable()
 export class ImagesService {
@@ -48,6 +114,18 @@ export class ImagesService {
   private writesSinceEvictionCheck = 0;
   /** Coalesces concurrent first-requests for the same image. */
   private readonly inFlight = new Map<string, Promise<ServedImage>>();
+  /** Keys with a delayed background retry already scheduled. */
+  private readonly scheduledRetries = new Set<string>();
+  /** Memoized generated placeholders, keyed by size + format. */
+  private readonly placeholders = new Map<string, Promise<Buffer>>();
+  /** Reused TLS connections to the two allowlisted upstream hosts. */
+  private readonly upstreamAgent = new Agent({
+    keepAlive: true,
+    maxSockets: MAX_UPSTREAM_CONCURRENCY,
+    timeout: UPSTREAM_TIMEOUT_MS,
+  });
+  private activeUpstreamFetches = 0;
+  private readonly upstreamQueue: Array<() => void> = [];
 
   constructor(configService: ConfigService) {
     const configured = configService.get<string>('IMAGE_CACHE_DIR');
@@ -66,19 +144,100 @@ export class ImagesService {
     fileName: string,
     format: ImageFormat,
   ): Promise<ServedImage> {
-    const cacheKey = `${preset}/${fileName}.${format}`;
+    const spec = IMAGE_PRESETS[preset];
+    return this.getDescriptorImage(
+      {
+        cacheDirectory: preset,
+        cacheFileBase: fileName,
+        upstreamUrl: `${TMDB_UPSTREAM_BASE}/${spec.upstream}/${fileName}`,
+        width: spec.width,
+        height: spec.height,
+      },
+      format,
+    );
+  }
+
+  async getYouTubeThumbnail(
+    videoId: string,
+    quality: YouTubeThumbnailQuality,
+    format: ImageFormat,
+  ): Promise<ServedImage> {
+    const spec = YOUTUBE_THUMBNAIL_QUALITIES[quality];
+    return this.getDescriptorImage(
+      {
+        cacheDirectory: 'youtube',
+        cacheFileBase: `${videoId}-${quality}.jpg`,
+        upstreamUrl: `${YOUTUBE_UPSTREAM_BASE}/${videoId}/${quality}.jpg`,
+        width: spec.width,
+        height: spec.height,
+      },
+      format,
+    );
+  }
+
+  private async getDescriptorImage(
+    descriptor: ImageDescriptor,
+    format: ImageFormat,
+  ): Promise<ServedImage> {
+    const cacheKey = `${descriptor.cacheDirectory}/${descriptor.cacheFileBase}.${format}`;
     const etag = `"${createHash('sha256').update(cacheKey).digest('hex')}"`;
     const contentType = format === 'avif' ? 'image/avif' : 'image/webp';
 
-    const cached = await this.readCache(preset, fileName, format);
+    const cached = await this.readCache(descriptor, format);
     if (cached) {
-      return { body: cached, contentType, etag };
+      return {
+        body: cached,
+        contentType,
+        etag,
+        placeholder: false,
+        cacheControl: IMMUTABLE_CACHE_CONTROL,
+      };
     }
 
+    const pending = this.ensureFetch(descriptor, format, cacheKey, etag);
+    try {
+      return await this.withForegroundDeadline(pending);
+    } catch (error) {
+      // The fetch itself keeps running after a deadline miss and will
+      // populate the cache. If it ultimately fails, schedule exactly
+      // one delayed retry. Either way this request gets a real image
+      // response now instead of a broken-image icon or a long hang.
+      void pending.catch(() => {
+        this.scheduleBackgroundRetry(descriptor, format, cacheKey, etag);
+      });
+      this.logger.warn(
+        `Serving placeholder for ${cacheKey}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return {
+        body: await this.placeholder(descriptor, format),
+        contentType,
+        etag: `"placeholder-${createHash('sha256')
+          .update(cacheKey)
+          .digest('hex')}"`,
+        placeholder: true,
+        cacheControl: PLACEHOLDER_CACHE_CONTROL,
+      };
+    }
+  }
+
+  private ensureFetch(
+    descriptor: ImageDescriptor,
+    format: ImageFormat,
+    cacheKey: string,
+    etag: string,
+  ): Promise<ServedImage> {
     let pending = this.inFlight.get(cacheKey);
     if (!pending) {
-      pending = this.fetchAndStore(preset, fileName, format)
-        .then((body) => ({ body, contentType, etag }))
+      pending = this.fetchAndStore(descriptor, format)
+        .then((body) => ({
+          body,
+          contentType: format === 'avif' ? 'image/avif' : 'image/webp',
+          etag,
+          placeholder: false,
+          cacheControl: IMMUTABLE_CACHE_CONTROL,
+        }))
         .finally(() => {
           this.inFlight.delete(cacheKey);
         });
@@ -87,39 +246,99 @@ export class ImagesService {
     return pending;
   }
 
-  private cachePath(
-    preset: ImagePreset,
-    fileName: string,
+  private scheduleBackgroundRetry(
+    descriptor: ImageDescriptor,
     format: ImageFormat,
-  ): string {
-    // preset and fileName are allowlist-validated before reaching here,
-    // so this join cannot escape cacheDir.
-    return join(this.cacheDir, preset, `${fileName}.${format}`);
+    cacheKey: string,
+    etag: string,
+  ): void {
+    if (this.scheduledRetries.has(cacheKey)) {
+      return;
+    }
+    this.scheduledRetries.add(cacheKey);
+    const timer = setTimeout(() => {
+      this.scheduledRetries.delete(cacheKey);
+      void this.ensureFetch(descriptor, format, cacheKey, etag).catch(
+        (error: unknown) => {
+          this.logger.warn(
+            `Background image retry failed for ${cacheKey}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        },
+      );
+    }, BACKGROUND_RETRY_DELAY_MS);
+    timer.unref();
+  }
+
+  private async withForegroundDeadline(
+    pending: Promise<ServedImage>,
+  ): Promise<ServedImage> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        pending,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('Image fetch exceeded foreground deadline'));
+          }, FOREGROUND_DEADLINE_MS);
+          timer.unref();
+        }),
+      ]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  private placeholder(
+    descriptor: ImageDescriptor,
+    format: ImageFormat,
+  ): Promise<Buffer> {
+    const key = `${descriptor.width}x${descriptor.height}.${format}`;
+    let placeholder = this.placeholders.get(key);
+    if (!placeholder) {
+      placeholder = createPlaceholderImage(
+        descriptor.width,
+        descriptor.height,
+        format,
+      );
+      this.placeholders.set(key, placeholder);
+    }
+    return placeholder;
+  }
+
+  private cachePath(descriptor: ImageDescriptor, format: ImageFormat): string {
+    // Directory and file base are constructed only from allowlisted
+    // presets, TMDB file names, and YouTube ids/qualities, so this join
+    // cannot escape cacheDir.
+    return join(
+      this.cacheDir,
+      descriptor.cacheDirectory,
+      `${descriptor.cacheFileBase}.${format}`,
+    );
   }
 
   private async readCache(
-    preset: ImagePreset,
-    fileName: string,
+    descriptor: ImageDescriptor,
     format: ImageFormat,
   ): Promise<Buffer | null> {
     try {
-      return await readFile(this.cachePath(preset, fileName, format));
+      return await readFile(this.cachePath(descriptor, format));
     } catch {
       return null;
     }
   }
 
   private async fetchAndStore(
-    preset: ImagePreset,
-    fileName: string,
+    descriptor: ImageDescriptor,
     format: ImageFormat,
   ): Promise<Buffer> {
-    const spec = IMAGE_PRESETS[preset];
-    const upstreamUrl = `${UPSTREAM_BASE}/${spec.upstream}/${fileName}`;
-    const original = await this.fetchUpstream(upstreamUrl);
+    const original = await this.fetchUpstream(descriptor.upstreamUrl);
 
     const pipeline = sharp(original).resize({
-      width: spec.width,
+      width: descriptor.width,
       withoutEnlargement: true,
     });
     const body =
@@ -128,9 +347,13 @@ export class ImagesService {
         : await pipeline.webp({ quality: 72 }).toBuffer();
 
     // Write-then-rename so a concurrent reader never sees a partial file.
-    const target = this.cachePath(preset, fileName, format);
-    await mkdir(join(this.cacheDir, preset), { recursive: true });
-    const temp = `${target}.tmp-${process.pid}-${Date.now()}`;
+    const target = this.cachePath(descriptor, format);
+    await mkdir(join(this.cacheDir, descriptor.cacheDirectory), {
+      recursive: true,
+    });
+    const temp = `${target}.tmp-${process.pid}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2)}`;
     await writeFile(temp, body);
     await rename(temp, target);
     this.writesSinceEvictionCheck += 1;
@@ -150,8 +373,14 @@ export class ImagesService {
     try {
       const entries: Array<{ path: string; size: number; mtime: number }> = [];
       let total = 0;
-      for (const preset of Object.keys(IMAGE_PRESETS)) {
-        const dir = join(this.cacheDir, preset);
+      let directories: string[] = [];
+      try {
+        directories = await readdir(this.cacheDir);
+      } catch {
+        return;
+      }
+      for (const directory of directories) {
+        const dir = join(this.cacheDir, directory);
         let names: string[];
         try {
           names = await readdir(dir);
@@ -190,34 +419,125 @@ export class ImagesService {
     }
   }
 
-  /** One retry: the upstream CDN is flaky, a second attempt often lands. */
+  /**
+   * FIFO upstream gate. A home-page burst can ask for dozens of new
+   * images at once; without this cap they all compete for the same slow
+   * connection and every one becomes slower. Six in flight keeps the
+   * pipe busy without turning first load into a thundering herd.
+   */
   private async fetchUpstream(url: string): Promise<Buffer> {
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const response = await fetch(url, {
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-          headers: { accept: 'image/*' },
-        });
-        if (!response.ok) {
-          throw new Error(`Upstream image responded ${response.status}`);
-        }
-        const body = Buffer.from(await response.arrayBuffer());
-        if (body.length === 0 || body.length > MAX_UPSTREAM_BYTES) {
-          throw new Error(`Upstream image size invalid: ${body.length}`);
-        }
-        return body;
-      } catch (error) {
-        lastError = error;
-        this.logger.warn(
-          `Image fetch attempt ${attempt + 1} failed for ${url}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
+    await this.acquireUpstreamSlot();
+    try {
+      return await this.fetchUpstreamOnce(url, 0);
+    } finally {
+      this.releaseUpstreamSlot();
     }
-    throw lastError instanceof Error
-      ? lastError
-      : new Error('Upstream image fetch failed');
+  }
+
+  private async acquireUpstreamSlot(): Promise<void> {
+    if (this.activeUpstreamFetches < MAX_UPSTREAM_CONCURRENCY) {
+      this.activeUpstreamFetches += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      this.upstreamQueue.push(resolve);
+    });
+    // The released slot is transferred directly to this waiter.
+  }
+
+  private releaseUpstreamSlot(): void {
+    const next = this.upstreamQueue.shift();
+    if (next) {
+      next();
+    } else {
+      this.activeUpstreamFetches -= 1;
+    }
+  }
+
+  private fetchUpstreamOnce(url: string, redirects: number): Promise<Buffer> {
+    const target = new URL(url);
+    if (
+      target.protocol !== 'https:' ||
+      !ALLOWED_UPSTREAM_HOSTS.has(target.hostname)
+    ) {
+      return Promise.reject(new Error(`Blocked upstream image host: ${url}`));
+    }
+
+    return new Promise<Buffer>((resolve, reject) => {
+      let settled = false;
+      const fail = (error: Error) => {
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      };
+      const succeed = (body: Buffer) => {
+        if (!settled) {
+          settled = true;
+          resolve(body);
+        }
+      };
+
+      const request = httpsGet(
+        target,
+        {
+          agent: this.upstreamAgent,
+          headers: { accept: 'image/*' },
+        },
+        (response) => {
+          const status = response.statusCode ?? 0;
+          if (
+            [301, 302, 303, 307, 308].includes(status) &&
+            response.headers.location
+          ) {
+            response.resume();
+            if (redirects >= 3) {
+              fail(new Error('Too many upstream image redirects'));
+              return;
+            }
+            const nextUrl = new URL(response.headers.location, target);
+            this.fetchUpstreamOnce(nextUrl.toString(), redirects + 1).then(
+              succeed,
+              fail,
+            );
+            return;
+          }
+          if (status < 200 || status >= 300) {
+            response.resume();
+            fail(new Error(`Upstream image responded ${status}`));
+            return;
+          }
+
+          const chunks: Buffer[] = [];
+          let total = 0;
+          response.on('data', (chunk: Buffer) => {
+            total += chunk.length;
+            if (total > MAX_UPSTREAM_BYTES) {
+              request.destroy(
+                new Error(`Upstream image size invalid: ${total}`),
+              );
+              return;
+            }
+            chunks.push(chunk);
+          });
+          response.on('end', () => {
+            const body = Buffer.concat(chunks);
+            if (body.length === 0) {
+              fail(new Error('Upstream image was empty'));
+            } else {
+              succeed(body);
+            }
+          });
+          response.on('error', fail);
+        },
+      );
+
+      const deadline = setTimeout(() => {
+        request.destroy(new Error('Upstream image fetch timed out'));
+      }, UPSTREAM_TIMEOUT_MS);
+      deadline.unref();
+      request.on('error', fail);
+      request.on('close', () => clearTimeout(deadline));
+    });
   }
 }

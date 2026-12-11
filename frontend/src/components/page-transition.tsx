@@ -127,6 +127,7 @@ export function PageTransition() {
       }`}
     >
       <Image
+        decoding="async"
         src={backdropUrl}
         alt=""
         fill

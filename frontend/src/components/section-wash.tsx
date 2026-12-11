@@ -44,6 +44,7 @@ export function SectionToneWrap({
       >
         {backdropPath ? (
           <Image
+            decoding="async"
             src={imageUrl(backdropPath, 'wash') ?? ''}
             unoptimized
             loading="lazy"

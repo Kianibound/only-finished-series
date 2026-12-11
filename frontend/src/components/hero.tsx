@@ -125,6 +125,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
           }
           return (
             <Image
+              decoding="async"
               key={series.tmdbId}
               src={imageUrl(series.backdropPath, 'backdrop') ?? '/hero.jpg'}
               alt=""
@@ -143,6 +144,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
         })
       ) : (
         <Image
+          decoding="async"
           src="/hero.jpg"
           alt="Backdrops from finished series"
           fill

@@ -80,6 +80,7 @@ export function ImageWithFallback({
         <Skeleton className="absolute inset-0 h-full w-full bg-zinc-900" />
       )}
       <Image
+        decoding="async"
         key={retryKey}
         src={src}
         alt={alt}

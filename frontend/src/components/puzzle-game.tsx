@@ -559,6 +559,7 @@ export function PuzzleGame({
                       <span className="relative h-10 w-7 shrink-0 overflow-hidden rounded bg-zinc-800">
                         {series.posterPath ? (
                           <Image
+                            decoding="async"
                             src={imageUrl(series.posterPath, 'poster-lg') ?? ''}
                             unoptimized
                             loading="lazy"
@@ -636,6 +637,7 @@ export function PuzzleGame({
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {answer.posterPath ? (
                     <Image
+                      decoding="async"
                       src={imageUrl(answer.posterPath, 'poster-lg') ?? ''}
                       unoptimized
                       loading="lazy"
@@ -776,6 +778,7 @@ export function PuzzleGame({
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded bg-zinc-800">
                   {answer.posterPath ? (
                     <Image
+                      decoding="async"
                       src={imageUrl(answer.posterPath, 'poster-lg') ?? ''}
                       unoptimized
                       loading="lazy"

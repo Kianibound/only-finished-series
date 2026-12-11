@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ModalCloseButton, cardClasses } from '@/components/ui';
+import { youtubeThumbnailUrl } from '@/lib/images';
 
 interface TrailerPlayerProps {
   title: string;
@@ -64,9 +65,12 @@ export function TrailerPlayer({ title, trailer }: TrailerPlayerProps) {
       {thumbStage < 2 ? (
         <Image
           key={thumbFile}
-          src={`https://i.ytimg.com/vi/${trailer.key}/${thumbFile}.jpg`}
+          src={youtubeThumbnailUrl(trailer.key, thumbFile)}
           alt={`${title} trailer thumbnail`}
           fill
+          unoptimized
+          loading="lazy"
+          decoding="async"
           sizes="(max-width: 768px) 100vw, 448px"
           className="object-cover transition group-hover:opacity-80"
           onError={() => setThumbStage((stage) => stage + 1)}

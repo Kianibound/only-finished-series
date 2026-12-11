@@ -124,6 +124,7 @@ export function SiteHeader({
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="group flex items-center gap-2.5">
           <Image
+            decoding="async"
             src="/logo.svg"
             alt=""
             width={34}

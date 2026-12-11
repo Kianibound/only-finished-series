@@ -187,6 +187,7 @@ function ProfileCommentCard({
         <span className="relative h-8 w-6 shrink-0 overflow-hidden rounded bg-zinc-800">
           {comment.series.posterPath ? (
             <Image
+              decoding="async"
               src={imageUrl(comment.series.posterPath, 'thumb') ?? ''}
               unoptimized
               loading="lazy"

@@ -98,6 +98,7 @@ export function SuggestDuplicateModal({
           <div className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-900">
             {posterUrl ? (
               <Image
+                decoding="async"
                 src={posterUrl}
                 alt={`${series.title} poster`}
                 fill

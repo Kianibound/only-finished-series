@@ -1,5 +1,4 @@
 import {
-  BadGatewayException,
   BadRequestException,
   Controller,
   Get,
@@ -10,26 +9,48 @@ import {
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { ImagesService } from './images.service';
+import { ImagesService, type ServedImage } from './images.service';
 import {
   isImagePreset,
   isValidImageFileName,
+  isYouTubeThumbnailQuality,
+  isYouTubeVideoId,
   negotiateFormat,
 } from './images.types';
 
 /**
- * Serves optimized TMDB images through our API (see ImagesService).
+ * Serves optimized TMDB and YouTube thumbnail images through our API
+ * (see ImagesService).
  *
  * @SkipThrottle: a single home-page view legitimately requests dozens
  * of images; counting them against the 300/min API limit would break
- * image loading for real users. Abuse is bounded instead by the preset
- * + file-name allowlists (only real TMDB image names, fixed variants,
- * disk-cached after first fetch).
+ * image loading for real users. Abuse is bounded instead by the preset,
+ * file-name, video-id, and quality allowlists, the upstream concurrency
+ * cap, and the disk cache.
  */
 @SkipThrottle()
 @Controller('images')
 export class ImagesController {
   constructor(private readonly imagesService: ImagesService) {}
+
+  @Get('youtube/:videoId/:quality')
+  async getYouTubeThumbnail(
+    @Param('videoId') videoId: string,
+    @Param('quality') quality: string,
+    @Headers('accept') accept: string | undefined,
+    @Headers('if-none-match') ifNoneMatch: string | undefined,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (!isYouTubeVideoId(videoId) || !isYouTubeThumbnailQuality(quality)) {
+      throw new BadRequestException('Invalid image request');
+    }
+    const image = await this.imagesService.getYouTubeThumbnail(
+      videoId,
+      quality,
+      negotiateFormat(accept),
+    );
+    this.send(response, image, ifNoneMatch);
+  }
 
   @Get(':preset/:fileName')
   async getImage(
@@ -42,31 +63,31 @@ export class ImagesController {
     if (!isImagePreset(preset) || !isValidImageFileName(fileName)) {
       throw new BadRequestException('Invalid image request');
     }
+    const image = await this.imagesService.getImage(
+      preset,
+      fileName,
+      negotiateFormat(accept),
+    );
+    this.send(response, image, ifNoneMatch);
+  }
 
+  private send(
+    response: Response,
+    image: ServedImage,
+    ifNoneMatch: string | undefined,
+  ): void {
     // Helmet defaults Cross-Origin-Resource-Policy to same-origin,
     // which blocks the frontend (different origin) from embedding
-    // these images. They are public TMDB artwork, so allow embedding.
+    // these images. They are public artwork, so allow embedding.
     response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-
-    const format = negotiateFormat(accept);
-
-    let image;
-    try {
-      image = await this.imagesService.getImage(preset, fileName, format);
-    } catch {
-      // Short negative cache so a flaky upstream is retried soon, but a
-      // burst of requests for a missing image does not hammer it.
-      response.setHeader('Cache-Control', 'public, max-age=60');
-      throw new BadGatewayException('Image unavailable');
-    }
-
-    // TMDB paths are immutable (a new image means a new path), so the
-    // optimized variant can be cached forever.
-    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // Real artwork is immutable and cached forever. A generated
+    // placeholder is only cached briefly so the next view can pick up
+    // the real image after the background retry populates the cache.
+    response.setHeader('Cache-Control', image.cacheControl);
     response.setHeader('ETag', image.etag);
     response.setHeader('Vary', 'Accept');
 
-    if (ifNoneMatch === image.etag) {
+    if (!image.placeholder && ifNoneMatch === image.etag) {
       response.status(HttpStatus.NOT_MODIFIED).end();
       return;
     }

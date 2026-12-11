@@ -12,7 +12,9 @@ outright, especially on slow connections.
 
 ## The architecture
 
-Browsers now only talk to our own API for imagery:
+Browsers now only talk to our own API for imagery, including YouTube
+trailer thumbnails (`GET /images/youtube/:videoId/:quality`, with
+11-character video-id and quality allowlists):
 
 ```
 Browser ──► GET /images/:preset/:fileName ──► Nest ImagesModule
@@ -41,14 +43,28 @@ Browser ──► GET /images/:preset/:fileName ──► Nest ImagesModule
   host/directory are hard-coded, so no SSRF or path traversal. The
   route skips the API rate limiter (one page view legitimately loads
   dozens of images); abuse is bounded by the allowlists and the cache.
-- **Failure behavior**: 8s upstream timeout, one retry, then `502`
-  with a 60s negative cache — never a hanging request. The frontend
-  keeps its skeleton/fallback UI for that case.
+- **Burst control**: upstream fetches are capped at 6 concurrent
+  (FIFO queue) over a keep-alive agent, and sharp is limited to 2
+  threads. A home-page burst of uncached images therefore cannot make
+  every image compete for the same slow connection or starve the API.
+- **Failure behavior**: 5s upstream timeout and a 5s foreground
+  deadline. On timeout/failure the request immediately receives a
+  generated branded placeholder at the correct aspect (60s cache),
+  while exactly one background retry populates the real image for the
+  next view — never a broken image and never a long hang. Cached
+  images keep serving during a TMDB/YouTube outage.
+- **Startup warm-up**: on boot the backend background-warms at most
+  116 variants (5 featured backdrops + 5 washes + 48 popular posters,
+  AVIF+WebP) at concurrency 3, skipping cached files and ignoring
+  failures. Disable with `IMAGE_WARMUP=false`. It obeys the same
+  512 MB default storage cap (`IMAGE_CACHE_MAX_MB`) and oldest-first
+  eviction as normal traffic, so warm-up cannot grow the disk without
+  bound on a small server.
 
 `next/image` is used with `unoptimized` for proxied images: the proxy
 already returns the exact size/format, so the Next optimizer would
-only add a second fetch and re-encode. The optimizer still handles
-local assets and YouTube thumbnails.
+only add a second fetch and re-encode. The optimizer only handles
+local assets; YouTube thumbnails use the proxy like TMDB artwork.
 
 ## Loading strategy
 
@@ -65,16 +81,23 @@ local assets and YouTube thumbnails.
   detail page opens.
 - **No layout shift**: fixed aspect-ratio boxes, skeleton + blur
   placeholder while loading.
+- **Decode/render cost**: `decoding="async"` on imagery, lazy loading
+  below the fold (priority only for the first hero backdrop and the
+  detail backdrop), and `content-visibility: auto` on rail sections
+  so off-screen rails defer rendering work.
 
 ## Caveats
 
 - The very first request for an image still fetches upstream once; on
   a slow local connection that first fetch can be slow, after which it
-  is cached on disk for everyone. In production (VPS near the CDN)
-  upstream fetches are fast, and the disk cache can be pre-warmed by
-  crawling the home/rails once after deploy.
-- Cache growth is bounded by library size × presets actually viewed;
-  deleting `IMAGE_CACHE_DIR` is always safe (it rebuilds on demand).
+  is cached on disk for everyone. Startup warm-up covers the featured
+  backdrops and popular posters before the first visitor; the
+  placeholder-while-revalidate path covers the rest. In production
+  (VPS near the CDN) upstream fetches are fast.
+- Cache growth is bounded by the 512 MB default cap
+  (`IMAGE_CACHE_MAX_MB`) with oldest-first eviction — only images
+  actually viewed (or warmed) are stored, never the whole library.
+  Deleting `IMAGE_CACHE_DIR` is always safe (it rebuilds on demand).
 
 ## Measured before / after
 
@@ -96,7 +119,7 @@ mounted, ~6 section washes at w1280, ~60 posters at w500 across rails
 | First hero image, Slow 4G | ~1.6 s alone, competing with 10 other backdrops/washes | ~0.85 s, priority, no competition |
 | All home images, Slow 4G transfer | ~45 s | ~12 s (visible-first far less) |
 | Second load | Browser cache only; expiry = CDN again | ~0 network bytes (immutable + ETag) |
-| Failure mode | Any of ~71 CDN requests could fail: black hero, empty cards | Upstream fetched once server-side with retry, then disk-cached; TMDB outage serves cache, uncached image returns 502 and the UI shows its placeholder — never a broken image |
+| Failure mode | Any of ~71 CDN requests could fail: black hero, empty cards | Upstream fetched once server-side (6-concurrent cap, 5s deadline), then disk-cached; outage serves cache or a generated placeholder while one background retry runs — never a broken image or a long hang |
 
 Portfolio sentence (EN): "I replaced direct TMDB CDN loading with a
 self-hosted image proxy (Nest + sharp): preset-sized WebP/AVIF,

@@ -69,7 +69,10 @@ export function Rail({ title, moreHref, series, tone = 'plain' }: RailProps) {
 
   return (
     <SectionToneWrap tone={tone} backdropPath={washBackdrop} className="mt-6">
-      <section aria-label={title}>
+      <section
+        aria-label={title}
+        className="[content-visibility:auto] [contain-intrinsic-size:auto_430px]"
+      >
         <div className="relative z-[1] flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
             {title}

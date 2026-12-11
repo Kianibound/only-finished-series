@@ -33,6 +33,7 @@ export function UserAvatar({
       src={avatarUrl(userId, version)}
       alt={alt}
       loading="lazy"
+      decoding="async"
       onError={(event) => {
         const image = event.currentTarget;
 

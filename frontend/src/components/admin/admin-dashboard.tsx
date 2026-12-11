@@ -398,6 +398,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                 <span className="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">
                   {selected.series.posterPath ? (
                     <Image
+                      decoding="async"
                       src={imageUrl(selected.series.posterPath, 'thumb') ?? ''}
                       unoptimized
                       loading="lazy"

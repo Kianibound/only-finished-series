@@ -53,3 +53,18 @@ export function preloadImage(url: string | null | undefined): void {
 export function preloadBackdrop(path: string | null | undefined): void {
   preloadImage(imageUrl(path, 'backdrop'));
 }
+
+export type YouTubeThumbnailQuality =
+  'mqdefault' | 'hqdefault' | 'sddefault' | 'maxresdefault';
+
+/**
+ * Trailer thumbnails go through the same backend proxy/cache as TMDB
+ * artwork. Direct i.ytimg.com requests (and Next optimizer fetches of
+ * them) fail on the same slow/flaky networks as the TMDB CDN.
+ */
+export function youtubeThumbnailUrl(
+  videoId: string,
+  quality: YouTubeThumbnailQuality,
+): string {
+  return `${API_BASE_URL}/images/youtube/${encodeURIComponent(videoId)}/${quality}`;
+}

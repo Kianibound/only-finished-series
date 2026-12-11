@@ -196,6 +196,7 @@ export default async function SeriesDetailPage({
               src={backdropUrl}
               alt=""
               fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover object-[center_25%] opacity-40"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/30 via-zinc-950/55 to-zinc-950" />
