@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError } from '@/lib/api-client';
+import { navigateWithTransition } from '@/lib/page-transition';
 import { fetchRandomSeries } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
@@ -39,12 +40,20 @@ export function RandomSeriesButton({
           rating !== undefined && Number.isFinite(rating) ? rating : undefined,
       });
 
-      router.push(
-        `/series/${buildSeriesSlugFromSeries(
-          series.originalTitle,
-          series.title,
-          series.tmdbId,
-        )}`,
+      const href = `/series/${buildSeriesSlugFromSeries(
+        series.originalTitle,
+        series.title,
+        series.tmdbId,
+      )}`;
+      navigateWithTransition(
+        {
+          href,
+          title: series.title,
+          backdropPath: series.backdropPath,
+          originX: 50,
+          originY: 50,
+        },
+        () => router.push(href),
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -63,7 +72,7 @@ export function RandomSeriesButton({
         type="button"
         onClick={handleClick}
         disabled={loading}
-        className="inline-flex items-center justify-center rounded-lg border border-emerald-500/60 bg-emerald-950/40 px-4 py-2 text-sm font-medium text-emerald-200 transition hover:bg-emerald-900/60 disabled:cursor-not-allowed disabled:opacity-60"
+        className="btn-shine inline-flex items-center justify-center rounded-[14px] bg-emerald-500 px-5 py-3 text-sm font-bold text-emerald-950 shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? 'Picking…' : label}
       </button>

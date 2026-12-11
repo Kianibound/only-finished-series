@@ -94,7 +94,7 @@ export function Dropdown({
           closeList();
         }
       }}
-      className={`relative${className ? ` ${className}` : ''}`}
+      className={`relative ${open ? 'z-50' : ''}${className ? ` ${className}` : ''}`}
     >
       <button
         type="button"
@@ -144,7 +144,7 @@ export function Dropdown({
             }
           }
         }}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-left text-sm text-zinc-100 outline-none focus:border-emerald-500"
+        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white/[0.06] px-3 py-2 text-left text-sm text-zinc-100 outline-none transition focus:border-emerald-400 ${open ? 'border-emerald-400/60 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]' : 'border-white/10 hover:border-white/25'}`}
       >
         <span className="min-w-0 flex-1 truncate">
           {selected ? selected.label : ''}
@@ -152,7 +152,7 @@ export function Dropdown({
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-zinc-500"
+          className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
@@ -168,7 +168,7 @@ export function Dropdown({
           id={listboxId}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl"
+          className="dd-menu absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-emerald-300/25 bg-[rgba(13,19,25,0.97)] p-1.5 shadow-[0_28px_56px_rgba(0,0,0,0.55)] backdrop-blur-xl"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
@@ -188,8 +188,13 @@ export function Dropdown({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => pick(index)}
                   onMouseEnter={() => setActiveIndex(index)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm break-words ${
-                    isActive ? 'bg-zinc-800 text-white' : 'text-zinc-200'
+                  style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
+                  className={`dd-opt flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2.5 text-left text-sm break-words transition-colors ${
+                    isActive
+                      ? 'bg-emerald-400/15 text-white'
+                      : isSelected
+                        ? 'text-emerald-200'
+                        : 'text-zinc-200'
                   }`}
                 >
                   {isSelected ? (

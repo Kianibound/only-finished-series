@@ -85,12 +85,12 @@ export function WatchedButton({
         ? 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition'
         : variant === 'chip'
           ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
-          : 'inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
+          : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
 
   const tone =
     variant === 'card' || variant === 'compact'
       ? watched
-        ? 'border-emerald-400/60 bg-emerald-600 text-white'
+        ? 'border-sky-300/70 bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-[0_6px_18px_rgba(56,189,248,0.45)]'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75'
       : watched
         ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
@@ -211,11 +211,17 @@ export function WatchedButton({
       title={label}
       className={`${position} ${tone} ${fullWidth ? 'w-full' : ''} disabled:cursor-wait`}
     >
+      {pop && (variant === 'card' || variant === 'compact') ? (
+        <span
+          aria-hidden="true"
+          className="icon-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-sky-300/80"
+        />
+      ) : null}
       <span
         className={
           pop && variant !== 'card'
-            ? 'watched-icon-pop inline-flex'
-            : 'inline-flex'
+            ? 'watched-icon-pop relative inline-flex'
+            : 'relative inline-flex'
         }
       >
         <EyeIcon active={watched} />

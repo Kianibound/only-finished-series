@@ -2,7 +2,7 @@ import { BookmarkButton } from '@/components/bookmark-button';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { WatchedButton } from '@/components/watched-button';
 import { TMDB_POSTER_BASE, type SeriesSummary } from '@/lib/series-api';
-import { Card, MutedText } from '@/components/ui';
+import { MutedText } from '@/components/ui';
 
 interface PosterCardProps {
   series: SeriesSummary;
@@ -15,14 +15,14 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
     : null;
 
   return (
-    <Card as="article" padding="none" className="overflow-hidden">
-      <div className="relative aspect-[2/3] bg-zinc-900">
+    <article className="v1-card relative h-full overflow-hidden rounded-[18px] border border-white/[0.07] bg-white/[0.035]">
+      <div className="v1-poster relative aspect-[2/3] overflow-hidden bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
             src={posterUrl}
             alt={`${series.title} poster`}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className="object-cover"
+            className="v1-poster-img object-cover"
             fallback={
               <MutedText
                 size="xs"
@@ -47,7 +47,7 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
         <WatchedButton tmdbId={series.tmdbId} />
 
         {series.voteAverage > 0 ? (
-          <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
+          <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300 backdrop-blur-sm">
             {series.voteAverage.toFixed(1)}
           </span>
         ) : null}
@@ -61,8 +61,15 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
           {series.firstAirYear ?? 'N/A'}
           {' · '}
           {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
+          {series.seasonCount > 0 ? (
+            <>
+              {' · '}
+              {series.seasonCount}{' '}
+              {series.seasonCount === 1 ? 'Season' : 'Seasons'}
+            </>
+          ) : null}
         </p>
       </div>
-    </Card>
+    </article>
   );
 }

@@ -223,3 +223,370 @@
     animation: suggest-pop 460ms cubic-bezier(0.2, 1.4, 0.4, 1);
   }
 }
+
+/* ===== V1 Ambient Theater (home identity pass) ===== */
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Hero backdrop crossfade + slow Ken Burns drift per slide. */
+@keyframes hero-slide-drift {
+  from {
+    transform: scale(1.02) translateX(0);
+  }
+  to {
+    transform: scale(1.13) translateX(-1.6%);
+  }
+}
+
+.hero-slide {
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.hero-slide-active {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-slide-active {
+    animation: hero-slide-drift 14s ease-out forwards;
+  }
+}
+
+@keyframes hero-seg-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.hero-seg-fill {
+  animation: hero-seg-fill 6s linear forwards;
+}
+
+.hero-seg-paused .hero-seg-fill {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-seg-fill {
+    animation: none;
+    width: 100%;
+  }
+}
+
+/* Soft card motion: gentle rise, shadow bloom, slow poster zoom, sheen. */
+.v1-card {
+  transition:
+    transform 0.65s var(--ease-soft),
+    box-shadow 0.65s var(--ease-soft),
+    border-color 0.65s var(--ease-soft);
+}
+
+.v1-card .v1-poster-img {
+  transition: transform 0.95s var(--ease-soft);
+}
+
+.v1-poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 68%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.95s var(--ease-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v1-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(52, 211, 153, 0.5);
+    box-shadow:
+      0 30px 60px rgba(0, 0, 0, 0.55),
+      0 18px 44px rgba(16, 185, 129, 0.2);
+  }
+
+  .v1-card:hover .v1-poster-img {
+    transform: scale(1.06);
+  }
+
+  .v1-card:hover .v1-poster::after {
+    transform: translateX(130%);
+  }
+}
+
+/* Icon click: expanding light ring around bookmark/watched buttons. */
+@keyframes icon-ring-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.icon-ring-pulse {
+  animation: icon-ring-pulse 0.55s var(--ease-soft) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-ring-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Custom dropdown: soft unfold + staggered options. */
+@keyframes dd-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
+.dd-menu {
+  transform-origin: top center;
+  animation: dd-unfold 0.3s var(--ease-soft);
+}
+
+@keyframes dd-opt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dd-opt {
+  animation: dd-opt-in 0.25s var(--ease-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-menu,
+  .dd-opt {
+    animation: none;
+  }
+}
+
+/* Search suggestions: glass panel items stagger in. */
+@keyframes suggest-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.suggest-item {
+  animation: suggest-item-in 0.3s var(--ease-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggest-item {
+    animation: none;
+  }
+}
+
+/* Header nav: label lift + light-sweep underline (pill is measured in JS). */
+.nav-item .nav-lbl {
+  display: inline-block;
+  transition: transform 0.22s var(--ease-out-strong);
+}
+
+.nav-item::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #34d399, transparent);
+  transform: scaleX(0);
+  transition: transform 0.3s var(--ease-out-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover .nav-lbl {
+    transform: translateY(-2px);
+  }
+
+  .nav-item:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.nav-item-primary::after {
+  display: none;
+}
+
+/* Shine sweep for primary CTAs. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shine::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -70%;
+  width: 55%;
+  background: linear-gradient(
+    105deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  transform: skewX(-18deg);
+  transition: left 0.55s var(--ease-out-strong);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-shine:hover::before {
+    left: 120%;
+  }
+}
+
+/* Section backdrop wash: blurred series backdrop melting into the page. */
+.section-wash-img {
+  filter: blur(16px) saturate(1.35);
+  transform: scale(1.15);
+  mask-image: linear-gradient(
+    180deg,
+    transparent,
+    black 18%,
+    black 82%,
+    transparent
+  );
+}
+
+/* Page transition: spotlight iris opening from the click point. */
+.pt-img {
+  clip-path: circle(0% at var(--ox, 50%) var(--oy, 50%));
+  transform: scale(1.06);
+  transition:
+    clip-path 1.15s var(--ease-soft),
+    transform 1.5s var(--ease-soft),
+    filter 0.8s var(--ease-soft),
+    opacity 0.45s var(--ease-soft);
+}
+
+.pt-play .pt-img {
+  clip-path: circle(150% at var(--ox, 50%) var(--oy, 50%));
+  transform: scale(1);
+}
+
+.pt-arrived .pt-img {
+  filter: brightness(0.55) saturate(1.05);
+}
+
+.pt-leaving {
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-soft);
+}
+
+.pt-dim {
+  background: radial-gradient(
+    circle at var(--ox, 50%) var(--oy, 50%),
+    transparent 0,
+    rgba(2, 4, 7, 0.88) 46%
+  );
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-soft);
+}
+
+.pt-play .pt-dim {
+  opacity: 1;
+}
+
+.pt-arrived .pt-dim {
+  opacity: 0.35;
+}
+
+@keyframes pt-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(46);
+  }
+}
+
+.pt-play .pt-ring {
+  animation: pt-ring 1.15s var(--ease-soft) forwards;
+}
+
+@keyframes pt-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pt-play .pt-kicker {
+  animation: pt-title-in 0.7s var(--ease-soft) 0.55s both;
+}
+
+.pt-play .pt-title {
+  animation: pt-title-in 0.85s var(--ease-soft) 0.62s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-img {
+    clip-path: none;
+    transform: none;
+    opacity: 0;
+    transition: opacity 0.25s linear;
+  }
+
+  .pt-play .pt-img {
+    opacity: 1;
+  }
+
+  .pt-ring {
+    display: none;
+  }
+
+  .pt-play .pt-kicker,
+  .pt-play .pt-title {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

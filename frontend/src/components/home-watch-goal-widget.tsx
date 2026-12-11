@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   fetchWatchGoal,
@@ -13,10 +13,17 @@ import { MutedText } from '@/components/ui';
 
 interface HomeWatchGoalWidgetProps {
   className?: string;
+  /**
+   * Reports whether the widget actually renders, so the home page can keep
+   * its one-by-one section tone alternation strict when the widget is
+   * hidden (guest, or no goal target set).
+   */
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 export function HomeWatchGoalWidget({
   className = '',
+  onVisibilityChange,
 }: HomeWatchGoalWidgetProps) {
   const { user, loading: authLoading } = useCurrentUser();
   const { total } = useWatchedState(user?.id ?? null);
@@ -48,6 +55,14 @@ export function HomeWatchGoalWidget({
     };
   }, [authLoading, total, user]);
 
+  const visible = Boolean(user && goal && goal.target !== null);
+
+  // Layout effect: report before paint so section tones flip in the same
+  // frame the widget appears or disappears.
+  useLayoutEffect(() => {
+    onVisibilityChange?.(visible);
+  }, [onVisibilityChange, visible]);
+
   if (!user || !goal || goal.target === null) {
     return null;
   }
@@ -57,7 +72,7 @@ export function HomeWatchGoalWidget({
   return (
     <Link
       href="/profile?tab=overview"
-      className={`block rounded-2xl border border-emerald-800/50 bg-gradient-to-r from-emerald-950/50 via-zinc-900 to-zinc-900 p-4 transition hover:border-emerald-600/70 ${className}`}
+      className={`block rounded-[22px] border border-emerald-400/30 bg-gradient-to-r from-emerald-400/[0.16] via-[rgba(16,20,26,0.62)] to-[rgba(16,20,26,0.62)] p-5 backdrop-blur-[14px] transition hover:-translate-y-0.5 hover:border-emerald-300/60 ${className}`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wide text-emerald-400">
@@ -77,7 +92,7 @@ export function HomeWatchGoalWidget({
         </span>
       </p>
       <div
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800"
+        className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"
         role="progressbar"
         aria-label={`${goal.year} watching challenge progress`}
         aria-valuemin={0}
@@ -85,8 +100,10 @@ export function HomeWatchGoalWidget({
         aria-valuenow={Math.min(goal.progress, goal.target)}
       >
         <div
-          className={`h-full rounded-full ${
-            goal.completed ? 'bg-amber-400' : 'bg-emerald-500'
+          className={`h-full rounded-full transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            goal.completed
+              ? 'bg-gradient-to-r from-amber-500 to-amber-300'
+              : 'bg-gradient-to-r from-emerald-600 to-emerald-300'
           }`}
           style={{ width: `${Math.min(100, goal.percent)}%` }}
         />

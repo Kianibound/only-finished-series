@@ -96,10 +96,12 @@ export function Filters({
   ];
 
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+    <section className="relative z-40 rounded-[22px] border border-white/10 bg-[rgba(16,20,26,0.62)] p-5 backdrop-blur-[14px] focus-within:z-50">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">Genre</span>
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
+            Genre
+          </span>
           <Dropdown
             label="Genre"
             value={genre}
@@ -109,7 +111,9 @@ export function Filters({
         </div>
 
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">Network</span>
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
+            Network
+          </span>
           <Dropdown
             label="Network"
             value={network}
@@ -119,7 +123,9 @@ export function Filters({
         </div>
 
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">Type</span>
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
+            Type
+          </span>
           <Dropdown
             label="Type"
             value={type}
@@ -129,7 +135,7 @@ export function Filters({
         </div>
 
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
             First air year
           </span>
           <Dropdown
@@ -141,7 +147,9 @@ export function Filters({
         </div>
 
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">Min rating</span>
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
+            Min rating
+          </span>
           <Dropdown
             label="Min rating"
             value={minRating}
@@ -151,7 +159,9 @@ export function Filters({
         </div>
 
         <div className="block">
-          <span className="mb-1 block text-xs text-zinc-400">Sort</span>
+          <span className="mb-1.5 block text-xs font-semibold text-zinc-400">
+            Sort
+          </span>
           <Dropdown
             label="Sort"
             value={sort}

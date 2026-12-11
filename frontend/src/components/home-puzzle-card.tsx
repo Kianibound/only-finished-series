@@ -76,7 +76,7 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
   return (
     <>
       <section
-        className={`flex flex-wrap items-center gap-4 rounded-2xl border border-amber-900/50 bg-gradient-to-r from-amber-950/50 via-amber-950/12 to-zinc-900 p-5 ${className}`}
+        className={`flex flex-wrap items-center gap-4 rounded-[22px] border border-amber-400/35 bg-gradient-to-r from-amber-400/[0.16] via-[rgba(16,20,26,0.62)] to-[rgba(16,20,26,0.62)] p-5 backdrop-blur-[14px] ${className}`}
         aria-label="Weekly puzzle"
       >
         <button
@@ -86,7 +86,7 @@ export function HomePuzzleCard({ className = '' }: HomePuzzleCardProps) {
         >
           <span
             aria-hidden="true"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-amber-500 font-extrabold text-2xl text-zinc-950"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 font-extrabold text-2xl text-amber-950 shadow-[0_10px_26px_rgba(245,181,68,0.35)]"
           >
             ?
           </span>

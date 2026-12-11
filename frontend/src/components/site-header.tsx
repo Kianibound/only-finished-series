@@ -4,12 +4,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sora } from 'next/font/google';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { SearchBox } from '@/components/search-box';
 import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
-import { Button, buttonClasses } from '@/components/ui';
 
 const sora = Sora({
   subsets: ['latin'],
@@ -30,12 +30,68 @@ function pathRequiresLogin(pathname: string): boolean {
   );
 }
 
-// One sizing recipe for every navbar button: fixed height h-11, no wrapping.
-// Suggest / Register / Log in use the shared buttonClasses; Admin Panel and
-// Profile keep their own colors (emerald pill, white pill) — only the sizing
-// is shared, so their look does not change.
-const NAV_BUTTON =
-  'inline-flex h-11 items-center justify-center whitespace-nowrap';
+// Nav items keep the h-11 touch target; the sliding glow pill (measured in
+// JS) travels behind the hovered item while its label lifts and a light
+// sweep underline draws itself (see .nav-item in globals.css).
+const NAV_ITEM =
+  'nav-item relative z-[1] inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold text-zinc-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+
+interface PillState {
+  left: number;
+  top: number;
+  width: number;
+  visible: boolean;
+}
+
+function NavWithPill({ children }: { children: ReactNode }) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const [pill, setPill] = useState<PillState>({
+    left: 0,
+    top: 0,
+    width: 0,
+    visible: false,
+  });
+
+  function movePill(event: MouseEvent<HTMLElement>) {
+    const item = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-nav-item]',
+    );
+    const nav = navRef.current;
+
+    if (!item || !nav) {
+      return;
+    }
+
+    setPill({
+      left: item.offsetLeft,
+      top: item.offsetTop + (item.offsetHeight - 40) / 2,
+      width: item.offsetWidth,
+      visible: true,
+    });
+  }
+
+  return (
+    <nav
+      ref={navRef}
+      onMouseOver={movePill}
+      onMouseLeave={() =>
+        setPill((current) => ({ ...current, visible: false }))
+      }
+      className="relative order-2 flex flex-wrap items-center gap-1 sm:order-3"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 h-10 rounded-full bg-[linear-gradient(120deg,rgba(16,185,129,0.28),rgba(52,211,153,0.12))] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.45),0_0_22px_rgba(16,185,129,0.35)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+        style={{
+          width: pill.width,
+          opacity: pill.visible ? 1 : 0,
+          transform: `translate(${pill.left}px, ${pill.top}px)`,
+        }}
+      />
+      {children}
+    </nav>
+  );
+}
 
 export function SiteHeader({
   searchQuery,
@@ -64,17 +120,17 @@ export function SiteHeader({
   }
 
   return (
-    <header className="border-b border-zinc-800">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-        <Link href="/" className="flex items-center gap-2">
+    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(9,12,16,0.72)] backdrop-blur-[16px] backdrop-saturate-150">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
+        <Link href="/" className="group flex items-center gap-2.5">
           <Image
             src="/logo.svg"
             alt=""
-            width={32}
-            height={32}
+            width={34}
+            height={34}
             unoptimized
             priority
-            className="h-8 w-8"
+            className="h-[34px] w-[34px] transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"
           />
           <span
             className={`${sora.className} text-xl font-extrabold tracking-tight sm:text-2xl`}
@@ -95,25 +151,23 @@ export function SiteHeader({
         {loading ? (
           <nav aria-hidden="true" className="flex items-center gap-3 text-sm" />
         ) : user ? (
-          <nav className="order-2 flex flex-wrap items-center gap-3 text-sm sm:order-3">
-            <Link
-              href="/suggest"
-              className={`${buttonClasses('ghost', 'md', 'emerald')} ${NAV_BUTTON}`}
-            >
-              Suggest a series
+          <NavWithPill>
+            <Link href="/suggest" data-nav-item className={NAV_ITEM}>
+              <span className="nav-lbl">Suggest a series</span>
             </Link>
             {user.role === 'ADMIN' && user.adminPanelPath ? (
               <Link
                 href={user.adminPanelPath}
-                className={`${NAV_BUTTON} rounded-lg border border-emerald-700 bg-emerald-950/40 px-4 font-medium text-emerald-300 transition hover:border-emerald-500 hover:text-emerald-200`}
+                data-nav-item
+                className={`${NAV_ITEM} text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.5)]`}
               >
-                Admin Panel
+                <span className="nav-lbl">Admin Panel</span>
               </Link>
             ) : null}
             <Link
               href="/profile"
               aria-label="Your profile"
-              className="shrink-0 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="relative z-[1] shrink-0 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               <UserAvatar
                 userId={user.id}
@@ -122,45 +176,37 @@ export function SiteHeader({
                 alt="Your avatar"
               />
             </Link>
-            <Link
-              href="/profile"
-              className={`${NAV_BUTTON} rounded-lg bg-zinc-100 px-4 font-medium text-zinc-900 transition hover:bg-white`}
-            >
-              Profile
+            <Link href="/profile" data-nav-item className={NAV_ITEM}>
+              <span className="nav-lbl">Profile</span>
             </Link>
-            <Button
-              variant="ghost"
-              size="md"
-              hoverTone="red"
+            <button
               type="button"
+              data-nav-item
               onClick={handleLogout}
               disabled={loggingOut}
-              className="h-11 whitespace-nowrap"
+              className={`${NAV_ITEM} cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              {loggingOut ? 'Logging out…' : 'Logout'}
-            </Button>
-          </nav>
+              <span className="nav-lbl">
+                {loggingOut ? 'Logging out…' : 'Logout'}
+              </span>
+            </button>
+          </NavWithPill>
         ) : (
-          <nav className="order-2 flex flex-wrap items-center gap-3 text-sm sm:order-3">
-            <Link
-              href="/suggest"
-              className={`${buttonClasses('ghost', 'md', 'emerald')} ${NAV_BUTTON}`}
-            >
-              Suggest a series
+          <NavWithPill>
+            <Link href="/suggest" data-nav-item className={NAV_ITEM}>
+              <span className="nav-lbl">Suggest a series</span>
             </Link>
-            <Link
-              href="/auth/register"
-              className={`${buttonClasses('ghost', 'md', 'emerald')} ${NAV_BUTTON}`}
-            >
-              Register
+            <Link href="/auth/register" data-nav-item className={NAV_ITEM}>
+              <span className="nav-lbl">Register</span>
             </Link>
             <Link
               href="/auth/login"
-              className={`${buttonClasses('primary', 'md')} ${NAV_BUTTON}`}
+              data-nav-item
+              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-500 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400`}
             >
-              Log in
+              <span className="nav-lbl">Log in</span>
             </Link>
-          </nav>
+          </NavWithPill>
         )}
       </div>
     </header>

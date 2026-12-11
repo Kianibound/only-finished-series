@@ -1,0 +1,158 @@
+'use client';
+
+import Image from 'next/image';
+import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import {
+  PAGE_TRANSITION_EVENT,
+  type PageTransitionRequest,
+} from '@/lib/page-transition';
+import { TMDB_BACKDROP_BASE } from '@/lib/series-api';
+
+type Phase = 'idle' | 'playing' | 'arrived' | 'leaving';
+
+/**
+ * Spotlight-iris transition overlay, mounted once in the root layout so it
+ * survives the route change and can fade out over the destination page.
+ *
+ * Flow: house lights dim, an iris opens from the click point revealing the
+ * destination backdrop (always a landscape backdrop, never a poster), the
+ * title settles, then the router navigates underneath and the overlay
+ * fades away. Navigation is never blocked: if the route does not change,
+ * a safety timer hides the overlay; reduced motion gets a simple fade.
+ */
+export function PageTransition() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [request, setRequest] = useState<PageTransitionRequest | null>(null);
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const phaseRef = useRef<Phase>('idle');
+  const startPathRef = useRef<string | null>(null);
+
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+  }, []);
+
+  const setPhaseBoth = useCallback((next: Phase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
+
+  const finish = useCallback(() => {
+    clearTimers();
+    setPhaseBoth('leaving');
+    timersRef.current.push(
+      setTimeout(() => {
+        setPhaseBoth('idle');
+        setRequest(null);
+        document.body.style.overflow = '';
+      }, 480),
+    );
+  }, [clearTimers, setPhaseBoth]);
+
+  useEffect(() => {
+    function onRequest(event: Event) {
+      const detail = (event as CustomEvent<PageTransitionRequest>).detail;
+      if (!detail || phaseRef.current !== 'idle') {
+        return;
+      }
+
+      // Claim the navigation: the caller must not also push.
+      event.preventDefault();
+      clearTimers();
+      startPathRef.current = pathname;
+      setRequest(detail);
+      setPhaseBoth('playing');
+      document.body.style.overflow = 'hidden';
+
+      const reduceMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      const navigateAt = reduceMotion ? 160 : 980;
+
+      timersRef.current.push(
+        setTimeout(() => {
+          router.push(detail.href);
+        }, navigateAt),
+      );
+      // Safety: never trap the user behind the overlay.
+      timersRef.current.push(
+        setTimeout(() => {
+          if (phaseRef.current === 'playing') {
+            finish();
+          }
+        }, 5000),
+      );
+    }
+
+    window.addEventListener(PAGE_TRANSITION_EVENT, onRequest);
+    return () => window.removeEventListener(PAGE_TRANSITION_EVENT, onRequest);
+  }, [clearTimers, finish, pathname, router, setPhaseBoth]);
+
+  // Destination rendered underneath: settle, then fade the overlay away.
+  useEffect(() => {
+    if (
+      phaseRef.current === 'playing' &&
+      startPathRef.current !== null &&
+      pathname !== startPathRef.current
+    ) {
+      setPhaseBoth('arrived');
+      timersRef.current.push(setTimeout(finish, 520));
+    }
+  }, [finish, pathname, setPhaseBoth]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  if (phase === 'idle' || request === null) {
+    return null;
+  }
+
+  const backdropUrl = request.backdropPath
+    ? `${TMDB_BACKDROP_BASE}${request.backdropPath}`
+    : '/hero.jpg';
+  const style = {
+    '--ox': `${request.originX}%`,
+    '--oy': `${request.originY}%`,
+  } as CSSProperties;
+
+  return (
+    <div
+      aria-hidden="true"
+      style={style}
+      className={`fixed inset-0 z-[200] overflow-hidden bg-[#04060a] ${
+        phase === 'playing' || phase === 'arrived' ? 'pt-play' : ''
+      } ${phase === 'arrived' ? 'pt-arrived' : ''} ${
+        phase === 'leaving' ? 'pt-leaving pointer-events-none' : ''
+      }`}
+    >
+      <Image
+        src={backdropUrl}
+        alt=""
+        fill
+        sizes="100vw"
+        className="pt-img object-cover object-[center_30%]"
+      />
+      <div className="pt-dim pointer-events-none absolute inset-0" />
+      <div
+        className="pt-ring pointer-events-none absolute h-[26px] w-[26px] rounded-full border-2 border-emerald-400/85 opacity-0 shadow-[0_0_34px_rgba(52,211,153,0.55),inset_0_0_18px_rgba(52,211,153,0.35)]"
+        style={{
+          left: `${request.originX}%`,
+          top: `${request.originY}%`,
+          marginLeft: -13,
+          marginTop: -13,
+        }}
+      />
+      <div className="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-2.5 p-6 text-center">
+        <p className="pt-kicker m-0 text-xs font-bold uppercase tracking-[0.22em] text-emerald-300 opacity-0">
+          Finished Series
+        </p>
+        <p className="pt-title m-0 text-4xl font-bold tracking-tight text-white opacity-0 [text-shadow:0_6px_34px_rgba(0,0,0,0.8)] sm:text-6xl">
+          {request.title}
+        </p>
+      </div>
+    </div>
+  );
+}

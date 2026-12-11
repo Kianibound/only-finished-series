@@ -32,7 +32,16 @@ function getCachedRails(): RailData[] | null {
   return null;
 }
 
-export function HomeRails() {
+interface HomeRailsProps {
+  /**
+   * Shifts the plain/wash alternation by one when a section above the rails
+   * is hidden (e.g. the watch-goal widget for guests), keeping the
+   * one-by-one sequence strict.
+   */
+  toneOffset?: number;
+}
+
+export function HomeRails({ toneOffset = 0 }: HomeRailsProps) {
   const [rails, setRails] = useState<RailData[]>(() => getCachedRails() ?? []);
   const [loading, setLoading] = useState(() => getCachedRails() === null);
 
@@ -100,7 +109,7 @@ export function HomeRails() {
               {Array.from({ length: 6 }, (_, cardIndex) => (
                 <Skeleton
                   key={cardIndex}
-                  className="aspect-[2/3] w-36 flex-none rounded-xl border border-zinc-800 bg-zinc-900 sm:w-44"
+                  className="aspect-[2/3] w-[172px] flex-none rounded-[18px] border border-zinc-800 bg-zinc-900 sm:w-[216px]"
                 />
               ))}
             </div>
@@ -112,12 +121,13 @@ export function HomeRails() {
 
   return (
     <div>
-      {rails.map((rail) => (
+      {rails.map((rail, railIndex) => (
         <Rail
           key={rail.key}
           title={rail.title}
           moreHref={rail.moreHref}
           series={rail.series}
+          tone={(railIndex + toneOffset) % 2 === 0 ? 'plain' : 'wash'}
         />
       ))}
     </div>

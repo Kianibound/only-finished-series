@@ -1,53 +1,182 @@
+'use client';
+
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { RandomSeriesButton } from '@/components/random-series-button';
+import {
+  navigateWithTransition,
+  transitionOrigin,
+} from '@/lib/page-transition';
+import { TMDB_BACKDROP_BASE, type SeriesSummary } from '@/lib/series-api';
+import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 
 interface HeroProps {
+  /** Top-rated finished series whose backdrops rotate behind the panel. */
+  featured: SeriesSummary[];
   genre?: string;
   type?: string;
   minRating?: string;
 }
 
-export function Hero({ genre, type, minRating }: HeroProps) {
+const ROTATE_MS = 6000;
+
+/**
+ * Ambient Theater hero: rotating full-bleed series backdrops (crossfade +
+ * slow Ken Burns drift) behind a creative glass panel. The caption bar
+ * names the current backdrop; title and progress segments are real buttons
+ * that open that series through the spotlight transition.
+ */
+export function Hero({ featured, genre, type, minRating }: HeroProps) {
+  const router = useRouter();
+  const slides = featured.filter((series) => series.backdropPath !== null);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [cycle, setCycle] = useState(0);
+
+  const activeIndex = slides.length > 0 ? index % slides.length : 0;
+  const active = slides[activeIndex] ?? null;
+
+  useEffect(() => {
+    if (paused || slides.length < 2) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setIndex((current) => current + 1);
+      setCycle((current) => current + 1);
+    }, ROTATE_MS);
+
+    return () => clearTimeout(timer);
+  }, [activeIndex, cycle, paused, slides.length]);
+
+  function goToSlide(next: number) {
+    setIndex(next);
+    setCycle((current) => current + 1);
+  }
+
+  function openSeries(series: SeriesSummary, event: MouseEvent) {
+    const href = `/series/${buildSeriesSlugFromSeries(
+      series.originalTitle,
+      series.title,
+      series.tmdbId,
+    )}`;
+    navigateWithTransition(
+      {
+        href,
+        title: series.title,
+        backdropPath: series.backdropPath,
+        ...transitionOrigin(event),
+      },
+      () => router.push(href),
+    );
+  }
+
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative h-[45vh] min-h-[320px] overflow-hidden border-b border-zinc-800 sm:h-[52vh] lg:h-[55vh]"
+      className="relative flex min-h-[560px] items-center overflow-hidden border-b border-white/10"
     >
-      {/* Slow cinematic drift: the static poster collage feels alive without
-          pulling attention from the headline. */}
-      <Image
-        src="/hero.jpg"
-        alt="Backdrops from finished series"
-        fill
-        priority
-        sizes="100vw"
-        className="hero-ken-burns object-cover object-center"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/50 to-zinc-950/10" />
-      <div className="relative mx-auto flex h-full max-w-7xl items-center px-4 py-10">
-        <div className="max-w-2xl rounded-2xl border border-white/10 bg-zinc-950/55 p-6 shadow-2xl backdrop-blur-md sm:p-8">
-          <p className="mb-2 text-sm font-medium tracking-wide text-emerald-400">
+      {slides.length > 0 ? (
+        slides.map((series, slideIndex) => (
+          <Image
+            key={series.tmdbId}
+            src={`${TMDB_BACKDROP_BASE}${series.backdropPath}`}
+            alt=""
+            fill
+            priority={slideIndex === 0}
+            sizes="100vw"
+            className={`hero-slide object-cover object-[center_30%] ${
+              slideIndex === activeIndex ? 'hero-slide-active' : ''
+            }`}
+          />
+        ))
+      ) : (
+        <Image
+          src="/hero.jpg"
+          alt="Backdrops from finished series"
+          fill
+          priority
+          sizes="100vw"
+          className="hero-ken-burns object-cover object-center"
+        />
+      )}
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,8,11,0.88)_0%,rgba(5,8,11,0.55)_46%,rgba(5,8,11,0.08)_78%),linear-gradient(0deg,#09090b_0%,transparent_34%)]" />
+
+      <div className="relative mx-auto w-full max-w-7xl px-4 py-16">
+        <div className="relative max-w-[600px] rounded-[28px] rounded-bl-md border border-emerald-300/25 bg-[rgba(16,20,26,0.62)] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_60px_rgba(16,185,129,0.14)] backdrop-blur-[18px] backdrop-saturate-125 sm:p-9">
+          <span
+            aria-hidden="true"
+            className="absolute bottom-6 left-0 top-6 w-[3px] rounded-full bg-gradient-to-b from-transparent via-emerald-400 to-transparent"
+          />
+          <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
             Finished Series
           </p>
           <h1
             id="hero-heading"
-            className="text-4xl font-bold tracking-tight sm:text-5xl"
+            className="text-4xl font-bold leading-[1.04] tracking-tight sm:text-6xl"
           >
             Only finished series
           </h1>
-          <p className="mt-3 text-base text-zinc-200 sm:text-lg">
+          <p className="mb-6 mt-4 text-base leading-relaxed text-zinc-100 sm:text-lg">
             Every show here has ended. No waiting for a next season, no
             cancelled-on-a-cliffhanger surprises.
           </p>
-          <div className="mt-5">
-            <RandomSeriesButton
-              genre={genre}
-              type={type}
-              minRating={minRating}
-            />
-          </div>
+          <RandomSeriesButton genre={genre} type={type} minRating={minRating} />
         </div>
       </div>
+
+      {active ? (
+        <div
+          className={`absolute bottom-5 right-4 z-[3] flex max-w-[calc(100%-2rem)] items-center gap-3.5 rounded-full border border-white/10 bg-[rgba(9,12,16,0.55)] py-2 pl-4 pr-2.5 text-zinc-100 backdrop-blur-md sm:right-6 ${
+            paused ? 'hero-seg-paused' : ''
+          }`}
+        >
+          <button
+            type="button"
+            onClick={(event) => openSeries(active, event)}
+            aria-label={`Open ${active.title}`}
+            className="max-w-[34vw] truncate whitespace-nowrap rounded-lg px-1 py-1 text-sm font-bold leading-tight text-white transition hover:text-emerald-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:max-w-none"
+          >
+            {active.title}
+          </button>
+          <div className="flex flex-none items-center gap-1.5">
+            {slides.map((series, slideIndex) => (
+              <button
+                key={series.tmdbId}
+                type="button"
+                onClick={() => goToSlide(slideIndex)}
+                aria-label={`Show ${series.title} backdrop`}
+                aria-current={slideIndex === activeIndex}
+                className="flex h-[26px] w-[26px] items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:w-9"
+              >
+                <span className="block h-1 w-full overflow-hidden rounded bg-white/30">
+                  {slideIndex < activeIndex ? (
+                    <span className="block h-full w-full rounded bg-emerald-300" />
+                  ) : slideIndex === activeIndex ? (
+                    <span
+                      key={cycle}
+                      className="hero-seg-fill block h-full rounded bg-emerald-300"
+                    />
+                  ) : null}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaused((current) => !current)}
+            aria-label={
+              paused ? 'Resume backdrop rotation' : 'Pause backdrop rotation'
+            }
+            aria-pressed={paused}
+            className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-white/10 text-xs text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            {paused ? '▶' : '❚❚'}
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { Hero } from '@/components/hero';
 import { HomePuzzleCard } from '@/components/home-puzzle-card';
 import { HomeWatchGoalWidget } from '@/components/home-watch-goal-widget';
 import { HomeRails } from '@/components/home-rails';
+import { SectionToneWrap } from '@/components/section-wash';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -83,6 +84,7 @@ export function HomeClient() {
   });
 
   const [genres, setGenres] = useState<Genre[]>([]);
+  const [featured, setFeatured] = useState<SeriesSummary[]>([]);
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -90,6 +92,10 @@ export function HomeClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Whether the watch-goal widget renders (logged in with a goal target).
+  // Section tones flip from the filters down when it is hidden, so the
+  // one-by-one wash/plain alternation stays strict for guests too.
+  const [goalVisible, setGoalVisible] = useState(false);
 
   // Mirror the latest list state for the scroll listener (registered once).
   useEffect(() => {
@@ -174,6 +180,28 @@ export function HomeClient() {
           setGenres([]);
         }
       });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Featured backdrops for the hero rotation and section washes. Failure
+  // is silent: the hero falls back to the static collage.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchSeries({ sort: 'rating', minVotes: 500, page: 1, limit: 12 })
+      .then((result) => {
+        if (!cancelled) {
+          setFeatured(
+            result.items
+              .filter((item) => item.backdropPath !== null)
+              .slice(0, 5),
+          );
+        }
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -440,103 +468,136 @@ export function HomeClient() {
       <SiteHeader />
 
       <Hero
+        featured={featured}
         genre={searchParams.get('genre') ?? undefined}
         type={searchParams.get('type') ?? undefined}
         minRating={searchParams.get('minRating') ?? undefined}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <HomePuzzleCard className="mb-6" />
-        <HomeWatchGoalWidget className="mb-6" />
+        <SectionToneWrap
+          tone="wash"
+          backdropPath={featured[0]?.backdropPath ?? null}
+        >
+          <HomePuzzleCard />
+        </SectionToneWrap>
 
-        <div className="mb-8">{renderFilters(true)}</div>
+        <SectionToneWrap tone="plain" className="mt-6 empty:hidden">
+          <HomeWatchGoalWidget onVisibilityChange={setGoalVisible} />
+        </SectionToneWrap>
 
-        <HomeRails />
+        <SectionToneWrap
+          tone={goalVisible ? 'wash' : 'plain'}
+          backdropPath={featured[1]?.backdropPath ?? null}
+          className="mt-6"
+        >
+          {renderFilters(true)}
+        </SectionToneWrap>
 
-        <div className="mb-6 mt-6">{renderFilters(false)}</div>
+        <HomeRails toneOffset={goalVisible ? 0 : 1} />
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <MutedText>
-            {loading ? 'Loading series…' : `${total.toLocaleString()} series`}
-          </MutedText>
-        </div>
+        <SectionToneWrap
+          tone={goalVisible ? 'wash' : 'plain'}
+          backdropPath={featured[2]?.backdropPath ?? null}
+          className="mt-6"
+        >
+          {renderFilters(false)}
+        </SectionToneWrap>
 
-        {error ? (
-          <Card
-            tone="danger"
-            padding="none"
-            className="mt-4 px-4 py-3 text-sm text-red-300"
-            role="alert"
-          >
-            <p>{error}</p>
-            <Button
-              variant="primary"
-              size="sm"
-              type="button"
-              onClick={() => {
-                setError(null);
-                void loadMore();
-              }}
-              className="mt-2"
-            >
-              Try again
-            </Button>
-          </Card>
-        ) : null}
-
-        {loading ? (
-          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {Array.from({ length: 10 }, (_, index) => (
-              <Skeleton
-                key={index}
-                className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
-              />
-            ))}
+        <SectionToneWrap
+          tone={goalVisible ? 'plain' : 'wash'}
+          backdropPath={featured[4]?.backdropPath ?? null}
+          className="mt-6"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <MutedText>
+              {loading ? 'Loading series…' : `${total.toLocaleString()} series`}
+            </MutedText>
           </div>
-        ) : series.length > 0 ? (
-          <>
+
+          {error ? (
+            <Card
+              tone="danger"
+              padding="none"
+              className="mt-4 px-4 py-3 text-sm text-red-300"
+              role="alert"
+            >
+              <p>{error}</p>
+              <Button
+                variant="primary"
+                size="sm"
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  void loadMore();
+                }}
+                className="mt-2"
+              >
+                Try again
+              </Button>
+            </Card>
+          ) : null}
+
+          {loading ? (
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {series.map((item) => (
-                <SeriesLinkCard key={item.tmdbId} series={item} />
+              {Array.from({ length: 10 }, (_, index) => (
+                <Skeleton
+                  key={index}
+                  className="aspect-[2/3] rounded-xl border border-zinc-800 bg-zinc-900"
+                />
               ))}
             </div>
+          ) : series.length > 0 ? (
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {series.map((item) => (
+                  <SeriesLinkCard key={item.tmdbId} series={item} />
+                ))}
+              </div>
 
-            <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+              <div ref={sentinelRef} aria-hidden="true" className="h-1" />
 
-            {loadingMore ? (
-              <MutedText className="mt-6 text-center">
-                Loading more series…
+              {loadingMore ? (
+                <MutedText className="mt-6 text-center">
+                  Loading more series…
+                </MutedText>
+              ) : null}
+
+              {!loadingMore && page >= totalPages && totalPages > 0 ? (
+                <p className="mt-6 text-center text-sm text-zinc-400">
+                  You have reached the end.
+                </p>
+              ) : null}
+            </>
+          ) : !error ? (
+            <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
+              <SectionTitle>No series found</SectionTitle>
+              <MutedText className="mt-2">
+                Nothing matches these filters. Try a different title, genre, or
+                network.
               </MutedText>
-            ) : null}
-
-            {!loadingMore && page >= totalPages && totalPages > 0 ? (
-              <p className="mt-6 text-center text-sm text-zinc-400">
-                You have reached the end.
-              </p>
-            ) : null}
-          </>
-        ) : !error ? (
-          <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-6 py-12 text-center">
-            <SectionTitle>No series found</SectionTitle>
-            <MutedText className="mt-2">
-              Nothing matches these filters. Try a different title, genre, or
-              network.
-            </MutedText>
-            <Button
-              variant="primary"
-              size="md"
-              type="button"
-              onClick={handleReset}
-              className="mt-4"
-            >
-              Clear filters
-            </Button>
-          </div>
-        ) : null}
+              <Button
+                variant="primary"
+                size="md"
+                type="button"
+                onClick={handleReset}
+                className="mt-4"
+              >
+                Clear filters
+              </Button>
+            </div>
+          ) : null}
+        </SectionToneWrap>
       </main>
 
-      <div className="pb-24 sm:pb-0">
-        <TmdbAttribution />
+      <div className="mx-auto max-w-7xl px-4 pb-24 sm:pb-8">
+        <SectionToneWrap
+          tone={goalVisible ? 'wash' : 'plain'}
+          backdropPath={featured[3]?.backdropPath ?? null}
+          className="mt-6"
+        >
+          <TmdbAttribution />
+        </SectionToneWrap>
       </div>
 
       <BackToTop />

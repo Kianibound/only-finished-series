@@ -1,7 +1,7 @@
 import { MutedText } from '@/components/ui';
 export function TmdbAttribution() {
   return (
-    <footer className="border-t border-zinc-800">
+    <footer className="border-t border-white/5 bg-white/[0.025]">
       <MutedText
         size="xs"
         as="div"

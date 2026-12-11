@@ -42,7 +42,7 @@ export function BookmarkButton({
 
   const position =
     variant === 'detail'
-      ? 'inline-flex h-10 w-10 items-center justify-center rounded-lg border transition'
+      ? 'relative inline-flex h-10 w-10 items-center justify-center rounded-lg border transition'
       : 'absolute left-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition';
 
   const tone =
@@ -51,7 +51,7 @@ export function BookmarkButton({
         ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
         : 'border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-white'
       : saved
-        ? 'border-emerald-400/60 bg-emerald-600 text-white'
+        ? 'border-emerald-300/70 bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_6px_18px_rgba(16,185,129,0.45)]'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75';
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
@@ -73,7 +73,7 @@ export function BookmarkButton({
     try {
       await toggle(tmdbId);
       setPop(true);
-      window.setTimeout(() => setPop(false), 340);
+      window.setTimeout(() => setPop(false), 560);
     } catch {
       // The shared store keeps the previous state; nothing else to do here.
     } finally {
@@ -92,7 +92,17 @@ export function BookmarkButton({
         title={saved ? 'Remove from watchlist' : 'Add to watchlist'}
         className={`${position} ${tone} disabled:cursor-wait`}
       >
-        <span className={pop ? 'bookmark-pop inline-flex' : 'inline-flex'}>
+        {pop ? (
+          <span
+            aria-hidden="true"
+            className="icon-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-300/80"
+          />
+        ) : null}
+        <span
+          className={
+            pop ? 'bookmark-pop relative inline-flex' : 'relative inline-flex'
+          }
+        >
           <BookmarkIcon filled={saved} />
         </span>
       </button>

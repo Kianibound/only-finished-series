@@ -8,6 +8,10 @@ import {
   TMDB_POSTER_BASE,
   type SeriesSummary,
 } from '@/lib/series-api';
+import {
+  navigateWithTransition,
+  transitionOrigin,
+} from '@/lib/page-transition';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { MutedText } from '@/components/ui';
 
@@ -65,6 +69,28 @@ export function SearchBox({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [userTyping, setUserTyping] = useState(false);
   const requestToken = useRef(0);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+
+  useEffect(() => {
+    if (value) {
+      return undefined;
+    }
+
+    const timer = setInterval(() => {
+      setPlaceholderIndex((current) => current + 1);
+    }, 3500);
+
+    return () => clearInterval(timer);
+  }, [value]);
+
+  const placeholderExamples = [
+    'Search series…',
+    'Try “Breaking Bad”…',
+    'Try “Chernobyl”…',
+    'Try “Dark”…',
+  ];
+  const placeholder =
+    placeholderExamples[placeholderIndex % placeholderExamples.length];
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -144,26 +170,36 @@ export function SearchBox({
     onSearch('');
   }
 
-  function pickSuggestion(series: SeriesSummary) {
+  function pickSuggestion(
+    series: SeriesSummary,
+    event?: { clientX: number; clientY: number },
+  ) {
     setOpen(false);
-    router.push(
-      `/series/${buildSeriesSlugFromSeries(
-        series.originalTitle,
-        series.title,
-        series.tmdbId,
-      )}`,
+    const href = `/series/${buildSeriesSlugFromSeries(
+      series.originalTitle,
+      series.title,
+      series.tmdbId,
+    )}`;
+    navigateWithTransition(
+      {
+        href,
+        title: series.title,
+        backdropPath: series.backdropPath,
+        ...(event ? transitionOrigin(event) : { originX: 50, originY: 50 }),
+      },
+      () => router.push(href),
     );
   }
 
   return (
-    <div ref={wrapperRef} className={`relative ${className}`}>
+    <div ref={wrapperRef} className={`group relative ${className}`}>
       <form
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
-        className="flex items-center rounded-lg border border-zinc-700 bg-zinc-950 focus-within:border-emerald-500"
+        className="flex items-center rounded-[14px] border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow] duration-300 focus-within:border-emerald-400 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.22)]"
       >
         <input
           type="text"
@@ -213,9 +249,9 @@ export function SearchBox({
               pickSuggestion(suggestions[activeIndex]);
             }
           }}
-          placeholder="Search series…"
+          placeholder={placeholder}
           aria-label="Search series"
-          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
+          className="min-w-0 flex-1 bg-transparent py-2.5 pl-4 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
         />
 
         {value ? (
@@ -232,24 +268,25 @@ export function SearchBox({
         <button
           type="submit"
           aria-label="Search"
-          className="cursor-pointer rounded-r-lg px-3 py-2 text-zinc-300 transition hover:text-white"
+          className="cursor-pointer rounded-r-[14px] px-3 py-2 text-emerald-100/80 transition duration-300 hover:text-white group-focus-within:rotate-[-8deg] group-focus-within:text-emerald-300"
         >
           <MagnifierIcon />
         </button>
       </form>
 
       {showSuggestions ? (
-        <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
+        <ul className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(14,19,25,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl">
           {suggestions.map((series, index) => (
             <li key={series.tmdbId}>
               <button
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => pickSuggestion(series)}
-                className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-sm transition ${
+                onClick={(event) => pickSuggestion(series, event)}
+                style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
+                className={`suggest-item flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-2.5 py-2 text-left text-sm transition ${
                   index === activeIndex
-                    ? 'bg-zinc-800 text-white'
-                    : 'text-zinc-200 hover:bg-zinc-800'
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-zinc-200 hover:bg-white/[0.07]'
                 }`}
               >
                 <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
