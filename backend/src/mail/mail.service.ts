@@ -1,58 +1,80 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createTransport } from 'nodemailer';
-import type { Transporter } from 'nodemailer';
 
 export interface SendMailOptions {
   to: string;
   subject: string;
   text: string;
+  replyTo?: string;
+}
+
+interface AppsScriptResponse {
+  ok?: boolean;
+  error?: string;
 }
 
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private readonly transporter: Transporter | null;
+  private readonly appsScriptUrl: string;
+  private readonly appsScriptSecret: string;
 
   constructor(private readonly configService: ConfigService) {
-    const host = this.get('SMTP_HOST');
-    const user = this.get('SMTP_USER');
-    const pass = this.get('SMTP_PASS');
+    this.appsScriptUrl = this.get('APPS_SCRIPT_URL');
+    this.appsScriptSecret = this.get('APPS_SCRIPT_SECRET');
 
-    if (!host || !user || !pass) {
+    if (!this.appsScriptUrl || !this.appsScriptSecret) {
       this.logger.warn(
-        'Mail is not configured (SMTP_HOST/SMTP_USER/SMTP_PASS missing); outgoing mail will be skipped.',
+        'Mail is not configured (APPS_SCRIPT_URL/APPS_SCRIPT_SECRET missing); outgoing mail will be skipped.',
       );
-      this.transporter = null;
-      return;
     }
-
-    this.transporter = createTransport({
-      host,
-      port: Number(this.get('SMTP_PORT') || 587),
-      secure: false,
-      auth: { user, pass },
-    });
   }
 
   isEnabled(): boolean {
-    return this.transporter !== null;
+    return Boolean(this.appsScriptUrl && this.appsScriptSecret);
   }
 
   async sendMail(options: SendMailOptions): Promise<void> {
-    if (!this.transporter) {
+    if (!this.isEnabled()) {
       this.logger.warn(
         `Mail is not configured; skipping email to ${options.to}.`,
       );
       return;
     }
 
-    await this.transporter.sendMail({
-      from: this.get('SMTP_USER'),
-      to: options.to,
-      subject: options.subject,
-      text: options.text,
-    });
+    let response: Response;
+    try {
+      response = await fetch(this.appsScriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret: this.appsScriptSecret,
+          to: options.to,
+          subject: options.subject,
+          text: options.text,
+          fromName: 'Only Finished Series',
+          ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      throw new Error(
+        `Apps Script mail request failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+
+    const body = (await response
+      .json()
+      .catch(() => null)) as AppsScriptResponse | null;
+
+    if (!response.ok || body?.ok !== true) {
+      const detail = body?.error ? `: ${body.error}` : '';
+      throw new Error(
+        `Apps Script mail request failed with status ${response.status}${detail}`,
+      );
+    }
   }
 
   private get(key: string): string {

@@ -221,6 +221,7 @@ export class SuggestionsService {
           to: adminEmail,
           subject: `New series suggestion: ${nameTitle}`,
           text: lines.join('\n'),
+          replyTo: dto.email,
         });
       } catch (error) {
         this.logger.error(
