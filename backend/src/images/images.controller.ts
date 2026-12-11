@@ -43,6 +43,11 @@ export class ImagesController {
       throw new BadRequestException('Invalid image request');
     }
 
+    // Helmet defaults Cross-Origin-Resource-Policy to same-origin,
+    // which blocks the frontend (different origin) from embedding
+    // these images. They are public TMDB artwork, so allow embedding.
+    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+
     const format = negotiateFormat(accept);
 
     let image;

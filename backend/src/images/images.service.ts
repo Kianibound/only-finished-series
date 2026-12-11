@@ -55,10 +55,10 @@ export class ImagesService {
       ? resolve(configured)
       : resolve(process.cwd(), '.cache', 'images');
     const maxMb = Number(
-      configService.get<string>('IMAGE_CACHE_MAX_MB') ?? 2048,
+      configService.get<string>('IMAGE_CACHE_MAX_MB') ?? 512,
     );
     this.maxCacheBytes =
-      (Number.isFinite(maxMb) && maxMb > 0 ? maxMb : 2048) * 1024 * 1024;
+      (Number.isFinite(maxMb) && maxMb > 0 ? maxMb : 512) * 1024 * 1024;
   }
 
   async getImage(
