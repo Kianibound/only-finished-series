@@ -62,6 +62,7 @@ export class MailService {
         `Apps Script mail request failed: ${
           error instanceof Error ? error.message : String(error)
         }`,
+        { cause: error },
       );
     }
 
