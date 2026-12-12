@@ -384,10 +384,13 @@ export default async function SeriesDetailPage({
         ) : null}
 
         <Reveal className="mt-11">
-          <div className="grid items-start gap-10 lg:grid-cols-2">
+          <div className="grid items-start gap-10 lg:grid-cols-12">
             {series.trailer ||
             (series.trailers && series.trailers.length > 0) ? (
-              <section aria-labelledby="trailer-heading">
+              <section
+                aria-labelledby="trailer-heading"
+                className="lg:col-span-5"
+              >
                 <h2
                   id="trailer-heading"
                   className="text-[23px] font-extrabold tracking-tight"
@@ -409,7 +412,15 @@ export default async function SeriesDetailPage({
               </section>
             ) : null}
 
-            <section aria-labelledby="seasons-heading">
+            <section
+              aria-labelledby="seasons-heading"
+              className={
+                series.trailer ||
+                (series.trailers && series.trailers.length > 0)
+                  ? 'lg:col-span-7'
+                  : 'lg:col-span-12'
+              }
+            >
               <h2
                 id="seasons-heading"
                 className="text-[23px] font-extrabold tracking-tight"

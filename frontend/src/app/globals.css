@@ -1010,9 +1010,9 @@ button > svg {
 }
 
 .btn-icon-c1a-on {
-  border-color: #b8cdc2;
-  background: rgba(143, 227, 182, 0.12);
-  color: #8fe3b6;
+  border-color: #3ddc84;
+  background: linear-gradient(145deg, #5cf2a0, #22c55e);
+  color: #052e16;
 }
 
 @media (prefers-reduced-motion: reduce) {
