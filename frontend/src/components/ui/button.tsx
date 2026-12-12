@@ -6,7 +6,7 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 export type ButtonHoverTone = 'zinc' | 'emerald' | 'red' | 'amber';
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400',
+  primary: 'bg-emerald-300 text-emerald-950 hover:bg-emerald-200',
   danger: 'bg-red-600 text-white hover:bg-red-500',
   warning: 'bg-amber-500 text-zinc-950 hover:bg-amber-400',
   ghost: 'border border-zinc-700 text-zinc-200',

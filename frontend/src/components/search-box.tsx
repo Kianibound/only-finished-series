@@ -194,14 +194,17 @@ export function SearchBox({
   }
 
   return (
-    <div ref={wrapperRef} className={`group relative ${className}`}>
+    <div
+      ref={wrapperRef}
+      className={`group relative transition-[max-width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] focus-within:sm:max-w-xl ${className}`}
+    >
       <form
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
-        className="flex items-center rounded-[14px] border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow] duration-300 focus-within:border-emerald-400 focus-within:shadow-[0_0_0_3px_rgba(135,169,149,0.22)]"
+        className="flex items-center rounded-full border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow,background-color] duration-300 focus-within:border-emerald-300 focus-within:bg-white/[0.09] focus-within:shadow-[0_0_0_3px_rgba(184,205,194,0.28),0_12px_34px_-12px_rgba(135,169,149,0.55)]"
       >
         <input
           type="text"
@@ -253,7 +256,7 @@ export function SearchBox({
           }}
           placeholder={placeholder}
           aria-label="Search series"
-          className="min-w-0 flex-1 bg-transparent py-2.5 pl-4 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
+          className="min-w-0 flex-1 bg-transparent py-2.5 pl-5 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-400"
         />
 
         {value ? (
@@ -270,14 +273,14 @@ export function SearchBox({
         <button
           type="submit"
           aria-label="Search"
-          className="cursor-pointer rounded-r-[14px] px-3 py-2 text-emerald-100/80 transition duration-300 hover:text-white group-focus-within:rotate-[-8deg] group-focus-within:text-emerald-300"
+          className="mr-1 cursor-pointer rounded-full px-3 py-2 text-emerald-100/80 transition duration-300 hover:text-white group-focus-within:-rotate-12 group-focus-within:scale-110 group-focus-within:text-emerald-300"
         >
           <MagnifierIcon />
         </button>
       </form>
 
       {showSuggestions ? (
-        <ul className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(14,19,25,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+        <ul className="thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(20,24,23,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl">
           {suggestions.map((series, index) => (
             <li key={series.tmdbId}>
               <button

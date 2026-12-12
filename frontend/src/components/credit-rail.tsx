@@ -89,14 +89,17 @@ export function CreditRail({ credits }: CreditRailProps) {
         })}
       </div>
 
-      <ul className="mt-4 flex flex-wrap gap-2">
+      <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {credits.map((credit) => (
           <li
             key={`${credit.role}-${credit.name}-${credit.character ?? ''}`}
-            className="flex flex-[1_1_248px] items-center justify-between gap-3.5 rounded-full border border-zinc-800 bg-white/[0.04] px-3.5 py-2.5 text-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:border-emerald-300"
+            title={`${credit.name} — ${creditRole(credit)}`}
+            className="flex h-[60px] min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-zinc-800 bg-white/[0.04] px-4 text-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:border-emerald-300"
           >
-            <span className="font-semibold text-zinc-100">{credit.name}</span>
-            <span className="text-right text-zinc-400">
+            <span className="min-w-0 flex-1 truncate font-semibold text-zinc-100">
+              {credit.name}
+            </span>
+            <span className="min-w-0 max-w-[52%] flex-none truncate text-right text-zinc-400">
               {creditRole(credit)}
             </span>
           </li>

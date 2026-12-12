@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { LoginModal } from '@/components/login-modal';
@@ -15,6 +16,10 @@ interface WatchedButtonProps {
   fullWidth?: boolean;
   showFlag?: boolean;
   onWatched?: () => void;
+}
+
+function subscribeToNothing(): () => void {
+  return () => {};
 }
 
 function stop(event: MouseEvent<HTMLElement>): void {
@@ -83,6 +88,11 @@ export function WatchedButton({
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [choice, setChoice] = useState<'just' | 'before'>('just');
+  const isClient = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
   const watched = user ? isWatched(tmdbId) : false;
   const fresh = user ? isFresh(tmdbId) : null;
 
@@ -98,15 +108,15 @@ export function WatchedButton({
   const tone =
     variant === 'card' || variant === 'compact'
       ? watched
-        ? 'border-sky-300/70 bg-gradient-to-br from-sky-400 to-sky-600 text-sky-950 shadow-[0_6px_18px_rgba(165,131,184,0.45)]'
+        ? 'glossy-fill'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75'
       : variant === 'detail'
         ? watched
-          ? 'border-transparent bg-emerald-500 text-emerald-950'
-          : 'border-white/15 bg-zinc-950/40 text-zinc-100 hover:border-emerald-300'
+          ? 'glossy-fill'
+          : 'glossy-outline hover:brightness-125'
         : watched
-          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-          : 'border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-white';
+          ? 'glossy-fill'
+          : 'border-zinc-700 text-zinc-300 hover:border-emerald-300 hover:text-white';
 
   const label = watched ? 'Remove from watched' : 'Mark as watched';
   const showsText = variant === 'chip';
@@ -236,7 +246,7 @@ export function WatchedButton({
       {pop && (variant === 'card' || variant === 'compact') ? (
         <span
           aria-hidden="true"
-          className="icon-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-sky-300/80"
+          className="icon-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-300/80"
         />
       ) : null}
       <span
@@ -339,7 +349,7 @@ export function WatchedButton({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center motion-reduce:hidden"
         >
-          <span className="watched-pop inline-flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-emerald-950 shadow-2xl shadow-emerald-950/70 ring-4 ring-emerald-400/40 sm:h-24 sm:w-24">
+          <span className="watched-pop glossy-fill inline-flex h-20 w-20 items-center justify-center rounded-full ring-4 ring-emerald-300/40 sm:h-24 sm:w-24">
             <BigCheck />
           </span>
         </span>
@@ -395,92 +405,99 @@ export function WatchedButton({
         </div>
       ) : null}
 
-      {choiceOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
-          onClick={(event) => {
-            stop(event);
-            setChoiceOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mark as watched"
-            className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3 className="text-xl font-extrabold tracking-tight text-zinc-100">
-              Mark as watched
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
-              Add it to your watched list? You can score the whole run, ending
-              included.
-            </p>
+      {choiceOpen && isClient
+        ? createPortal(
             <div
-              className="mt-5 grid gap-2.5"
-              role="radiogroup"
-              aria-label="When did you watch it?"
+              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+              onClick={(event) => {
+                stop(event);
+                setChoiceOpen(false);
+              }}
             >
-              {(
-                [
-                  ['just', 'Just watched', 'Finished it recently'],
-                  ['before', 'Watched before', 'Saw it earlier'],
-                ] as const
-              ).map(([value, title, hint]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice === value}
-                  onClick={(event) => {
-                    stop(event);
-                    setChoice(value);
-                  }}
-                  className={`flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200 ease-out hover:-translate-y-0.5 ${
-                    choice === value
-                      ? 'border-emerald-300 bg-emerald-300/15'
-                      : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
-                  }`}
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Mark as watched"
+                className="modal-panel modal-in w-full max-w-[560px] p-6"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <h3 className="text-xl font-extrabold tracking-tight text-zinc-100">
+                  Mark as watched
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                  Add it to your watched list? You can score the whole run,
+                  ending included.
+                </p>
+                <div
+                  className="mt-5 grid gap-2.5 sm:grid-cols-2"
+                  role="radiogroup"
+                  aria-label="When did you watch it?"
                 >
-                  <EyeIcon active={choice === value} large />
-                  <span>
-                    <b className="block text-[15px] text-zinc-100">{title}</b>
-                    <span className="text-[13px] text-zinc-400">{hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-              <Button
-                variant="ghost"
-                size="md"
-                type="button"
-                onClick={(event) => {
-                  stop(event);
-                  setChoiceOpen(false);
-                }}
-                disabled={busy}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                type="button"
-                disabled={busy}
-                onClick={(event) => {
-                  stop(event);
-                  setChoiceOpen(false);
-                  void performToggle(choice === 'just');
-                }}
-              >
-                Save
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                  {(
+                    [
+                      ['just', 'Just watched', 'Finished it recently'],
+                      ['before', 'Watched before', 'Saw it earlier'],
+                    ] as const
+                  ).map(([value, title, hint]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={choice === value}
+                      onClick={(event) => {
+                        stop(event);
+                        setChoice(value);
+                      }}
+                      className={`flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200 ease-out hover:-translate-y-0.5 ${
+                        choice === value
+                          ? 'border-emerald-300 bg-emerald-300/15'
+                          : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
+                      }`}
+                    >
+                      <EyeIcon active={choice === value} large />
+                      <span>
+                        <b className="block text-[15px] text-zinc-100">
+                          {title}
+                        </b>
+                        <span className="text-[13px] text-zinc-400">
+                          {hint}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    type="button"
+                    onClick={(event) => {
+                      stop(event);
+                      setChoiceOpen(false);
+                    }}
+                    disabled={busy}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    type="button"
+                    disabled={busy}
+                    onClick={(event) => {
+                      stop(event);
+                      setChoiceOpen(false);
+                      void performToggle(choice === 'just');
+                    }}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {/*
         The modal renders inside the series card link. Its dialog stops the

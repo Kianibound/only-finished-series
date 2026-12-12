@@ -117,7 +117,7 @@ export function TrailerPlayer({
         <span className="absolute inset-0 bg-zinc-900" aria-hidden="true" />
       )}
       <span className="absolute inset-0 grid place-items-center">
-        <span className="grid h-[68px] w-[68px] place-items-center rounded-full bg-emerald-500 text-emerald-950 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition duration-200 ease-out group-hover:scale-[1.09] group-active:scale-95">
+        <span className="glossy-fill grid h-[68px] w-[68px] place-items-center rounded-full transition duration-200 ease-out group-hover:scale-[1.09] group-active:scale-95">
           <svg
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -184,14 +184,18 @@ export function TrailerPlayer({
       {block}
       {createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm"
+          className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
           onClick={() => setOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="detail-reveal w-full max-w-3xl"
+            className="modal-in w-full"
+            style={{
+              maxWidth:
+                'min(56rem, calc(100vw - 2rem), max(16rem, calc((100dvh - 9.5rem) * 16 / 9)))',
+            }}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 pb-2">
@@ -215,12 +219,38 @@ export function TrailerPlayer({
                 key={current.key}
                 src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
                   current.key,
-                )}?autoplay=1&rel=0`}
+                )}?autoplay=1&rel=0&playsinline=1`}
                 title={currentLabel}
                 className="h-full w-full"
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                 allowFullScreen
               />
+            </div>
+
+            <div className="flex justify-end pt-2.5">
+              <a
+                href={`https://www.youtube.com/watch?v=${encodeURIComponent(
+                  current.key,
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-[13px] font-semibold text-zinc-100 transition duration-200 ease-out hover:-translate-y-px hover:border-emerald-300 hover:text-emerald-300"
+              >
+                Watch on YouTube
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+              </a>
             </div>
           </div>
         </div>,

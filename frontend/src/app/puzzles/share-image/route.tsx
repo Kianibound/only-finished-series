@@ -96,7 +96,7 @@ function LogoMark({ size }: { size: number }) {
         y1="16"
         x2="17"
         y2="5"
-        stroke="#10b981"
+        stroke="#b8cdc2"
         strokeWidth="3.5"
         strokeLinecap="round"
       />
@@ -105,12 +105,12 @@ function LogoMark({ size }: { size: number }) {
         y1="16"
         x2="47"
         y2="5"
-        stroke="#10b981"
+        stroke="#b8cdc2"
         strokeWidth="3.5"
         strokeLinecap="round"
       />
-      <circle cx="17" cy="5" r="2.2" fill="#10b981" />
-      <circle cx="47" cy="5" r="2.2" fill="#10b981" />
+      <circle cx="17" cy="5" r="2.2" fill="#b8cdc2" />
+      <circle cx="47" cy="5" r="2.2" fill="#b8cdc2" />
       <rect
         x="8"
         y="16"
@@ -118,7 +118,7 @@ function LogoMark({ size }: { size: number }) {
         height="32"
         rx="9"
         fill="none"
-        stroke="#10b981"
+        stroke="#b8cdc2"
         strokeWidth="5"
       />
       <path
@@ -134,7 +134,7 @@ function LogoMark({ size }: { size: number }) {
         y1="48"
         x2="32"
         y2="54"
-        stroke="#10b981"
+        stroke="#b8cdc2"
         strokeWidth="4"
         strokeLinecap="round"
       />
@@ -143,7 +143,7 @@ function LogoMark({ size }: { size: number }) {
         y1="56"
         x2="40"
         y2="56"
-        stroke="#10b981"
+        stroke="#b8cdc2"
         strokeWidth="4.5"
         strokeLinecap="round"
       />

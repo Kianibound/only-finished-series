@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#18181b"/>
-  <line x1="26" y1="17" x2="18" y2="7" stroke="#10b981" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="38" y1="17" x2="46" y2="7" stroke="#10b981" stroke-width="3.5" stroke-linecap="round"/>
-  <circle cx="18" cy="7" r="2.2" fill="#10b981"/>
-  <circle cx="46" cy="7" r="2.2" fill="#10b981"/>
-  <rect x="10" y="17" width="44" height="30" rx="8" fill="none" stroke="#10b981" stroke-width="5"/>
-  <path d="M21 32 L28 39 L43 24" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="32" y1="47" x2="32" y2="52" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
-  <line x1="25" y1="54" x2="39" y2="54" stroke="#10b981" stroke-width="4.5" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="14" fill="#141817"/>
+  <line x1="26" y1="17" x2="18" y2="7" stroke="#b8cdc2" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="38" y1="17" x2="46" y2="7" stroke="#b8cdc2" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="18" cy="7" r="2.2" fill="#b8cdc2"/>
+  <circle cx="46" cy="7" r="2.2" fill="#b8cdc2"/>
+  <rect x="10" y="17" width="44" height="30" rx="8" fill="none" stroke="#b8cdc2" stroke-width="5"/>
+  <path d="M21 32 L28 39 L43 24" fill="none" stroke="#eef3f1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="47" x2="32" y2="52" stroke="#b8cdc2" stroke-width="4" stroke-linecap="round"/>
+  <line x1="25" y1="54" x2="39" y2="54" stroke="#b8cdc2" stroke-width="4.5" stroke-linecap="round"/>
 </svg>

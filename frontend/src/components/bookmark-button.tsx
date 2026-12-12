@@ -54,10 +54,10 @@ export function BookmarkButton({
   const tone =
     variant === 'detail'
       ? saved
-        ? 'border-transparent bg-emerald-500 text-emerald-950'
-        : 'border-white/15 bg-zinc-950/40 text-zinc-100 hover:border-emerald-300'
+        ? 'glossy-fill'
+        : 'glossy-outline hover:brightness-125'
       : saved
-        ? 'border-emerald-300/70 bg-gradient-to-br from-emerald-400 to-emerald-600 text-emerald-950 shadow-[0_6px_18px_rgba(135,169,149,0.45)]'
+        ? 'glossy-fill'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75';
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {

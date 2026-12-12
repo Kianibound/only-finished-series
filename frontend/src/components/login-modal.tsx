@@ -60,7 +60,7 @@ export function LoginModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+      className={`modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm transition-opacity duration-200 ease-out ${
         open ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
       onClick={onClose}
@@ -71,7 +71,7 @@ export function LoginModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl transition duration-200 ease-out ${
+        className={`modal-panel relative w-full max-w-md p-6 transition duration-200 ease-out ${
           open
             ? 'translate-y-0 scale-100 opacity-100'
             : 'translate-y-2 scale-95 opacity-0'

@@ -136,7 +136,7 @@ export function PageTransition() {
     <div
       aria-hidden="true"
       style={style}
-      className={`fixed inset-0 z-[200] overflow-hidden bg-[#04060a] ${
+      className={`fixed inset-0 z-[200] overflow-hidden bg-[#0e1110] ${
         phase === 'playing' || phase === 'arrived' ? 'pt-play' : ''
       } ${phase === 'arrived' ? 'pt-arrived' : ''} ${
         phase === 'leaving' ? 'pt-leaving pointer-events-none' : ''

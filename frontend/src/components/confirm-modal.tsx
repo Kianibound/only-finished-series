@@ -1,7 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, MutedText, SectionTitle } from '@/components/ui';
+
+function subscribeToNothing(): () => void {
+  return () => {};
+}
 
 interface ConfirmModalProps {
   open: boolean;
@@ -28,6 +33,11 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const isClient = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!open) {
@@ -47,9 +57,13 @@ export function ConfirmModal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onCancel]);
 
-  return (
+  if (!isClient) {
+    return null;
+  }
+
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+      className={`modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity duration-200 ease-out ${
         open ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
       onClick={onCancel}
@@ -60,7 +74,7 @@ export function ConfirmModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl transition duration-200 ease-out ${
+        className={`modal-panel w-full max-w-md p-6 transition duration-200 ease-out ${
           open
             ? 'translate-y-0 scale-100 opacity-100'
             : 'translate-y-2 scale-95 opacity-0'
@@ -94,6 +108,7 @@ export function ConfirmModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

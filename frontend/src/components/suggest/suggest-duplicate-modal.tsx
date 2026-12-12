@@ -69,14 +69,14 @@ export function SuggestDuplicateModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm"
+      className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
+        className="modal-panel modal-in relative w-full max-w-md p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <ModalCloseButton

@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError } from '@/lib/api-client';
 import {
   createReport,
@@ -42,6 +49,10 @@ const REASON_OPTIONS: {
   },
 ];
 
+function subscribeToNothing(): () => void {
+  return () => {};
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -70,6 +81,11 @@ export function ReportNotFinishedButton({
   const titleId = useId();
   const emailId = useId();
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const isClient = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!user) {
@@ -175,183 +191,194 @@ export function ReportNotFinishedButton({
         {isReported ? "Reported — we're checking it" : 'Report not finished'}
       </button>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6 backdrop-blur-sm"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            className="detail-reveal w-full max-w-[480px] rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h3
-                id={titleId}
-                className="text-xl font-extrabold tracking-tight text-zinc-100"
+      {open && isClient
+        ? createPortal(
+            <div
+              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+              onClick={() => setOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                className="modal-panel modal-in w-full max-w-[760px] p-5 sm:p-6"
+                onClick={(event) => event.stopPropagation()}
               >
-                {sent ? 'Thanks — report received' : 'Report not finished'}
-              </h3>
-              <ModalCloseButton
-                ref={closeRef}
-                onClick={() => setOpen(false)}
-                label="Close report"
-              />
-            </div>
-
-            {sent ? (
-              <div className="px-1 pb-1 pt-2 text-center">
-                <span className="tag-in mx-auto mb-4 grid h-[62px] w-[62px] place-items-center rounded-full border border-emerald-300 bg-emerald-300/15 text-emerald-300">
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    className="h-7 w-7"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2.4}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                <div className="flex items-start justify-between gap-3">
+                  <h3
+                    id={titleId}
+                    className="text-xl font-extrabold tracking-tight text-zinc-100"
                   >
-                    <path d="m5 12.5 4.5 4.5L19 7" />
-                  </svg>
-                </span>
-                <p className="text-sm leading-6 text-zinc-400">
-                  Your report will be reviewed. We&rsquo;ll verify the claim
-                  against TMDB, TVmaze and IMDb, and an admin will check it
-                  before anything changes. If we need more detail, we&rsquo;ll
-                  email you.
-                </p>
-                <div className="mt-5 flex justify-end">
-                  <Button
-                    variant="primary"
-                    size="md"
-                    type="button"
+                    {sent ? 'Thanks — report received' : 'Report not finished'}
+                  </h3>
+                  <ModalCloseButton
+                    ref={closeRef}
                     onClick={() => setOpen(false)}
-                  >
-                    Close
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  What makes you think {title ?? 'this series'} is not actually
-                  finished? Pick the closest reason — we verify the claim
-                  against TMDB, TVmaze and IMDb, and an admin reviews it before
-                  anything is hidden.
-                </p>
-
-                <div
-                  className="mt-[18px] grid gap-2.5"
-                  role="radiogroup"
-                  aria-label="Report reason"
-                >
-                  {REASON_OPTIONS.map((option) => {
-                    const selected = reason === option.value;
-
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setReason(option.value)}
-                        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition duration-150 ease-out hover:-translate-y-px ${
-                          selected
-                            ? 'border-emerald-300 bg-emerald-300/15'
-                            : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`grid h-[18px] w-[18px] flex-none place-items-center rounded-full border-2 ${
-                            selected ? 'border-emerald-300' : 'border-zinc-600'
-                          }`}
-                        >
-                          {selected ? (
-                            <span className="h-2 w-2 rounded-full bg-emerald-300" />
-                          ) : null}
-                        </span>
-                        <span>
-                          <b className="block text-[14.5px] text-zinc-100">
-                            {option.title}
-                          </b>
-                          <span className="mt-0.5 block text-[12.5px] leading-[1.45] text-zinc-400">
-                            {option.hint}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-4">
-                  <Label htmlFor={emailId}>
-                    Your email <span aria-hidden="true">*</span>
-                  </Label>
-                  <Input
-                    id={emailId}
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    onBlur={() => setEmailTouched(true)}
-                    aria-invalid={emailTouched && !emailValid}
-                    aria-describedby={`${emailId}-help`}
-                    className="h-[46px]"
+                    label="Close report"
                   />
-                  {emailTouched && !emailValid ? (
-                    <p
-                      className="mt-1.5 text-[12.5px] text-red-300"
-                      role="alert"
-                    >
-                      Enter a valid email so we can follow up if needed.
-                    </p>
-                  ) : (
-                    <p
-                      id={`${emailId}-help`}
-                      className="mt-1.5 text-[12.5px] leading-[1.45] text-zinc-400"
-                    >
-                      Only used if we need more detail about this report.
-                    </p>
-                  )}
                 </div>
 
-                {error ? (
-                  <p className="mt-3 text-sm text-red-300" role="alert">
-                    {error}
-                  </p>
-                ) : null}
+                {sent ? (
+                  <div className="px-1 pb-1 pt-2 text-center">
+                    <span className="tag-in mx-auto mb-4 grid h-[62px] w-[62px] place-items-center rounded-full border border-emerald-300 bg-emerald-300/15 text-emerald-300">
+                      <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        className="h-7 w-7"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.4}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m5 12.5 4.5 4.5L19 7" />
+                      </svg>
+                    </span>
+                    <p className="text-sm leading-6 text-zinc-400">
+                      Your report will be reviewed. We&rsquo;ll verify the claim
+                      against TMDB, TVmaze and IMDb, and an admin will check it
+                      before anything changes. If we need more detail,
+                      we&rsquo;ll email you.
+                    </p>
+                    <div className="mt-5 flex justify-end">
+                      <Button
+                        variant="primary"
+                        size="md"
+                        type="button"
+                        onClick={() => setOpen(false)}
+                      >
+                        Close
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="mt-1.5 text-[13px] leading-5 text-zinc-400">
+                      What makes you think {title ?? 'this series'} is not
+                      actually finished? Pick the closest reason — we verify the
+                      claim against TMDB, TVmaze and IMDb, and an admin reviews
+                      it before anything is hidden.
+                    </p>
 
-                <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    disabled={busy}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    type="button"
-                    onClick={() => void handleSubmit()}
-                    disabled={!canSubmit}
-                  >
-                    {busy ? 'Sending…' : 'Send report'}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      ) : null}
+                    <div
+                      className="mt-4 grid gap-2 sm:grid-cols-2"
+                      role="radiogroup"
+                      aria-label="Report reason"
+                    >
+                      {REASON_OPTIONS.map((option, index) => {
+                        const selected = reason === option.value;
+
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setReason(option.value)}
+                            className={`flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition duration-150 ease-out hover:-translate-y-px ${
+                              index === REASON_OPTIONS.length - 1
+                                ? 'sm:col-span-2'
+                                : ''
+                            } ${
+                              selected
+                                ? 'border-emerald-300 bg-emerald-300/15'
+                                : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`grid h-[18px] w-[18px] flex-none place-items-center rounded-full border-2 ${
+                                selected
+                                  ? 'border-emerald-300'
+                                  : 'border-zinc-600'
+                              }`}
+                            >
+                              {selected ? (
+                                <span className="h-2 w-2 rounded-full bg-emerald-300" />
+                              ) : null}
+                            </span>
+                            <span>
+                              <b className="block text-sm text-zinc-100">
+                                {option.title}
+                              </b>
+                              <span className="mt-0.5 block text-xs leading-[1.4] text-zinc-400">
+                                {option.hint}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+                      <div className="min-w-0 flex-1">
+                        <Label htmlFor={emailId}>
+                          Your email <span aria-hidden="true">*</span>
+                        </Label>
+                        <Input
+                          id={emailId}
+                          type="email"
+                          required
+                          autoComplete="email"
+                          placeholder="you@example.com"
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          onBlur={() => setEmailTouched(true)}
+                          aria-invalid={emailTouched && !emailValid}
+                          aria-describedby={`${emailId}-help`}
+                          className="h-[46px]"
+                        />
+                        {emailTouched && !emailValid ? (
+                          <p
+                            className="mt-1.5 text-[12.5px] text-red-300"
+                            role="alert"
+                          >
+                            Enter a valid email so we can follow up if needed.
+                          </p>
+                        ) : (
+                          <p
+                            id={`${emailId}-help`}
+                            className="mt-1.5 text-[12.5px] leading-[1.45] text-zinc-400"
+                          >
+                            Only used if we need more detail about this report.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-none flex-wrap justify-end gap-2.5">
+                        <Button
+                          variant="ghost"
+                          size="md"
+                          type="button"
+                          onClick={() => setOpen(false)}
+                          disabled={busy}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          type="button"
+                          onClick={() => void handleSubmit()}
+                          disabled={!canSubmit}
+                        >
+                          {busy ? 'Sending…' : 'Send report'}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {error ? (
+                      <p className="mt-3 text-sm text-red-300" role="alert">
+                        {error}
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

@@ -45,11 +45,11 @@ interface SeriesDetailPageProps {
 
 function yearRange(series: SeriesDetail): string {
   if (series.firstAirYear && series.lastAirYear) {
-    return `${series.firstAirYear}â€“${series.lastAirYear}`;
+    return `${series.firstAirYear}\u2013${series.lastAirYear}`;
   }
 
   if (series.firstAirYear) {
-    return `${series.firstAirYear}â€“present`;
+    return `${series.firstAirYear}\u2013present`;
   }
 
   return 'Year unknown';
@@ -271,14 +271,14 @@ export default async function SeriesDetailPage({
             <div className="flex min-w-0 flex-col gap-4">
               <div className="flex min-h-[42px] items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex h-[30px] items-center rounded-full border border-emerald-300/55 bg-emerald-300/15 px-3.5 text-[12.5px] font-extrabold uppercase tracking-[0.05em] text-emerald-300">
+                  <span className="glossy-outline inline-flex h-[30px] items-center rounded-full px-3.5 text-[12.5px] font-extrabold uppercase tracking-[0.05em]">
                     {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
                   </span>
                   <span
-                    className={`inline-flex h-[30px] items-center rounded-full px-3.5 text-[12.5px] font-bold ${
+                    className={`inline-flex h-[30px] items-center rounded-full px-3.5 text-[12.5px] font-extrabold ${
                       series.status === 'CANCELED'
-                        ? 'bg-orange-400 text-zinc-950'
-                        : 'bg-emerald-500 text-emerald-950'
+                        ? 'border border-orange-200/80 bg-gradient-to-br from-orange-200 via-orange-400 to-orange-500 text-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_24px_-10px_rgba(251,146,60,0.7)]'
+                        : 'glossy-fill'
                     }`}
                   >
                     {series.status === 'CANCELED' ? 'Canceled' : 'Ended'}

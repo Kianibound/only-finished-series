@@ -120,7 +120,7 @@ export function SiteHeader({
   }
 
   return (
-    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(9,12,16,0.72)] backdrop-blur-[16px] backdrop-saturate-150">
+    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.72)] backdrop-blur-[16px] backdrop-saturate-150">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="group flex items-center gap-2.5">
           <Image
@@ -153,8 +153,12 @@ export function SiteHeader({
           <nav aria-hidden="true" className="flex items-center gap-3 text-sm" />
         ) : user ? (
           <NavWithPill>
-            <Link href="/suggest" data-nav-item className={NAV_ITEM}>
-              <span className="nav-lbl">Suggest a series</span>
+            <Link
+              href="/suggest"
+              data-nav-item
+              className={`${NAV_ITEM} suggest-cta`}
+            >
+              <span className="nav-lbl relative z-[1]">Suggest a series</span>
             </Link>
             {user.role === 'ADMIN' && user.adminPanelPath ? (
               <Link
@@ -194,8 +198,12 @@ export function SiteHeader({
           </NavWithPill>
         ) : (
           <NavWithPill>
-            <Link href="/suggest" data-nav-item className={NAV_ITEM}>
-              <span className="nav-lbl">Suggest a series</span>
+            <Link
+              href="/suggest"
+              data-nav-item
+              className={`${NAV_ITEM} suggest-cta`}
+            >
+              <span className="nav-lbl relative z-[1]">Suggest a series</span>
             </Link>
             <Link href="/auth/register" data-nav-item className={NAV_ITEM}>
               <span className="nav-lbl">Register</span>
@@ -203,7 +211,7 @@ export function SiteHeader({
             <Link
               href="/auth/login"
               data-nav-item
-              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-500 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400`}
+              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-300 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-200`}
             >
               <span className="nav-lbl">Log in</span>
             </Link>

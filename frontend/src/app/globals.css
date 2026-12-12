@@ -9,15 +9,33 @@
    for the Canceled status. Accent filled surfaces pair with the dark
    on-accent ink (emerald-950), never white. */
 @theme {
-  --color-zinc-50: #eef3f1;
-  --color-zinc-100: #e2eae6;
-  --color-zinc-200: #c9d6cf;
+  /* Mockup tokens (detail-final.html body[data-v='D3']), exact:
+     --bg #0e1110 · --bg2 #141817 · --panel rgba(22,27,26,.55) ·
+     --surface rgba(232,242,238,.04) · --line rgba(205,226,218,.13) ·
+     --text #eef3f1 · --muted #a3b3ad · --accent #b8cdc2 ·
+     --accent-strong #7f9f8f · --accent-fill #87a995 ·
+     --on-accent #101713 · --accent-soft rgba(184,205,194,.16) ·
+     --watch #f0abfc · --watch-ink #4a044e · --amber #f5b544 ·
+     --orange #fb923c.
+     The scales are stepped so the classes the site actually uses land
+     on those values: zinc-950/900 = bg/bg2, zinc-100 = text,
+     zinc-400 = muted, emerald-300/400 = accent (text, borders, hover
+     fills), emerald-500 = the bright primary fill step between accent
+     and accent-fill, emerald-600 = accent-fill, emerald-700 =
+     accent-strong, emerald-950 = on-accent, sky-300 = watch,
+     sky-950 = watch-ink. Before this step-up, primary fills used
+     emerald-500 = accent-fill (#87a995) and accent text used
+     emerald-400 (#9db8a9) — one step dimmer than the mockup, which
+     read as lifeless next to it. */
+  --color-zinc-50: #f4f8f6;
+  --color-zinc-100: #eef3f1;
+  --color-zinc-200: #d7e2dc;
   --color-zinc-300: #c2d0c9;
   --color-zinc-400: #a3b3ad;
-  --color-zinc-500: #7d8f87;
-  --color-zinc-600: #5c6d66;
-  --color-zinc-700: #3a4541;
-  --color-zinc-800: #232b28;
+  --color-zinc-500: #8fa198;
+  --color-zinc-600: #67786f;
+  --color-zinc-700: #414d48;
+  --color-zinc-800: #2a3330;
   --color-zinc-900: #141817;
   --color-zinc-950: #0e1110;
 
@@ -25,25 +43,25 @@
   --color-emerald-100: #e6efe9;
   --color-emerald-200: #d3e2d9;
   --color-emerald-300: #b8cdc2;
-  --color-emerald-400: #9db8a9;
-  --color-emerald-500: #87a995;
-  --color-emerald-600: #7f9f8f;
-  --color-emerald-700: #5f7d6d;
-  --color-emerald-800: #3d5247;
-  --color-emerald-900: #22332b;
+  --color-emerald-400: #b8cdc2;
+  --color-emerald-500: #9db8a9;
+  --color-emerald-600: #87a995;
+  --color-emerald-700: #7f9f8f;
+  --color-emerald-800: #5f7d6d;
+  --color-emerald-900: #3d5247;
   --color-emerald-950: #101713;
 
-  --color-sky-50: #faf5ff;
-  --color-sky-100: #f3e8ff;
-  --color-sky-200: #e9d5ff;
-  --color-sky-300: #dcc3ec;
-  --color-sky-400: #c4a7d7;
-  --color-sky-500: #a583b8;
-  --color-sky-600: #8a6a9e;
-  --color-sky-700: #6d5280;
-  --color-sky-800: #4c3a5a;
-  --color-sky-900: #322540;
-  --color-sky-950: #1d1526;
+  --color-sky-50: #fdf4ff;
+  --color-sky-100: #fae8ff;
+  --color-sky-200: #f5d0fe;
+  --color-sky-300: #f0abfc;
+  --color-sky-400: #e879f9;
+  --color-sky-500: #d946ef;
+  --color-sky-600: #c026d3;
+  --color-sky-700: #a21caf;
+  --color-sky-800: #86198f;
+  --color-sky-900: #701a75;
+  --color-sky-950: #4a044e;
 
   --color-amber-400: #f5b544;
   --color-orange-400: #fb923c;
@@ -51,6 +69,14 @@
   /* Semantic aliases for new code (same values as the scales above). */
   --color-graphite: #0e1110;
   --color-graphite-2: #141817;
+  --color-bg: #0e1110;
+  --color-bg2: #141817;
+  --color-panel: rgba(22, 27, 26, 0.55);
+  --color-surface: rgba(232, 242, 238, 0.04);
+  --color-line: rgba(205, 226, 218, 0.13);
+  --color-text: #eef3f1;
+  --color-muted: #a3b3ad;
+  --color-accent-soft: rgba(184, 205, 194, 0.16);
   --color-accent: #b8cdc2;
   --color-accent-strong: #7f9f8f;
   --color-accent-fill: #87a995;
@@ -453,10 +479,10 @@
 @media (hover: hover) and (pointer: fine) {
   .v1-card:hover {
     transform: translateY(-3px);
-    border-color: rgba(52, 211, 153, 0.5);
+    border-color: rgba(184, 205, 194, 0.5);
     box-shadow:
       0 30px 60px rgba(0, 0, 0, 0.55),
-      0 18px 44px rgba(16, 185, 129, 0.2);
+      0 18px 44px rgba(135, 169, 149, 0.2);
   }
 
   .v1-card:hover .v1-poster-img {
@@ -659,7 +685,7 @@
   background: radial-gradient(
     circle at var(--ox, 50%) var(--oy, 50%),
     transparent 0,
-    rgba(2, 4, 7, 0.88) 46%
+    rgba(14, 17, 16, 0.88) 46%
   );
   opacity: 0;
   transition: opacity 0.9s var(--ease-soft);
@@ -775,5 +801,197 @@
 @media (prefers-reduced-motion: reduce) {
   .cast-face {
     transition: none;
+  }
+}
+
+/* ===== Shared modal shell (report / watched / trailer / login / confirm) =====
+   Panels are capped to the viewport and only scroll internally on short
+   screens, with the thin palette scrollbar — on desktop they fit whole.
+   The glass background is the mockup panel token over a deeper graphite
+   layer so text stays readable above the dimmed page. */
+.modal-overlay {
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+
+.modal-panel {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border: 1px solid rgba(205, 226, 218, 0.13);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(232, 242, 238, 0.05), transparent 42%),
+    rgba(22, 27, 26, 0.55), rgba(14, 17, 16, 0.92);
+  box-shadow: 0 34px 80px -28px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(18px) saturate(1.2);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 159, 143, 0.65) transparent;
+}
+
+.modal-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modal-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.modal-panel::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(127, 159, 143, 0.65);
+}
+
+.modal-panel::-webkit-scrollbar-thumb:hover {
+  background: #b8cdc2;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-in {
+  animation: modal-in 0.28s var(--ease-out-strong) both;
+}
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal-fade-in {
+  animation: modal-fade-in 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-in,
+  .modal-fade-in {
+    animation: none;
+  }
+}
+
+/* ===== Thin palette scrollbar for dropdown / suggestion panels ===== */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 159, 143, 0.65) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(127, 159, 143, 0.65);
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: #b8cdc2;
+}
+
+/* ===== Glossy mint (Series/Ended tags, watched/watchlist icon buttons) =====
+   Brighter than the desaturated accent on purpose: a light-catching mint
+   gradient with a glossy top highlight and a gradient edge. */
+.glossy-fill {
+  border: 1px solid rgba(217, 247, 227, 0.9);
+  background: linear-gradient(135deg, #d9f7e3 0%, #8fe3b6 48%, #4fc98a 100%);
+  color: #0b2417;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -10px 16px rgba(31, 122, 77, 0.28),
+    0 10px 24px -10px rgba(79, 201, 138, 0.7);
+}
+
+.glossy-outline {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(rgba(20, 24, 23, 0.78), rgba(20, 24, 23, 0.78)) padding-box,
+    linear-gradient(135deg, #d9f7e3 0%, #5fd69a 55%, #2f9e6e 100%) border-box;
+  color: #a9ecc6;
+  box-shadow:
+    inset 0 1px 0 rgba(217, 247, 227, 0.18),
+    0 8px 20px -10px rgba(79, 201, 138, 0.6);
+}
+
+/* ===== Suggest-a-series CTA: bright mint, travelling sheen ===== */
+.suggest-cta {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(217, 247, 227, 0.9);
+  background: linear-gradient(120deg, #d9f7e3 0%, #8fe3b6 48%, #57c98d 100%);
+  color: #0b2417;
+  font-weight: 800;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -10px 16px rgba(31, 122, 77, 0.25),
+    0 10px 26px -10px rgba(79, 201, 138, 0.75);
+  transition:
+    transform 0.2s var(--ease-out-strong),
+    filter 0.2s ease;
+}
+
+.suggest-cta::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: auto;
+  left: -80%;
+  width: 55%;
+  background: linear-gradient(
+    105deg,
+    transparent,
+    rgba(255, 255, 255, 0.75),
+    transparent
+  );
+  transform: skewX(-18deg);
+  animation: suggest-sheen 2.8s var(--ease-out-strong) infinite;
+  pointer-events: none;
+}
+
+@keyframes suggest-sheen {
+  0% {
+    left: -80%;
+  }
+  45% {
+    left: 130%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+/* Keep the sheen skewed on hover (the nav underline rule would
+   otherwise replace its transform). */
+.suggest-cta:hover::after {
+  transform: skewX(-18deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .suggest-cta:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggest-cta::after {
+    animation: none;
+    opacity: 0;
   }
 }
