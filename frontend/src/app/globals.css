@@ -760,47 +760,85 @@
   }
 }
 
-/* Cast stack: overlapping faces that spread on hover (transform/margin). */
-.cast-stack {
-  display: flex;
-  padding: 10px 90px 4px 4px;
+/* Cast & Crew calm cards: uniform horizontal cards with the photo
+   inside, hover lift + sheen, drop-in stagger entrance. */
+.cast-card {
+  animation: cast-drop 0.28s var(--ease-out-strong) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
 }
 
-.cast-face {
-  margin-inline-start: -14px;
+@keyframes cast-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cast-card-inner {
   transition:
-    transform 0.28s var(--ease-out-strong),
-    margin 0.28s var(--ease-out-strong);
+    transform 0.22s var(--ease-out-strong),
+    border-color 0.22s var(--ease-out-strong),
+    box-shadow 0.22s var(--ease-out-strong);
 }
 
-.cast-face:first-child {
-  margin-inline-start: 0;
+.cast-card-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(184, 205, 194, 0.13) 50%,
+    transparent 65%
+  );
+  transform: translateX(-110%);
+  transition: transform 0.28s var(--ease-out-strong);
+  pointer-events: none;
+}
+
+.cast-photo img {
+  transition: transform 0.26s var(--ease-out-strong);
+}
+
+.cast-initials {
+  background: linear-gradient(140deg, #2c3833, #1a211e);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cast-stack:hover .cast-face {
-    margin-inline-start: 5px;
+  .cast-card:hover .cast-card-inner {
+    transform: translateY(-3px);
+    border-color: var(--color-accent-strong);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45);
   }
 
-  .cast-stack:hover .cast-face:first-child {
-    margin-inline-start: 0;
+  .cast-card:hover .cast-card-inner::before {
+    transform: translateX(110%);
   }
 
-  .cast-face:hover {
-    transform: translateY(-7px) scale(1.08);
-    z-index: 3;
-  }
-}
-
-@media (max-width: 840px) {
-  .cast-stack {
-    padding-right: 56px;
+  .cast-card:hover .cast-photo img {
+    transform: scale(1.07);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cast-face {
+  .cast-card {
+    animation: none;
+  }
+
+  .cast-card-inner,
+  .cast-card-inner::before,
+  .cast-photo img {
     transition: none;
+  }
+
+  .cast-card:hover .cast-card-inner,
+  .cast-card:hover .cast-photo img {
+    transform: none;
   }
 }
 
