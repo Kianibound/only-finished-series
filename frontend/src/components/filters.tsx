@@ -96,7 +96,7 @@ export function Filters({
   ];
 
   return (
-    <section className="relative z-40 rounded-[22px] border border-white/10 bg-[rgba(22,27,26,0.62)] p-5 backdrop-blur-[14px] focus-within:z-50">
+    <section className="relative z-40 rounded-[22px] border border-white/10 bg-[rgba(22,27,26,0.62)] p-5 backdrop-blur-[10px] focus-within:z-50">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="block">
           <span className="mb-1.5 block text-xs font-semibold text-zinc-400">

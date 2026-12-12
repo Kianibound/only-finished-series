@@ -101,6 +101,31 @@
   --surface-soft: rgba(232, 242, 238, 0.04);
 }
 
+/* Every interactive element shows the pointer (Tailwind preflight
+   leaves buttons at cursor:default). */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+summary,
+label[for] {
+  cursor: pointer;
+}
+
+/* Button content is always centered: icon + label sit on the optical
+   center regardless of font metrics. Utilities (flex, block, text-left,
+   justify-between, flex-col...) still win where a button is deliberately
+   left-aligned or stacked. */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.25;
+  text-align: center;
+}
+
+button > svg {
+  flex-shrink: 0;
+}
+
 /* Detail page: staggered entrance + scroll reveal (<300ms UI motion). */
 @keyframes detail-rise {
   from {
@@ -426,14 +451,15 @@
 
 @keyframes hero-seg-fill {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 
 .hero-seg-fill {
+  transform-origin: left;
   animation: hero-seg-fill 6s linear forwards;
 }
 
@@ -594,18 +620,17 @@
   bottom: 5px;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #b8cdc2, transparent);
+  background: #b8cdc2;
   transform: scaleX(0);
-  transition: transform 0.3s var(--ease-out-strong);
+  transform-origin: right;
+  transition: transform 0.24s var(--ease-out-strong);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .nav-item:hover .nav-lbl {
-    transform: translateY(-2px);
-  }
-
-  .nav-item:hover::after {
+  .nav-item:hover::after,
+  .nav-item[aria-current='page']::after {
     transform: scaleX(1);
+    transform-origin: left;
   }
 }
 
@@ -613,39 +638,9 @@
   display: none;
 }
 
-/* Shine sweep for primary CTAs. */
-.btn-shine {
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-shine::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -70%;
-  width: 55%;
-  background: linear-gradient(
-    105deg,
-    transparent,
-    rgba(255, 255, 255, 0.55),
-    transparent
-  );
-  transform: skewX(-18deg);
-  transition: left 0.55s var(--ease-out-strong);
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-shine:hover::before {
-    left: 120%;
-  }
-}
-
 /* Section backdrop wash: blurred series backdrop melting into the page. */
 .section-wash-img {
-  filter: blur(16px) saturate(1.35);
+  filter: blur(10px) saturate(1.2);
   transform: scale(1.15);
   mask-image: linear-gradient(
     180deg,
@@ -949,10 +944,7 @@
   border: 1px solid rgba(217, 247, 227, 0.9);
   background: linear-gradient(135deg, #d9f7e3 0%, #8fe3b6 48%, #4fc98a 100%);
   color: #0b2417;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -10px 16px rgba(31, 122, 77, 0.28),
-    0 10px 24px -10px rgba(79, 201, 138, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .glossy-outline {
@@ -961,75 +953,73 @@
     linear-gradient(rgba(20, 24, 23, 0.78), rgba(20, 24, 23, 0.78)) padding-box,
     linear-gradient(135deg, #d9f7e3 0%, #5fd69a 55%, #2f9e6e 100%) border-box;
   color: #a9ecc6;
-  box-shadow:
-    inset 0 1px 0 rgba(217, 247, 227, 0.18),
-    0 8px 20px -10px rgba(79, 201, 138, 0.6);
+  box-shadow: inset 0 1px 0 rgba(217, 247, 227, 0.18);
 }
 
-/* ===== Suggest-a-series CTA: bright mint, travelling sheen ===== */
-.suggest-cta {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(217, 247, 227, 0.9);
-  background: linear-gradient(120deg, #d9f7e3 0%, #8fe3b6 48%, #57c98d 100%);
-  color: #0b2417;
-  font-weight: 800;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -10px 16px rgba(31, 122, 77, 0.25),
-    0 10px 26px -10px rgba(79, 201, 138, 0.75);
-  transition:
-    transform 0.2s var(--ease-out-strong),
-    filter 0.2s ease;
-}
-
-.suggest-cta::after {
+/* ===== C1a button system helpers =====
+   Underline-draw for ghost/subtle/text links; icon active state is a
+   filled mint glyph on a faint mint wash. No hover glow anywhere. */
+.btn-underline::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  height: auto;
-  left: -80%;
-  width: 55%;
-  background: linear-gradient(
-    105deg,
-    transparent,
-    rgba(255, 255, 255, 0.75),
-    transparent
-  );
-  transform: skewX(-18deg);
-  animation: suggest-sheen 2.8s var(--ease-out-strong) infinite;
+  left: 14px;
+  right: 14px;
+  bottom: 7px;
+  height: 1.5px;
+  background: #b8cdc2;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.24s var(--ease-out-strong);
   pointer-events: none;
 }
 
-@keyframes suggest-sheen {
-  0% {
-    left: -80%;
-  }
-  45% {
-    left: 130%;
-  }
-  100% {
-    left: 130%;
+@media (hover: hover) and (pointer: fine) {
+  .btn-underline:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
   }
 }
 
-/* Keep the sheen skewed on hover (the nav underline rule would
-   otherwise replace its transform). */
-.suggest-cta:hover::after {
-  transform: skewX(-18deg);
+.btn-icon-c1a {
+  border: 1px solid rgba(184, 205, 194, 0.32);
+  background: rgba(14, 17, 16, 0.55);
+  color: #a3b3ad;
+  transition:
+    transform 0.18s var(--ease-out-strong),
+    border-color 0.2s ease-out,
+    color 0.18s ease-out,
+    background-color 0.18s ease-out;
+}
+
+.btn-icon-c1a:focus-visible {
+  outline: 2px solid #b8cdc2;
+  outline-offset: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .suggest-cta:hover {
-    transform: translateY(-1px);
-    filter: brightness(1.06);
+  .btn-icon-c1a:hover {
+    border-color: #b8cdc2;
+    color: #b8cdc2;
   }
 }
 
+.btn-icon-c1a:active {
+  transform: scale(0.97);
+}
+
+.btn-icon-c1a-on {
+  border-color: #b8cdc2;
+  background: rgba(143, 227, 182, 0.12);
+  color: #8fe3b6;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .suggest-cta::after {
-    animation: none;
-    opacity: 0;
+  .btn-underline::after,
+  .btn-icon-c1a {
+    transition: none;
+  }
+
+  .btn-icon-c1a:active {
+    transform: none;
   }
 }

@@ -48,17 +48,17 @@ export function BookmarkButton({
 
   const position =
     variant === 'detail'
-      ? 'relative inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-[10px] transition duration-200 ease-out hover:-translate-y-0.5 hover:scale-105 active:scale-95'
-      : 'absolute left-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition';
+      ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-[10px]'
+      : 'btn-icon-c1a absolute left-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-sm';
 
   const tone =
     variant === 'detail'
       ? saved
-        ? 'glossy-fill'
-        : 'glossy-outline hover:brightness-125'
+        ? 'btn-icon-c1a-on'
+        : ''
       : saved
-        ? 'glossy-fill'
-        : 'border-white/20 bg-black/60 text-white hover:bg-black/75';
+        ? 'btn-icon-c1a-on'
+        : '';
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();

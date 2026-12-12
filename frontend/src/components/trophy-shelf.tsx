@@ -177,7 +177,7 @@ export function TrophyShelf() {
                   onClick={() => setOpenKey(open ? null : badge.key)}
                   disabled={!earned}
                   aria-expanded={earned ? open : undefined}
-                  className={`flex h-full flex-col items-start gap-2 rounded-xl border p-4 text-left transition ${
+                  className={`flex h-full flex-col items-start justify-start gap-2 rounded-xl border p-4 text-left transition ${
                     earned
                       ? 'border-zinc-700 bg-zinc-900/60 hover:border-amber-600/60'
                       : 'cursor-default border-zinc-800/80 bg-zinc-950/40 opacity-55'

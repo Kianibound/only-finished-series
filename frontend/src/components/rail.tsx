@@ -91,17 +91,39 @@ export function Rail({
               type="button"
               onClick={() => scroll(-1)}
               aria-label={`Scroll ${title} left`}
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-300 transition hover:-translate-y-px hover:border-emerald-400 hover:text-white md:inline-flex"
+              className="group hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] leading-none text-zinc-300 transition duration-200 ease-out hover:-translate-y-px hover:border-emerald-400/70 hover:bg-emerald-400/10 hover:text-white active:translate-y-0 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:inline-flex"
             >
-              ←
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-5 w-5 -translate-x-px transition-transform duration-200 ease-out group-hover:-translate-x-[3px]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => scroll(1)}
               aria-label={`Scroll ${title} right`}
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-zinc-300 transition hover:-translate-y-px hover:border-emerald-400 hover:text-white md:inline-flex"
+              className="group hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] leading-none text-zinc-300 transition duration-200 ease-out hover:-translate-y-px hover:border-emerald-400/70 hover:bg-emerald-400/10 hover:text-white active:translate-y-0 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:inline-flex"
             >
-              →
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-5 w-5 translate-x-px transition-transform duration-200 ease-out group-hover:translate-x-[3px]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />
+              </svg>
             </button>
             {moreHref ? (
               <Link
@@ -109,7 +131,7 @@ export function Rail({
                 onClick={handleMoreClick}
                 {...seriesArtworkPreloadProps({ backdropPath: washBackdrop })}
                 aria-label={`More ${title}`}
-                className="rounded-full px-3.5 py-2 text-sm font-bold text-emerald-300 shadow-[inset_0_0_0_1px_rgba(184,205,194,0.4)] transition hover:-translate-y-px hover:bg-emerald-400/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="inline-flex min-h-11 items-center justify-center rounded-full px-3.5 py-2 text-sm font-bold leading-none border border-emerald-300/35 text-emerald-300 transition-[border-color,color,background-color] duration-200 ease-out hover:border-[#eafff2] hover:bg-emerald-300/[0.07] hover:text-[#eafff2] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 More
               </Link>

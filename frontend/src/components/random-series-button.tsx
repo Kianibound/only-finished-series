@@ -74,9 +74,21 @@ export function RandomSeriesButton({
         type="button"
         onClick={handleClick}
         disabled={loading}
-        className="btn-shine inline-flex items-center justify-center rounded-[14px] bg-emerald-500 px-5 py-3 text-sm font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-emerald-300/35 bg-transparent px-6 py-3 text-[15px] font-semibold text-zinc-100 transition-[border-color,color,background-color,transform] duration-200 ease-out hover:border-[#eafff2] hover:bg-emerald-300/[0.07] hover:text-[#eafff2] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
       >
         {loading ? 'Picking…' : label}
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-[17px] w-[17px] shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m9 5 7 7-7 7" />
+        </svg>
       </button>
       {error ? (
         <p className="mt-1 text-xs text-red-300" role="alert">

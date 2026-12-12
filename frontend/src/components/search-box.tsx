@@ -194,17 +194,14 @@ export function SearchBox({
   }
 
   return (
-    <div
-      ref={wrapperRef}
-      className={`group relative transition-[max-width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] focus-within:sm:max-w-xl ${className}`}
-    >
+    <div ref={wrapperRef} className={`group relative ${className}`}>
       <form
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
-        className="flex items-center rounded-full border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow,background-color] duration-300 focus-within:border-emerald-300 focus-within:bg-white/[0.09] focus-within:shadow-[0_0_0_3px_rgba(184,205,194,0.28),0_12px_34px_-12px_rgba(135,169,149,0.55)]"
+        className="flex items-center rounded-full border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow,background-color] duration-300 focus-within:border-emerald-300 focus-within:bg-white/[0.09]"
       >
         <input
           type="text"

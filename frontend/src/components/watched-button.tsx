@@ -98,9 +98,9 @@ export function WatchedButton({
 
   const position =
     variant === 'card'
-      ? 'absolute bottom-2 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition'
+      ? 'btn-icon-c1a absolute bottom-2 right-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-sm'
       : variant === 'detail'
-        ? 'relative inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-[10px] transition duration-200 ease-out hover:-translate-y-0.5 hover:scale-105 active:scale-95'
+        ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-[10px]'
         : variant === 'chip'
           ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
           : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
@@ -108,14 +108,14 @@ export function WatchedButton({
   const tone =
     variant === 'card' || variant === 'compact'
       ? watched
-        ? 'glossy-fill'
-        : 'border-white/20 bg-black/60 text-white hover:bg-black/75'
+        ? 'btn-icon-c1a-on'
+        : ''
       : variant === 'detail'
         ? watched
-          ? 'glossy-fill'
-          : 'glossy-outline hover:brightness-125'
+          ? 'btn-icon-c1a-on'
+          : ''
         : watched
-          ? 'glossy-fill'
+          ? 'btn-icon-c1a-on'
           : 'border-zinc-700 text-zinc-300 hover:border-emerald-300 hover:text-white';
 
   const label = watched ? 'Remove from watched' : 'Mark as watched';

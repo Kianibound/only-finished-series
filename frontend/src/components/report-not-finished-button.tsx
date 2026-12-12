@@ -174,7 +174,7 @@ export function ReportNotFinishedButton({
         type="button"
         onClick={handleOpen}
         disabled={loading || busy || isReported}
-        className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-[13.5px] font-semibold text-zinc-400 opacity-90 transition duration-150 ease-out hover:-translate-y-px hover:border-red-400/60 hover:text-red-300 hover:opacity-100 disabled:cursor-default disabled:opacity-70"
+        className="btn-underline relative inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold text-zinc-400 transition-colors duration-200 ease-out hover:text-red-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-default disabled:opacity-70"
       >
         <svg
           viewBox="0 0 24 24"

@@ -4,8 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sora } from 'next/font/google';
-import { useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { SearchBox } from '@/components/search-box';
 import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
@@ -30,64 +30,14 @@ function pathRequiresLogin(pathname: string): boolean {
   );
 }
 
-// Nav items keep the h-11 touch target; the sliding glow pill (measured in
-// JS) travels behind the hovered item while its label lifts and a light
-// sweep underline draws itself (see .nav-item in globals.css).
+// Nav items keep the h-11 touch target; C1a underline draws on hover and
+// stays for the current page (see .nav-item in globals.css). No glow.
 const NAV_ITEM =
   'nav-item relative z-[1] inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold text-zinc-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
 
-interface PillState {
-  left: number;
-  top: number;
-  width: number;
-  visible: boolean;
-}
-
 function NavWithPill({ children }: { children: ReactNode }) {
-  const navRef = useRef<HTMLElement | null>(null);
-  const [pill, setPill] = useState<PillState>({
-    left: 0,
-    top: 0,
-    width: 0,
-    visible: false,
-  });
-
-  function movePill(event: MouseEvent<HTMLElement>) {
-    const item = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-nav-item]',
-    );
-    const nav = navRef.current;
-
-    if (!item || !nav) {
-      return;
-    }
-
-    setPill({
-      left: item.offsetLeft,
-      top: item.offsetTop + (item.offsetHeight - 40) / 2,
-      width: item.offsetWidth,
-      visible: true,
-    });
-  }
-
   return (
-    <nav
-      ref={navRef}
-      onMouseOver={movePill}
-      onMouseLeave={() =>
-        setPill((current) => ({ ...current, visible: false }))
-      }
-      className="relative order-2 flex flex-wrap items-center gap-1 sm:order-3"
-    >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 h-10 rounded-full bg-[linear-gradient(120deg,rgba(135,169,149,0.28),rgba(184,205,194,0.12))] shadow-[inset_0_0_0_1px_rgba(184,205,194,0.45),0_0_22px_rgba(135,169,149,0.35)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-        style={{
-          width: pill.width,
-          opacity: pill.visible ? 1 : 0,
-          transform: `translate(${pill.left}px, ${pill.top}px)`,
-        }}
-      />
+    <nav className="relative order-2 flex flex-wrap items-center gap-1 sm:order-3">
       {children}
     </nav>
   );
@@ -120,7 +70,7 @@ export function SiteHeader({
   }
 
   return (
-    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.72)] backdrop-blur-[16px] backdrop-saturate-150">
+    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.86)] backdrop-blur-[10px]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="group flex items-center gap-2.5">
           <Image
@@ -156,7 +106,8 @@ export function SiteHeader({
             <Link
               href="/suggest"
               data-nav-item
-              className={`${NAV_ITEM} suggest-cta`}
+              aria-current={pathname === '/suggest' ? 'page' : undefined}
+              className={NAV_ITEM}
             >
               <span className="nav-lbl relative z-[1]">Suggest a series</span>
             </Link>
@@ -164,7 +115,7 @@ export function SiteHeader({
               <Link
                 href={user.adminPanelPath}
                 data-nav-item
-                className={`${NAV_ITEM} text-emerald-300 shadow-[inset_0_0_0_1px_rgba(184,205,194,0.5)]`}
+                className={`${NAV_ITEM} border border-emerald-300/35 text-emerald-300`}
               >
                 <span className="nav-lbl">Admin Panel</span>
               </Link>
@@ -181,7 +132,12 @@ export function SiteHeader({
                 alt="Your avatar"
               />
             </Link>
-            <Link href="/profile" data-nav-item className={NAV_ITEM}>
+            <Link
+              href="/profile"
+              data-nav-item
+              aria-current={pathname === '/profile' ? 'page' : undefined}
+              className={NAV_ITEM}
+            >
               <span className="nav-lbl">Profile</span>
             </Link>
             <button
@@ -201,7 +157,8 @@ export function SiteHeader({
             <Link
               href="/suggest"
               data-nav-item
-              className={`${NAV_ITEM} suggest-cta`}
+              aria-current={pathname === '/suggest' ? 'page' : undefined}
+              className={NAV_ITEM}
             >
               <span className="nav-lbl relative z-[1]">Suggest a series</span>
             </Link>
@@ -211,7 +168,7 @@ export function SiteHeader({
             <Link
               href="/auth/login"
               data-nav-item
-              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-300 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-200`}
+              className={`${NAV_ITEM} nav-item-primary border border-emerald-300 px-5 font-bold text-emerald-300 transition-[border-color,color,background-color] duration-200 ease-out hover:border-[#eafff2] hover:bg-emerald-300/[0.07] hover:text-[#eafff2]`}
             >
               <span className="nav-lbl">Log in</span>
             </Link>

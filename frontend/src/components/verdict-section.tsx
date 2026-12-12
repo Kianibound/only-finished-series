@@ -42,7 +42,6 @@ function spectrumStyle(score: number, selected: boolean): CSSProperties {
       backgroundColor: spectrumColor(score),
       borderColor: 'transparent',
       color: score >= 4 && score <= 7 ? '#101713' : '#ffffff',
-      boxShadow: `0 12px 28px -12px ${spectrumColor(score)}`,
     };
   }
 
@@ -314,7 +313,7 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
               type="button"
               onClick={() => void removeScore()}
               disabled={busy}
-              className="px-0.5 py-1 text-[13.5px] font-semibold text-zinc-400 underline underline-offset-[3px] transition duration-150 ease-out hover:-translate-y-px hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
+              className="btn-underline relative min-h-11 px-2 py-1 text-[13.5px] font-semibold text-zinc-400 transition-colors duration-200 ease-out hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
             >
               Delete score
             </button>
@@ -335,7 +334,7 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
                 setLoginMounted(true);
                 setLoginOpen(true);
               }}
-              className="inline-flex h-[46px] items-center justify-center rounded-lg bg-emerald-500 px-5 text-[14.5px] font-bold text-emerald-950 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-emerald-400 active:scale-[0.97]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-emerald-300 bg-transparent px-5 text-sm font-semibold text-emerald-300 transition-[border-color,color,background-color,transform] duration-200 ease-out hover:border-[#eafff2] hover:bg-emerald-300/[0.07] hover:text-[#eafff2] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 active:scale-[0.97]"
             >
               Log in to score
             </button>

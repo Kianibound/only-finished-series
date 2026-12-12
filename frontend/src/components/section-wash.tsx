@@ -40,7 +40,7 @@ export function SectionToneWrap({
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[26px] opacity-[0.38]"
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[26px] opacity-[0.38] [contain:paint]"
       >
         {backdropPath ? (
           <Image

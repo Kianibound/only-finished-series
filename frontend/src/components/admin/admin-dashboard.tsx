@@ -285,7 +285,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
                   id={`admin-comment-${comment.id}`}
                   type="button"
                   onClick={() => selectComment(comment.id)}
-                  className={`w-full rounded-xl border p-4 text-left transition ${
+                  className={`block w-full rounded-xl border p-4 text-left transition ${
                     selectedId === comment.id
                       ? 'border-emerald-500 bg-zinc-900'
                       : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-700'
