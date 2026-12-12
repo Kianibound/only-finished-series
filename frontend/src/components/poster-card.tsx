@@ -48,7 +48,7 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
         <WatchedButton tmdbId={series.tmdbId} />
 
         {series.voteAverage > 0 ? (
-          <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300 backdrop-blur-sm">
+          <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
             {series.voteAverage.toFixed(1)}
           </span>
         ) : null}

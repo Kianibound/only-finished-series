@@ -253,6 +253,7 @@ function CommentCard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-zinc-400">
               <input
+                name="contains-spoilers"
                 type="checkbox"
                 checked={draftSpoiler}
                 onChange={(event) => setDraftSpoiler(event.target.checked)}
@@ -727,6 +728,7 @@ export function CommentsSection({ tmdbId, initialData }: CommentsSectionProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-sm text-zinc-400">
               <input
+                name="edit-contains-spoilers"
                 type="checkbox"
                 checked={spoilerOn}
                 onChange={(event) => setSpoilerOn(event.target.checked)}

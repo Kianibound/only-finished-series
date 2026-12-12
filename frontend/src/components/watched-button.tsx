@@ -98,9 +98,9 @@ export function WatchedButton({
 
   const position =
     variant === 'card'
-      ? 'btn-icon-c1a absolute bottom-2 right-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-sm'
+      ? 'btn-icon-c1a absolute bottom-2 right-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full'
       : variant === 'detail'
-        ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-[10px]'
+        ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full'
         : variant === 'chip'
           ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
           : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
@@ -266,7 +266,7 @@ export function WatchedButton({
     <div
       role="group"
       aria-label="When did you watch it?"
-      className="absolute left-0 top-full z-30 mt-2 w-56 rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl backdrop-blur-sm"
+      className="absolute left-0 top-full z-30 mt-2 w-56 rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-zinc-300">
@@ -359,7 +359,7 @@ export function WatchedButton({
         <div
           role="group"
           aria-label="When did you watch it?"
-          className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/85 p-2 backdrop-blur-sm"
+          className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/85 p-2"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-medium text-zinc-200">
@@ -408,7 +408,7 @@ export function WatchedButton({
       {choiceOpen && isClient
         ? createPortal(
             <div
-              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60"
               onClick={(event) => {
                 stop(event);
                 setChoiceOpen(false);

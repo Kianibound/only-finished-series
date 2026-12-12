@@ -48,8 +48,8 @@ export function BookmarkButton({
 
   const position =
     variant === 'detail'
-      ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-[10px]'
-      : 'btn-icon-c1a absolute left-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-sm';
+      ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full'
+      : 'btn-icon-c1a absolute left-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full';
 
   const tone =
     variant === 'detail'

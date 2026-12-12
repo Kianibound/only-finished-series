@@ -70,7 +70,7 @@ export function SiteHeader({
   }
 
   return (
-    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.86)] backdrop-blur-[10px]">
+    <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.94)]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="group flex items-center gap-2.5">
           <Image

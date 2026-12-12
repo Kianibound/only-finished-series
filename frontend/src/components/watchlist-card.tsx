@@ -58,7 +58,7 @@ export function WatchlistCard({
           </MutedText>
         )}
 
-        <span className="absolute bottom-2 left-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/60 bg-black/75 text-sm font-semibold text-emerald-300 backdrop-blur-sm">
+        <span className="absolute bottom-2 left-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/60 bg-black/75 text-sm font-semibold text-emerald-300">
           {number}
         </span>
 

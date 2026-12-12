@@ -168,7 +168,7 @@ export function Dropdown({
           id={listboxId}
           role="listbox"
           aria-label={label}
-          className="dd-menu thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-emerald-300/25 bg-[rgba(20,24,23,0.97)] p-1.5 shadow-[0_28px_56px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+          className="dd-menu thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-emerald-300/25 bg-[rgba(20,24,23,0.97)] p-1.5 shadow-[0_28px_56px_rgba(0,0,0,0.55)]"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;

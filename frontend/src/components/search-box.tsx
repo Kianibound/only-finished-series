@@ -78,7 +78,9 @@ export function SearchBox({
     }
 
     const timer = setInterval(() => {
-      setPlaceholderIndex((current) => current + 1);
+      if (document.visibilityState === 'visible') {
+        setPlaceholderIndex((current) => current + 1);
+      }
     }, 3500);
 
     return () => clearInterval(timer);
@@ -204,6 +206,9 @@ export function SearchBox({
         className="flex items-center rounded-full border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow,background-color] duration-300 focus-within:border-emerald-300 focus-within:bg-white/[0.09]"
       >
         <input
+          id="site-search"
+          name="q"
+          autoComplete="off"
           type="text"
           value={value}
           onChange={(event) => {
@@ -277,7 +282,7 @@ export function SearchBox({
       </form>
 
       {showSuggestions ? (
-        <ul className="thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(20,24,23,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl">
+        <ul className="thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(20,24,23,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)]">
           {suggestions.map((series, index) => (
             <li key={series.tmdbId}>
               <button

@@ -489,6 +489,7 @@ export function PuzzleGame({
             <div className="flex items-center rounded-lg border border-zinc-700 bg-zinc-950 focus-within:border-emerald-500">
               <input
                 id="puzzle-guess"
+                name="puzzle-guess"
                 type="search"
                 value={selected ? selected.title : query}
                 onChange={(event) => {

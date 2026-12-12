@@ -84,7 +84,8 @@ export function ImageWithFallback({
         key={retryKey}
         src={src}
         alt={alt}
-        fill
+        width={342}
+        height={513}
         sizes={sizes}
         priority={priority}
         loading={priority ? 'eager' : 'lazy'}
@@ -92,7 +93,7 @@ export function ImageWithFallback({
         placeholder="blur"
         blurDataURL={BLUR_DATA_URL}
         unoptimized
-        className={className}
+        className={`absolute inset-0 h-full w-full ${className ?? ''}`}
         onLoad={() => setLoaded(true)}
         onError={handleError}
       />

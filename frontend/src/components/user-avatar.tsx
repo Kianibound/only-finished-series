@@ -32,6 +32,8 @@ export function UserAvatar({
     <img
       src={avatarUrl(userId, version)}
       alt={alt}
+      width={96}
+      height={96}
       loading="lazy"
       decoding="async"
       onError={(event) => {

@@ -446,6 +446,7 @@ button > svg {
 @media (prefers-reduced-motion: no-preference) {
   .hero-slide-active {
     animation: hero-slide-drift 14s ease-out forwards;
+    will-change: transform;
   }
 }
 
@@ -638,10 +639,12 @@ button > svg {
   display: none;
 }
 
-/* Section backdrop wash: blurred series backdrop melting into the page. */
+/* Section backdrop wash: series backdrop melting into the page.
+   No filter blur: many large blurred surfaces made Chrome repaint
+   constantly while scrolling. The wash preset is already soft and
+   the low opacity + gradient mask carry the ambient effect. */
 .section-wash-img {
-  filter: blur(10px) saturate(1.2);
-  transform: scale(1.15);
+  transform: scale(1.08);
   mask-image: linear-gradient(
     180deg,
     transparent,
@@ -856,7 +859,6 @@ button > svg {
     linear-gradient(180deg, rgba(232, 242, 238, 0.05), transparent 42%),
     rgba(22, 27, 26, 0.55), rgba(14, 17, 16, 0.92);
   box-shadow: 0 34px 80px -28px rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(18px) saturate(1.2);
   scrollbar-width: thin;
   scrollbar-color: rgba(127, 159, 143, 0.65) transparent;
 }

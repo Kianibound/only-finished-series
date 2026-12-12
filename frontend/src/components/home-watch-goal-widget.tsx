@@ -72,7 +72,7 @@ export function HomeWatchGoalWidget({
   return (
     <Link
       href="/profile?tab=overview"
-      className={`block rounded-[22px] border border-emerald-400/30 bg-gradient-to-r from-emerald-400/[0.16] via-[rgba(22,27,26,0.62)] to-[rgba(22,27,26,0.62)] p-5 backdrop-blur-[10px] transition hover:-translate-y-0.5 hover:border-emerald-300/60 ${className}`}
+      className={`block rounded-[22px] border border-emerald-400/30 bg-gradient-to-r from-emerald-400/[0.16] via-[rgba(20,24,23,0.88)] to-[rgba(20,24,23,0.88)] p-5 transition hover:-translate-y-0.5 hover:border-emerald-300/60 ${className}`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-xs font-medium uppercase tracking-wide text-emerald-400">

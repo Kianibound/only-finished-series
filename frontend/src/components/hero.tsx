@@ -49,6 +49,22 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
   // blank/black hero: the current backdrop simply stays longer.
   const loadedRef = useRef<Set<number>>(new Set());
   const [tabVisible, setTabVisible] = useState(true);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  // Pause rotation + drift when the hero is scrolled offscreen: a
+  // continuously animating full-bleed image keeps Chrome repainting
+  // even while the user reads rails far below.
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => setHeroVisible(entries[0]?.isIntersecting ?? true),
+      { threshold: 0.05 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     function onVisibility() {
@@ -66,7 +82,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
   }, [activeIndex, slides]);
 
   useEffect(() => {
-    if (paused || !tabVisible || slides.length < 2) {
+    if (paused || !tabVisible || !heroVisible || slides.length < 2) {
       return undefined;
     }
 
@@ -87,7 +103,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
     timer = setTimeout(tick, ROTATE_MS);
 
     return () => clearTimeout(timer);
-  }, [activeIndex, cycle, paused, tabVisible, slides.length]);
+  }, [activeIndex, cycle, paused, tabVisible, heroVisible, slides.length]);
 
   function goToSlide(next: number) {
     setIndex(next);
@@ -114,6 +130,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="hero-heading"
       className="relative flex min-h-[560px] items-center overflow-hidden border-b border-white/10"
     >
@@ -142,6 +159,10 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
               unoptimized
               sizes="100vw"
               onLoad={() => loadedRef.current.add(slideIndex)}
+              style={{
+                animationPlayState:
+                  heroVisible && tabVisible ? 'running' : 'paused',
+              }}
               className={`hero-slide object-cover object-[center_30%] ${
                 slideIndex === activeIndex ? 'hero-slide-active' : ''
               }`}
@@ -162,7 +183,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,8,11,0.88)_0%,rgba(5,8,11,0.55)_46%,rgba(5,8,11,0.08)_78%),linear-gradient(0deg,#09090b_0%,transparent_34%)]" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-16">
-        <div className="relative max-w-[600px] rounded-[28px] rounded-bl-md border border-emerald-300/25 bg-[rgba(22,27,26,0.62)] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_60px_rgba(135,169,149,0.14)] backdrop-blur-[12px] sm:p-9">
+        <div className="relative max-w-[600px] rounded-[28px] rounded-bl-md border border-emerald-300/25 bg-[rgba(18,22,21,0.82)] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.5)] sm:p-9">
           <span
             aria-hidden="true"
             className="absolute bottom-6 left-0 top-6 w-[3px] rounded-full bg-gradient-to-b from-transparent via-emerald-400 to-transparent"
@@ -186,8 +207,8 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
 
       {active ? (
         <div
-          className={`absolute bottom-5 right-4 z-[3] flex max-w-[calc(100%-2rem)] items-center gap-3.5 rounded-full border border-white/10 bg-[rgba(14,17,16,0.55)] py-2 pl-4 pr-2.5 text-zinc-100 backdrop-blur-md sm:right-6 ${
-            paused ? 'hero-seg-paused' : ''
+          className={`absolute bottom-5 right-4 z-[3] flex max-w-[calc(100%-2rem)] items-center gap-3.5 rounded-full border border-white/10 bg-[rgba(14,17,16,0.78)] py-2 pl-4 pr-2.5 text-zinc-100 sm:right-6 ${
+            paused || !heroVisible || !tabVisible ? 'hero-seg-paused' : ''
           }`}
         >
           <button
