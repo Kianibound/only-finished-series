@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,6 +9,7 @@ import { BadgesService } from '../badges/badges.service';
 import type { SeriesListItem } from '../series/series.types';
 import { activityWindow, tehranDayKey } from './activity-time';
 import type { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
+import type { MarkWatchedDto } from './dto/mark-watched.dto';
 import type {
   AddWatchedResponse,
   PaginatedWatchedSeriesResponse,
@@ -21,6 +23,15 @@ import type {
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
+
+/** Newest watch first; dateless "watched before" marks go last. */
+const WATCHED_ORDER = [
+  { watchedAt: { sort: 'desc', nulls: 'last' } },
+  { id: 'desc' },
+] as const;
+
+/** Clock-skew allowance for a client-sent "just watched" timestamp. */
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 const WATCHED_SERIES_SELECT = {
   tmdbId: true,
@@ -60,8 +71,10 @@ export class WatchedService {
   async add(
     userId: number,
     tmdbId: number,
-    fresh: boolean = true,
+    dto: MarkWatchedDto = {},
   ): Promise<AddWatchedResponse> {
+    const { fresh, watchedAt } = this.resolveWatchMoment(dto);
+
     const series = await this.prisma.series.findUnique({
       where: { tmdbId },
       select: { id: true },
@@ -77,6 +90,7 @@ export class WatchedService {
           userId,
           seriesId: series.id,
           fresh,
+          watchedAt,
         },
       });
     } catch (error) {
@@ -93,16 +107,61 @@ export class WatchedService {
       // Badge awards never block the watched mark.
     }
 
-    return { tmdbId };
+    return {
+      tmdbId,
+      fresh,
+      watchedAt: watchedAt?.toISOString() ?? null,
+    };
+  }
+
+  /**
+   * Keeps fresh and watchedAt in sync — the invariant every date-based
+   * feature relies on: fresh = true always has a date (recap, activity
+   * heatmap and watch goal count it), fresh = false never does (it still
+   * counts as watched for stats, badges and the profile list).
+   */
+  private resolveWatchMoment(dto: MarkWatchedDto): {
+    fresh: boolean;
+    watchedAt: Date | null;
+  } {
+    if (dto.watchedAt !== undefined) {
+      const watchedAt = dto.watchedAt === null ? null : new Date(dto.watchedAt);
+
+      if (watchedAt !== null && Number.isNaN(watchedAt.getTime())) {
+        throw new BadRequestException('Invalid watchedAt timestamp');
+      }
+
+      if (
+        watchedAt !== null &&
+        watchedAt.getTime() > Date.now() + MAX_FUTURE_SKEW_MS
+      ) {
+        throw new BadRequestException('watchedAt cannot be in the future');
+      }
+
+      const fresh = watchedAt !== null;
+
+      if (dto.fresh !== undefined && dto.fresh !== fresh) {
+        throw new BadRequestException(
+          'fresh and watchedAt disagree: send a timestamp for "just watched" or null for "watched before"',
+        );
+      }
+
+      return { fresh, watchedAt };
+    }
+
+    // Legacy clients send only the fresh flag (or nothing = just watched).
+    const fresh = dto.fresh ?? true;
+    return { fresh, watchedAt: fresh ? new Date() : null };
   }
 
   async list(userId: number): Promise<WatchedListResponse> {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.watchedSeries.findMany({
         where: { userId },
-        orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
+        orderBy: [...WATCHED_ORDER],
         select: {
           fresh: true,
+          watchedAt: true,
           series: {
             select: { tmdbId: true },
           },
@@ -117,6 +176,7 @@ export class WatchedService {
       items: items.map((item) => ({
         tmdbId: item.series.tmdbId,
         fresh: item.fresh,
+        watchedAt: item.watchedAt?.toISOString() ?? null,
       })),
       total,
     };
@@ -132,11 +192,12 @@ export class WatchedService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.watchedSeries.findMany({
         where: { userId },
-        orderBy: [{ watchedAt: 'desc' }, { id: 'desc' }],
+        orderBy: [...WATCHED_ORDER],
         skip: (page - 1) * limit,
         take: limit,
         select: {
           fresh: true,
+          watchedAt: true,
           series: {
             select: WATCHED_SERIES_SELECT,
           },
@@ -148,7 +209,11 @@ export class WatchedService {
     ]);
 
     return {
-      items: items.map((item) => ({ ...item.series, fresh: item.fresh })),
+      items: items.map((item) => ({
+        ...item.series,
+        fresh: item.fresh,
+        watchedAt: item.watchedAt?.toISOString() ?? null,
+      })),
       total,
       page,
       limit,
@@ -188,19 +253,28 @@ export class WatchedService {
     tmdbId: number,
     fresh: boolean,
   ): Promise<{ success: true }> {
-    const result = await this.prisma.watchedSeries.updateMany({
+    const existing = await this.prisma.watchedSeries.findFirst({
       where: {
         userId,
         series: {
           is: { tmdbId },
         },
       },
-      data: { fresh },
+      select: { id: true, watchedAt: true },
     });
 
-    if (result.count === 0) {
+    if (!existing) {
       throw new NotFoundException('Watched series not found');
     }
+
+    // Flipping to "watched before" drops the date; flipping back to "just
+    // watched" stamps now unless a real watch date is already stored.
+    await this.prisma.watchedSeries.update({
+      where: { id: existing.id },
+      data: fresh
+        ? { fresh, watchedAt: existing.watchedAt ?? new Date() }
+        : { fresh, watchedAt: null },
+    });
 
     return { success: true };
   }
@@ -254,7 +328,14 @@ export class WatchedService {
 
     const byDay = new Map<string, WatchedActivitySeries[]>();
 
-    for (const item of items) {
+    // The range filter already excludes dateless marks; the null check
+    // keeps that guarantee explicit now that watchedAt is nullable.
+    const datedItems = items.filter(
+      (item): item is typeof item & { watchedAt: Date } =>
+        item.watchedAt !== null,
+    );
+
+    for (const item of datedItems) {
       const date = tehranDayKey(item.watchedAt);
       const series = byDay.get(date) ?? [];
 
@@ -268,7 +349,7 @@ export class WatchedService {
 
     return {
       days,
-      total: items.length,
+      total: datedItems.length,
       startDate: window.startDate,
       endDate: window.endDate,
     };

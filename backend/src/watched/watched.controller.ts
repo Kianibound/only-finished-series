@@ -36,7 +36,7 @@ export class WatchedController {
     @Param('tmdbId', ParseIntPipe) tmdbId: number,
     @Body() dto: MarkWatchedDto,
   ): Promise<AddWatchedResponse> {
-    return this.watchedService.add(user.sub, tmdbId, dto.fresh ?? true);
+    return this.watchedService.add(user.sub, tmdbId, dto);
   }
 
   @Get('series')

@@ -19,6 +19,7 @@ export interface CreditDetail {
 export interface TrailerDetail {
   site: string;
   key: string;
+  name?: string | null;
 }
 
 export interface SeriesDetail extends SeriesSummary {
@@ -27,6 +28,8 @@ export interface SeriesDetail extends SeriesSummary {
   seasons: SeasonDetail[];
   credits: CreditDetail[];
   trailer: TrailerDetail | null;
+  /** Up to 3 trailers when the API provides them. */
+  trailers?: TrailerDetail[] | null;
 }
 
 export interface CommentAuthor {

@@ -1,6 +1,8 @@
 export interface WatchedListItem {
   tmdbId: number;
   fresh: boolean | null;
+  /** ISO timestamp, or null for "watched before" (no date known). */
+  watchedAt: string | null;
 }
 
 export interface WatchedListResponse {
@@ -10,6 +12,9 @@ export interface WatchedListResponse {
 
 export interface AddWatchedResponse {
   tmdbId: number;
+  fresh: boolean;
+  /** ISO timestamp, or null for "watched before" (no date known). */
+  watchedAt: string | null;
 }
 
 export interface WatchedStatsResponse {
@@ -42,6 +47,8 @@ export type WatchedSeriesItem = Omit<
   'id'
 > & {
   fresh: boolean | null;
+  /** ISO timestamp, or null for "watched before" (no date known). */
+  watchedAt: string | null;
 };
 
 export interface PaginatedWatchedSeriesResponse {

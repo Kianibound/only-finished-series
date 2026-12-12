@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -39,6 +40,8 @@ const STATUS_MAP: Record<
 const ADMIN_REPORT_SELECT = {
   id: true,
   tmdbId: true,
+  reason: true,
+  email: true,
   status: true,
   autoVerdict: true,
   createdAt: true,
@@ -62,6 +65,22 @@ const ADMIN_REPORT_SELECT = {
   },
 } satisfies Prisma.SeriesReportSelect;
 
+export interface ReportReporter {
+  /** Null for guest reports. */
+  userId: number | null;
+  /** Account email for logged-in reporters; used when the DTO omits email. */
+  accountEmail: string | null;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
 @Injectable()
 export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
@@ -74,10 +93,23 @@ export class ReportsService {
   ) {}
 
   async create(
-    userId: number,
+    reporter: ReportReporter,
     dto: CreateReportDto,
+    ip?: string,
   ): Promise<CreateReportResponse> {
-    this.rateLimiter.assertAllowed(userId);
+    const email = (dto.email ?? reporter.accountEmail)?.trim().toLowerCase();
+
+    if (!email) {
+      throw new BadRequestException(
+        'Email is required to report a series. Please add your email so we can follow up.',
+      );
+    }
+
+    this.rateLimiter.assertAllowed(
+      reporter.userId !== null
+        ? `user:${reporter.userId}`
+        : `guest:${ip ?? email}`,
+    );
 
     const series = await this.prisma.series.findUnique({
       where: { tmdbId: dto.tmdbId },
@@ -92,8 +124,17 @@ export class ReportsService {
       throw new ConflictException('This series was already hidden.');
     }
 
-    const existing = await this.prisma.seriesReport.findUnique({
-      where: { userId_tmdbId: { userId, tmdbId: dto.tmdbId } },
+    // One report per series per reporter: by account for logged-in users
+    // (even if they type a different email) and by email for guests. The
+    // (userId, tmdbId) and (email, tmdbId) unique indexes back this up.
+    const existing = await this.prisma.seriesReport.findFirst({
+      where: {
+        tmdbId: dto.tmdbId,
+        OR: [
+          { email },
+          ...(reporter.userId !== null ? [{ userId: reporter.userId }] : []),
+        ],
+      },
       select: { id: true },
     });
 
@@ -101,10 +142,26 @@ export class ReportsService {
       return { outcome: 'already-reported' };
     }
 
-    const report = await this.prisma.seriesReport.create({
-      data: { userId, tmdbId: dto.tmdbId },
-      select: { id: true },
-    });
+    let report: { id: number };
+
+    try {
+      report = await this.prisma.seriesReport.create({
+        data: {
+          userId: reporter.userId,
+          tmdbId: dto.tmdbId,
+          reason: dto.reason,
+          email,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // A concurrent identical report won the race to the unique index.
+      if (isUniqueConstraintError(error)) {
+        return { outcome: 'already-reported' };
+      }
+
+      throw error;
+    }
 
     // Auto-verification runs in the background: a slow or failing lookup
     // must never fail the report itself — it stays INCONCLUSIVE and waits
@@ -162,12 +219,18 @@ export class ReportsService {
       items: items.map((item) => ({
         id: item.id,
         tmdbId: item.tmdbId,
+        reason: item.reason,
+        email: item.email,
         status: item.status,
         autoVerdict: item.autoVerdict,
         createdAt: item.createdAt,
         resolvedAt: item.resolvedAt,
         series: item.series,
-        reporter: item.user,
+        reporter: {
+          id: item.user?.id ?? null,
+          name: item.user?.name ?? null,
+          email: item.email,
+        },
       })),
       total,
       page,

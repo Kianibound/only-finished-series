@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ConfirmModal } from '@/components/confirm-modal';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { useCurrentUser } from '@/lib/use-current-user';
 import {
@@ -12,16 +12,139 @@ import {
   type VerdictStatsResponse,
 } from '@/lib/verdict-api';
 import { useWatchedState } from '@/lib/watched-state';
-import { Button, Card, MutedText, SectionTitle } from '@/components/ui';
+import { LoginModal } from '@/components/login-modal';
 
 interface VerdictSectionProps {
   tmdbId: number;
+  /** Quiet secondary action at the right of the score row (Report). */
+  reportAction?: ReactNode;
 }
 
 const SCORES = Array.from({ length: 10 }, (_, index) => index + 1);
 const COMMUNITY_MIN_SCORES = 10;
 
-export function VerdictSection({ tmdbId }: VerdictSectionProps) {
+/**
+ * Red to green spectrum by score value: 1 deep red, 5 amber/yellow,
+ * 10 green. Selected buttons are filled with the spectrum colour;
+ * unselected ones keep a subtle tint + outline so the number stays
+ * readable at all times.
+ */
+function spectrumColor(score: number): string {
+  const hue = ((score - 1) / 9) * 130;
+  return `hsl(${hue} 72% 46%)`;
+}
+
+function spectrumStyle(score: number, selected: boolean): CSSProperties {
+  const hue = ((score - 1) / 9) * 130;
+
+  if (selected) {
+    return {
+      backgroundColor: spectrumColor(score),
+      borderColor: 'transparent',
+      color: score >= 4 && score <= 7 ? '#101713' : '#ffffff',
+      boxShadow: `0 12px 28px -12px ${spectrumColor(score)}`,
+    };
+  }
+
+  return {
+    backgroundColor: `hsl(${hue} 72% 46% / 0.12)`,
+    borderColor: `hsl(${hue} 72% 55% / 0.45)`,
+    color: `hsl(${hue} 85% 78%)`,
+  };
+}
+
+/** Average ring with count-up; ring + number take the spectrum colour. */
+function ScoreRing({ average }: { average: number | null }) {
+  const [shown, setShown] = useState(0);
+  const frameRef = useRef<number | null>(null);
+  const circumference = 2 * Math.PI * 56;
+  const target = average ?? 0;
+  const color = average === null ? '#87a995' : spectrumColor(average);
+
+  useEffect(() => {
+    const reduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    if (reduced) {
+      frameRef.current = requestAnimationFrame(() => setShown(target));
+      return () => {
+        if (frameRef.current !== null) {
+          cancelAnimationFrame(frameRef.current);
+        }
+      };
+    }
+
+    const start = performance.now();
+    const duration = 800;
+
+    function tick(now: number) {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setShown(target * eased);
+
+      if (progress < 1) {
+        frameRef.current = requestAnimationFrame(tick);
+      }
+    }
+
+    frameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+      }
+    };
+  }, [target]);
+
+  return (
+    <div
+      className="relative h-24 w-24 flex-none sm:h-[118px] sm:w-[118px]"
+      role="img"
+      aria-label={
+        average === null
+          ? 'No community average yet'
+          : `Community average ${average.toFixed(1)} out of 10`
+      }
+    >
+      <svg
+        viewBox="0 0 118 118"
+        aria-hidden="true"
+        className="h-full w-full -rotate-90"
+      >
+        <circle
+          cx="59"
+          cy="59"
+          r="56"
+          fill="none"
+          stroke="rgba(184,205,194,0.22)"
+          strokeWidth="2.5"
+        />
+        <circle
+          cx="59"
+          cy="59"
+          r="56"
+          fill="none"
+          stroke={color}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - shown / 10)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <b
+          className="text-[30px] font-extrabold tracking-tight sm:text-4xl"
+          style={{ color }}
+        >
+          {average === null ? '—' : shown.toFixed(1)}
+        </b>
+        <span className="mt-1.5 text-sm text-zinc-400">/ 10</span>
+      </div>
+    </div>
+  );
+}
+
+export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
   const { user } = useCurrentUser();
   const { isWatched } = useWatchedState(user?.id ?? null);
   const watched = user ? isWatched(tmdbId) : false;
@@ -29,9 +152,10 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
   const [myScore, setMyScore] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendingScore, setPendingScore] = useState<number | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [recorded, setRecorded] = useState(false);
+  const [popScore, setPopScore] = useState<number | null>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginMounted, setLoginMounted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +216,8 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
     try {
       const result = await putVerdict(tmdbId, value);
       setMyScore(result.score);
-      setPendingScore(null);
+      setPopScore(value);
+      window.setTimeout(() => setPopScore(null), 320);
       setRecorded(true);
       window.setTimeout(() => setRecorded(false), 1600);
       await refreshStats();
@@ -112,11 +237,7 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
       return;
     }
 
-    if (myScore !== null) {
-      setPendingScore(score);
-      return;
-    }
-
+    // Inline change: clicking a new number saves it directly, no modal.
     void saveScore(score);
   }
 
@@ -127,12 +248,10 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
     try {
       await deleteVerdict(tmdbId);
       setMyScore(null);
-      setDeleteOpen(false);
       await refreshStats();
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 404) {
         setMyScore(null);
-        setDeleteOpen(false);
         await refreshStats();
       } else {
         setError('Could not delete your score. Please try again.');
@@ -147,104 +266,127 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
     stats.count >= COMMUNITY_MIN_SCORES &&
     stats.average !== null;
 
-  const communityLabel =
+  const communityText =
     stats === null
       ? 'Loading community verdict…'
       : showAverage
-        ? `Viewer verdict: ${stats.average?.toFixed(1) ?? '—'} / 10 · ${stats.count.toLocaleString('en-US')} scores`
-        : `Not enough scores yet · ${stats.count.toLocaleString('en-US')} ${stats.count === 1 ? 'score' : 'scores'}`;
+        ? `${stats.count.toLocaleString('en-US')} finished viewers scored the complete run & finale.`
+        : `Not enough scores yet · ${stats.count.toLocaleString('en-US')} ${
+            stats.count === 1 ? 'score' : 'scores'
+          } so far.`;
 
   return (
-    <Card
-      as="section"
+    <section
       id="verdict"
       aria-labelledby="verdict-heading"
-      className="mt-8 sm:p-5"
+      className="mt-6 grid items-center gap-6 border-t border-white/10 pt-6 lg:grid-cols-[minmax(400px,0.92fr)_minmax(0,1.35fr)] lg:gap-10"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <SectionTitle id="verdict-heading">Worth watching?</SectionTitle>
-        <span
-          className={
-            showAverage
-              ? 'text-sm font-semibold text-emerald-300'
-              : 'text-xs text-zinc-400'
-          }
-        >
-          {communityLabel}
-        </span>
+      <div className="flex min-w-0 items-center gap-6">
+        <ScoreRing average={showAverage ? stats.average : null} />
+        <div className="min-w-0">
+          <h2
+            id="verdict-heading"
+            className="text-[28px] font-extrabold leading-[1.08] tracking-tight sm:text-[34px]"
+          >
+            Worth watching?
+          </h2>
+          <p className="mt-2.5 max-w-[34ch] text-[15.5px] leading-[1.55] text-zinc-400">
+            {communityText}
+          </p>
+        </div>
       </div>
 
-      {!user ? (
-        <p className="mt-2 text-sm text-zinc-400">
-          Log in and mark the series watched to add your score.
-        </p>
-      ) : !watched ? (
-        <p className="mt-2 text-sm text-zinc-400">
-          Mark the series as watched to add your score.
-        </p>
-      ) : (
-        <div className="mt-3">
-          <MutedText size="xs">Your score rates the whole series.</MutedText>
-
-          <div
-            className="mt-2 flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Your score from 1 to 10"
-          >
-            {SCORES.map((score) => {
-              const selected = myScore === score;
-
-              return (
-                <button
-                  key={score}
-                  type="button"
-                  onClick={() => handleSelect(score)}
-                  disabled={busy || myScore === undefined}
-                  aria-pressed={selected}
-                  aria-label={`${score} out of 10`}
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-semibold transition disabled:cursor-wait disabled:opacity-60 ${
-                    selected
-                      ? 'border-amber-400 bg-amber-500 text-zinc-950'
-                      : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-amber-400 hover:text-amber-300'
-                  }`}
-                >
-                  {score}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <MutedText>
-              Your score:{' '}
-              <span className="font-semibold text-amber-300">
-                {myScore === undefined
-                  ? '…'
-                  : myScore === null
-                    ? 'Not scored yet'
-                    : `${myScore} / 10`}
-              </span>
-            </MutedText>
-            {myScore !== null && myScore !== undefined ? (
-              <Button
-                variant="danger"
-                size="sm"
-                type="button"
-                onClick={() => setDeleteOpen(true)}
-                disabled={busy}
-              >
-                Delete score
-              </Button>
-            ) : null}
-          </div>
-
-          {error ? (
-            <p className="mt-2 text-xs text-red-300" role="alert">
-              {error}
-            </p>
+      <div className="min-w-0">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="whitespace-nowrap text-[17px] font-bold">
+            {user && watched
+              ? `Your score: ${
+                  myScore === undefined
+                    ? '…'
+                    : myScore === null
+                      ? '—'
+                      : `${myScore} / 10`
+                }`
+              : 'Your score'}
+          </span>
+          {user && watched && myScore !== null && myScore !== undefined ? (
+            <button
+              type="button"
+              onClick={() => void removeScore()}
+              disabled={busy}
+              className="px-0.5 py-1 text-[13.5px] font-semibold text-zinc-400 underline underline-offset-[3px] transition duration-150 ease-out hover:-translate-y-px hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
+            >
+              Delete score
+            </button>
+          ) : null}
+          {reportAction ? (
+            <span className="ml-auto">{reportAction}</span>
           ) : null}
         </div>
-      )}
+
+        {!user ? (
+          <div className="flex flex-wrap items-center gap-3.5">
+            <p className="text-[15px] leading-[1.55] text-zinc-400">
+              Log in and mark it as watched to add your score.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMounted(true);
+                setLoginOpen(true);
+              }}
+              className="inline-flex h-[46px] items-center justify-center rounded-lg bg-emerald-500 px-5 text-[14.5px] font-bold text-emerald-950 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-emerald-400 active:scale-[0.97]"
+            >
+              Log in to score
+            </button>
+          </div>
+        ) : !watched ? (
+          <p className="text-[15px] leading-[1.55] text-zinc-400">
+            Mark it as watched first — your score covers the whole run, ending
+            included. Use the eye icon at the top of the panel.
+          </p>
+        ) : (
+          <>
+            <div
+              className="grid grid-cols-5 gap-2 min-[480px]:grid-cols-10"
+              role="radiogroup"
+              aria-label="Your score from 1 to 10"
+            >
+              {SCORES.map((score) => {
+                const selected = myScore === score;
+
+                return (
+                  <button
+                    key={score}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => handleSelect(score)}
+                    disabled={busy || myScore === undefined}
+                    aria-label={`Score ${score} out of 10`}
+                    style={spectrumStyle(score, selected)}
+                    className={`h-[52px] min-w-10 rounded-full border text-base font-bold transition duration-150 ease-out hover:-translate-y-0.5 active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
+                      selected ? '-translate-y-0.5' : ''
+                    } ${popScore === score ? 'score-pop' : ''}`}
+                  >
+                    {score}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2.5 text-[12.5px] text-zinc-400">
+              {myScore
+                ? 'Click another number to change your score — no extra step.'
+                : 'Pick a number to score the complete run.'}
+            </p>
+            {error ? (
+              <p className="mt-2 text-xs text-red-300" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
 
       {recorded ? (
         <div
@@ -253,7 +395,7 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
           aria-live="polite"
         >
           <div className="flex flex-col items-center rounded-2xl border border-emerald-700/60 bg-zinc-950/90 px-8 py-6 text-center shadow-2xl">
-            <span className="verdict-pop inline-flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-950/60">
+            <span className="verdict-pop inline-flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-950/60">
               <svg
                 viewBox="0 0 24 24"
                 aria-hidden="true"
@@ -267,37 +409,21 @@ export function VerdictSection({ tmdbId }: VerdictSectionProps) {
                 <path d="m5 12.5 4.5 4.5L19 7" />
               </svg>
             </span>
-            <SectionTitle as="p" className="verdict-rise mt-4 text-zinc-100">
+            <p className="verdict-rise mt-4 text-lg font-bold text-zinc-100">
               Your score was recorded
-            </SectionTitle>
+            </p>
           </div>
         </div>
       ) : null}
 
-      <ConfirmModal
-        open={pendingScore !== null}
-        title="Change your score?"
-        message="Are you sure you want to change your previous score?"
-        confirmLabel="Change score"
-        tone="primary"
-        busy={busy}
-        onConfirm={() => {
-          if (pendingScore !== null) {
-            void saveScore(pendingScore);
-          }
-        }}
-        onCancel={() => setPendingScore(null)}
-      />
-
-      <ConfirmModal
-        open={deleteOpen}
-        title="Delete your score?"
-        message="Remove your score for this series?"
-        confirmLabel="Delete score"
-        busy={busy}
-        onConfirm={() => void removeScore()}
-        onCancel={() => setDeleteOpen(false)}
-      />
-    </Card>
+      {loginMounted ? (
+        <LoginModal
+          open={loginOpen}
+          onClose={() => setLoginOpen(false)}
+          title="Log in to score"
+          description="Scores are saved to your account. Log in or create an account to add yours."
+        />
+      ) : null}
+    </section>
   );
 }

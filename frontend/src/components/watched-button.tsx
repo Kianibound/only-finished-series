@@ -17,17 +17,23 @@ interface WatchedButtonProps {
   onWatched?: () => void;
 }
 
-function stop(event: MouseEvent<HTMLButtonElement>): void {
+function stop(event: MouseEvent<HTMLElement>): void {
   event.preventDefault();
   event.stopPropagation();
 }
 
-function EyeIcon({ active }: { active: boolean }) {
+function EyeIcon({
+  active,
+  large = false,
+}: {
+  active: boolean;
+  large?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="h-4 w-4"
+      className={large ? 'h-[19px] w-[19px]' : 'h-4 w-4'}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -75,6 +81,8 @@ export function WatchedButton({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [choiceOpen, setChoiceOpen] = useState(false);
+  const [choice, setChoice] = useState<'just' | 'before'>('just');
   const watched = user ? isWatched(tmdbId) : false;
   const fresh = user ? isFresh(tmdbId) : null;
 
@@ -82,7 +90,7 @@ export function WatchedButton({
     variant === 'card'
       ? 'absolute bottom-2 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition'
       : variant === 'detail'
-        ? 'inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition'
+        ? 'relative inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-[10px] transition duration-200 ease-out hover:-translate-y-0.5 hover:scale-105 active:scale-95'
         : variant === 'chip'
           ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
           : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
@@ -90,21 +98,29 @@ export function WatchedButton({
   const tone =
     variant === 'card' || variant === 'compact'
       ? watched
-        ? 'border-sky-300/70 bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-[0_6px_18px_rgba(56,189,248,0.45)]'
+        ? 'border-sky-300/70 bg-gradient-to-br from-sky-400 to-sky-600 text-sky-950 shadow-[0_6px_18px_rgba(165,131,184,0.45)]'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75'
-      : watched
-        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-        : 'border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-white';
+      : variant === 'detail'
+        ? watched
+          ? 'border-transparent bg-emerald-500 text-emerald-950'
+          : 'border-white/15 bg-zinc-950/40 text-zinc-100 hover:border-emerald-300'
+        : watched
+          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
+          : 'border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-white';
 
   const label = watched ? 'Remove from watched' : 'Mark as watched';
-  const showsText = variant === 'detail' || variant === 'chip';
+  const showsText = variant === 'chip';
   const isFreshWatched = fresh === true;
 
-  async function performToggle(): Promise<void> {
+  async function performToggle(markFresh = true): Promise<void> {
     setBusy(true);
 
     try {
-      const next = await toggle(tmdbId);
+      const next = await toggle(
+        tmdbId,
+        markFresh,
+        markFresh ? new Date().toISOString() : null,
+      );
 
       if (next) {
         setPop(true);
@@ -115,7 +131,7 @@ export function WatchedButton({
           window.setTimeout(() => setCelebrate(false), 720);
         }
 
-        if (variant !== 'compact') {
+        if (variant !== 'compact' && variant !== 'detail') {
           setPromptOpen(true);
         }
 
@@ -145,6 +161,12 @@ export function WatchedButton({
 
     if (watched) {
       setConfirmRemoveOpen(true);
+      return;
+    }
+
+    if (variant === 'detail') {
+      setChoice('just');
+      setChoiceOpen(true);
       return;
     }
 
@@ -224,7 +246,7 @@ export function WatchedButton({
             : 'relative inline-flex'
         }
       >
-        <EyeIcon active={watched} />
+        <EyeIcon active={watched} large={variant === 'detail'} />
       </span>
       {showsText ? <span>Watched</span> : null}
     </button>
@@ -317,7 +339,7 @@ export function WatchedButton({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center motion-reduce:hidden"
         >
-          <span className="watched-pop inline-flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-2xl shadow-emerald-950/70 ring-4 ring-emerald-400/40 sm:h-24 sm:w-24">
+          <span className="watched-pop inline-flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-emerald-950 shadow-2xl shadow-emerald-950/70 ring-4 ring-emerald-400/40 sm:h-24 sm:w-24">
             <BigCheck />
           </span>
         </span>
@@ -372,6 +394,94 @@ export function WatchedButton({
           </div>
         </div>
       ) : null}
+
+      {choiceOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+          onClick={(event) => {
+            stop(event);
+            setChoiceOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mark as watched"
+            className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 className="text-xl font-extrabold tracking-tight text-zinc-100">
+              Mark as watched
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              Add it to your watched list? You can score the whole run, ending
+              included.
+            </p>
+            <div
+              className="mt-5 grid gap-2.5"
+              role="radiogroup"
+              aria-label="When did you watch it?"
+            >
+              {(
+                [
+                  ['just', 'Just watched', 'Finished it recently'],
+                  ['before', 'Watched before', 'Saw it earlier'],
+                ] as const
+              ).map(([value, title, hint]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === value}
+                  onClick={(event) => {
+                    stop(event);
+                    setChoice(value);
+                  }}
+                  className={`flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200 ease-out hover:-translate-y-0.5 ${
+                    choice === value
+                      ? 'border-emerald-300 bg-emerald-300/15'
+                      : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
+                  }`}
+                >
+                  <EyeIcon active={choice === value} large />
+                  <span>
+                    <b className="block text-[15px] text-zinc-100">{title}</b>
+                    <span className="text-[13px] text-zinc-400">{hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+              <Button
+                variant="ghost"
+                size="md"
+                type="button"
+                onClick={(event) => {
+                  stop(event);
+                  setChoiceOpen(false);
+                }}
+                disabled={busy}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                type="button"
+                disabled={busy}
+                onClick={(event) => {
+                  stop(event);
+                  setChoiceOpen(false);
+                  void performToggle(choice === 'just');
+                }}
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/*
         The modal renders inside the series card link. Its dialog stops the
         click from bubbling, but that alone does not stop the browser from

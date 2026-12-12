@@ -37,7 +37,7 @@ export function BackToTop() {
       aria-label="Back to top"
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
-      className={`fixed bottom-4 right-4 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-500/90 text-lg font-bold text-emerald-950 shadow-[0_16px_36px_rgba(0,0,0,0.5),0_0_24px_rgba(16,185,129,0.35)] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-emerald-400 sm:bottom-6 sm:right-6 ${
+      className={`fixed bottom-4 right-4 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-emerald-300/50 bg-emerald-500/90 text-lg font-bold text-emerald-950 shadow-[0_16px_36px_rgba(0,0,0,0.5),0_0_24px_rgba(135,169,149,0.35)] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-emerald-400 sm:bottom-6 sm:right-6 ${
         visible ? 'opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
       }`}
     >

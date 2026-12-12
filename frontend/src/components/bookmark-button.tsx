@@ -11,12 +11,18 @@ interface BookmarkButtonProps {
   variant?: 'card' | 'detail';
 }
 
-function BookmarkIcon({ filled }: { filled: boolean }) {
+function BookmarkIcon({
+  filled,
+  large = false,
+}: {
+  filled: boolean;
+  large?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="h-4 w-4"
+      className={large ? 'h-[19px] w-[19px]' : 'h-4 w-4'}
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={2}
@@ -42,16 +48,16 @@ export function BookmarkButton({
 
   const position =
     variant === 'detail'
-      ? 'relative inline-flex h-10 w-10 items-center justify-center rounded-lg border transition'
+      ? 'relative inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-[10px] transition duration-200 ease-out hover:-translate-y-0.5 hover:scale-105 active:scale-95'
       : 'absolute left-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition';
 
   const tone =
     variant === 'detail'
       ? saved
-        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-        : 'border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-white'
+        ? 'border-transparent bg-emerald-500 text-emerald-950'
+        : 'border-white/15 bg-zinc-950/40 text-zinc-100 hover:border-emerald-300'
       : saved
-        ? 'border-emerald-300/70 bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_6px_18px_rgba(16,185,129,0.45)]'
+        ? 'border-emerald-300/70 bg-gradient-to-br from-emerald-400 to-emerald-600 text-emerald-950 shadow-[0_6px_18px_rgba(135,169,149,0.45)]'
         : 'border-white/20 bg-black/60 text-white hover:bg-black/75';
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
@@ -103,7 +109,7 @@ export function BookmarkButton({
             pop ? 'bookmark-pop relative inline-flex' : 'relative inline-flex'
           }
         >
-          <BookmarkIcon filled={saved} />
+          <BookmarkIcon filled={saved} large={variant === 'detail'} />
         </span>
       </button>
 

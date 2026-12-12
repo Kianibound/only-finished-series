@@ -12,7 +12,7 @@ const toneClasses: Record<BadgeTone, string> = {
 
 const sizeClasses: Record<BadgeSize, string> = {
   sm: 'px-2 py-0.5 text-xs',
-  md: 'px-3 py-1 text-xs',
+  md: 'h-[30px] px-3.5 text-[12.5px] font-semibold',
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -42,7 +42,7 @@ export function Eyebrow({
   return (
     <p
       {...props}
-      className={`text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400${className ? ` ${className}` : ''}`}
+      className={`text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300${className ? ` ${className}` : ''}`}
     />
   );
 }

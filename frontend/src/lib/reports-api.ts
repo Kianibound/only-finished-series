@@ -7,10 +7,30 @@ export interface MyReportResponse {
   reported: boolean;
 }
 
-export function createReport(tmdbId: number): Promise<CreateReportResponse> {
+export type ReportReason =
+  | 'CANCELED_NOT_ENDED'
+  | 'STATUS_TBD'
+  | 'MORE_SEASONS_COMING'
+  | 'NEW_EPISODES_AIRING'
+  | 'OTHER';
+
+export interface CreateReportInput {
+  reason: ReportReason;
+  email: string;
+}
+
+/**
+ * Same endpoint as before (POST /reports); the payload now also carries
+ * the chosen reason and the reporter's email. Guests may report too —
+ * the email is how an admin can follow up.
+ */
+export function createReport(
+  tmdbId: number,
+  input: CreateReportInput,
+): Promise<CreateReportResponse> {
   return apiFetch<CreateReportResponse>('/reports', {
     method: 'POST',
-    body: JSON.stringify({ tmdbId }),
+    body: JSON.stringify({ tmdbId, reason: input.reason, email: input.email }),
   });
 }
 
@@ -37,11 +57,15 @@ export interface AdminReportItem {
     status: string;
     hidden: boolean;
   };
+  /** Chosen reason + contact email (null on reports filed before the upgrade). */
+  reason: ReportReason | string | null;
+  email: string | null;
+  /** Null for guest reports. */
   reporter: {
     id: number;
     name: string | null;
     email: string;
-  };
+  } | null;
 }
 
 export interface AdminReportsResponse {

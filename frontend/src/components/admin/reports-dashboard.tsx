@@ -25,6 +25,14 @@ const FILTER_LABELS: Record<Exclude<AdminReportFilter, 'all'>, string> = {
   dismissed: 'Dismissed',
 };
 
+const REASON_LABELS: Record<string, string> = {
+  'CANCELED_NOT_ENDED': "It's canceled, not ended",
+  'STATUS_TBD': 'Status is to be determined',
+  'MORE_SEASONS_COMING': 'It has more seasons coming',
+  'NEW_EPISODES_AIRING': 'New episodes are airing',
+  OTHER: 'Other',
+};
+
 function formatDate(value: string): string {
   return new Date(value).toLocaleString('en-US', {
     dateStyle: 'medium',
@@ -219,9 +227,31 @@ export function ReportsTab({ adminPath }: ReportsTabProps) {
                     <AutoVerdictBadge autoVerdict={item.autoVerdict} />
                   </div>
                   <MutedText className="mt-2">
-                    Reported by {item.reporter.name ?? item.reporter.email} ·{' '}
-                    {formatDate(item.createdAt)}
+                    Reported by{' '}
+                    {item.reporter
+                      ? (item.reporter.name ?? item.reporter.email)
+                      : 'Guest'}{' '}
+                    · {formatDate(item.createdAt)}
                   </MutedText>
+                  {item.reason ? (
+                    <p className="mt-1 text-sm text-zinc-200">
+                      Reason:{' '}
+                      <span className="font-medium">
+                        {REASON_LABELS[item.reason] ?? item.reason}
+                      </span>
+                    </p>
+                  ) : null}
+                  {item.email ? (
+                    <p className="mt-1 text-sm text-zinc-400">
+                      Reporter email:{' '}
+                      <a
+                        href={`mailto:${item.email}`}
+                        className="font-medium text-emerald-300 hover:text-emerald-200"
+                      >
+                        {item.email}
+                      </a>
+                    </p>
+                  ) : null}
                   {item.series.hidden ? (
                     <p className="mt-1 text-sm text-amber-300">
                       Hidden from browse, search and home.

@@ -29,7 +29,7 @@ export function ModalCloseButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white${className ? ` ${className}` : ''}`}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-white/[0.04] text-zinc-400 transition duration-200 ease-out hover:rotate-90 hover:border-emerald-300 hover:text-white hover:text-white${className ? ` ${className}` : ''}`}
     >
       <svg
         viewBox="0 0 24 24"

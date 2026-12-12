@@ -1,5 +1,148 @@
 @import 'tailwindcss';
 
+/* ===== Graphite + mint-silver palette (detail redesign, site-wide) =====
+   One token source for the whole site. The existing emerald/zinc/sky
+   utility classes keep their names, but the scales behind them are
+   remapped: emerald = desaturated mint-silver accent, zinc = graphite
+   neutrals, sky = muted violet-silver (watched). Artwork supplies the
+   colour; amber stays reserved for the TMDB star / warnings and orange
+   for the Canceled status. Accent filled surfaces pair with the dark
+   on-accent ink (emerald-950), never white. */
+@theme {
+  --color-zinc-50: #eef3f1;
+  --color-zinc-100: #e2eae6;
+  --color-zinc-200: #c9d6cf;
+  --color-zinc-300: #c2d0c9;
+  --color-zinc-400: #a3b3ad;
+  --color-zinc-500: #7d8f87;
+  --color-zinc-600: #5c6d66;
+  --color-zinc-700: #3a4541;
+  --color-zinc-800: #232b28;
+  --color-zinc-900: #141817;
+  --color-zinc-950: #0e1110;
+
+  --color-emerald-50: #f2f7f4;
+  --color-emerald-100: #e6efe9;
+  --color-emerald-200: #d3e2d9;
+  --color-emerald-300: #b8cdc2;
+  --color-emerald-400: #9db8a9;
+  --color-emerald-500: #87a995;
+  --color-emerald-600: #7f9f8f;
+  --color-emerald-700: #5f7d6d;
+  --color-emerald-800: #3d5247;
+  --color-emerald-900: #22332b;
+  --color-emerald-950: #101713;
+
+  --color-sky-50: #faf5ff;
+  --color-sky-100: #f3e8ff;
+  --color-sky-200: #e9d5ff;
+  --color-sky-300: #dcc3ec;
+  --color-sky-400: #c4a7d7;
+  --color-sky-500: #a583b8;
+  --color-sky-600: #8a6a9e;
+  --color-sky-700: #6d5280;
+  --color-sky-800: #4c3a5a;
+  --color-sky-900: #322540;
+  --color-sky-950: #1d1526;
+
+  --color-amber-400: #f5b544;
+  --color-orange-400: #fb923c;
+
+  /* Semantic aliases for new code (same values as the scales above). */
+  --color-graphite: #0e1110;
+  --color-graphite-2: #141817;
+  --color-accent: #b8cdc2;
+  --color-accent-strong: #7f9f8f;
+  --color-accent-fill: #87a995;
+  --color-on-accent: #101713;
+  --color-watch: #f0abfc;
+  --color-watch-ink: #4a044e;
+
+  /* Radius system: panel/modal 20 · card/poster/trailer 16 ·
+     control/input 12 · chip/badge/nav pill (rounded-full) · avatar 50%. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+}
+
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --panel-glass: rgba(22, 27, 26, 0.55);
+  --line-soft: rgba(205, 226, 218, 0.13);
+  --surface-soft: rgba(232, 242, 238, 0.04);
+}
+
+/* Detail page: staggered entrance + scroll reveal (<300ms UI motion). */
+@keyframes detail-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.detail-reveal {
+  animation: detail-rise 0.55s var(--ease-out-strong) both;
+}
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.5s var(--ease-out-strong),
+    transform 0.5s var(--ease-out-strong);
+}
+
+.scroll-reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes tag-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tag-in {
+  animation: tag-in 0.28s var(--ease-out-strong) both;
+}
+
+@keyframes score-pop {
+  40% {
+    transform: translateY(-2px) scale(1.12);
+  }
+}
+
+.score-pop {
+  animation: score-pop 0.3s var(--ease-out-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-reveal,
+  .tag-in,
+  .score-pop {
+    animation: none;
+  }
+
+  .scroll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Hero Ken Burns: a slow cinematic drift that makes the static poster
    collage feel alive without pulling attention from the headline. */
 @keyframes hero-ken-burns {
@@ -425,7 +568,7 @@
   bottom: 5px;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #34d399, transparent);
+  background: linear-gradient(90deg, transparent, #b8cdc2, transparent);
   transform: scaleX(0);
   transition: transform 0.3s var(--ease-out-strong);
 }
@@ -588,5 +731,49 @@
     animation: none;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Cast stack: overlapping faces that spread on hover (transform/margin). */
+.cast-stack {
+  display: flex;
+  padding: 10px 90px 4px 4px;
+}
+
+.cast-face {
+  margin-inline-start: -14px;
+  transition:
+    transform 0.28s var(--ease-out-strong),
+    margin 0.28s var(--ease-out-strong);
+}
+
+.cast-face:first-child {
+  margin-inline-start: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cast-stack:hover .cast-face {
+    margin-inline-start: 5px;
+  }
+
+  .cast-stack:hover .cast-face:first-child {
+    margin-inline-start: 0;
+  }
+
+  .cast-face:hover {
+    transform: translateY(-7px) scale(1.08);
+    z-index: 3;
+  }
+}
+
+@media (max-width: 840px) {
+  .cast-stack {
+    padding-right: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-face {
+    transition: none;
   }
 }

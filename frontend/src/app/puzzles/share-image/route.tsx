@@ -340,7 +340,7 @@ export async function GET(request: Request): Promise<Response> {
               border: row.kind === 'unused' ? '2px dashed #3f3f46' : 'none',
               boxShadow:
                 row.kind === 'solved'
-                  ? '0 0 0 8px rgba(16,185,129,0.22)'
+                  ? '0 0 0 8px rgba(135,169,149,0.22)'
                   : 'none',
             }}
           >

@@ -155,7 +155,7 @@ export function PageTransition() {
       />
       <div className="pt-dim pointer-events-none absolute inset-0" />
       <div
-        className="pt-ring pointer-events-none absolute h-[26px] w-[26px] rounded-full border-2 border-emerald-400/85 opacity-0 shadow-[0_0_34px_rgba(52,211,153,0.55),inset_0_0_18px_rgba(52,211,153,0.35)]"
+        className="pt-ring pointer-events-none absolute h-[26px] w-[26px] rounded-full border-2 border-emerald-400/85 opacity-0 shadow-[0_0_34px_rgba(184,205,194,0.55),inset_0_0_18px_rgba(184,205,194,0.35)]"
         style={{
           left: `${request.originX}%`,
           top: `${request.originY}%`,

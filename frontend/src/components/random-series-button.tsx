@@ -74,7 +74,7 @@ export function RandomSeriesButton({
         type="button"
         onClick={handleClick}
         disabled={loading}
-        className="btn-shine inline-flex items-center justify-center rounded-[14px] bg-emerald-500 px-5 py-3 text-sm font-bold text-emerald-950 shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+        className="btn-shine inline-flex items-center justify-center rounded-[14px] bg-emerald-500 px-5 py-3 text-sm font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? 'Picking…' : label}
       </button>

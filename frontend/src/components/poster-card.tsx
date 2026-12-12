@@ -16,7 +16,7 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
     : null;
 
   return (
-    <article className="v1-card relative h-full overflow-hidden rounded-[18px] border border-white/[0.07] bg-white/[0.035]">
+    <article className="v1-card relative h-full overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.035]">
       <div className="v1-poster relative aspect-[2/3] overflow-hidden bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback

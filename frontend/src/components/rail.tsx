@@ -19,9 +19,17 @@ interface RailProps {
   series: SeriesSummary[];
   /** Alternating section treatment; defaults to plain outside the home page. */
   tone?: SectionTone;
+  /** Wider cards (detail Similar: four across + a peek of the fifth). */
+  wide?: boolean;
 }
 
-export function Rail({ title, moreHref, series, tone = 'plain' }: RailProps) {
+export function Rail({
+  title,
+  moreHref,
+  series,
+  tone = 'plain',
+  wide = false,
+}: RailProps) {
   const router = useRouter();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -101,7 +109,7 @@ export function Rail({ title, moreHref, series, tone = 'plain' }: RailProps) {
                 onClick={handleMoreClick}
                 {...seriesArtworkPreloadProps({ backdropPath: washBackdrop })}
                 aria-label={`More ${title}`}
-                className="rounded-full px-3.5 py-2 text-sm font-bold text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.4)] transition hover:-translate-y-px hover:bg-emerald-400/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="rounded-full px-3.5 py-2 text-sm font-bold text-emerald-300 shadow-[inset_0_0_0_1px_rgba(184,205,194,0.4)] transition hover:-translate-y-px hover:bg-emerald-400/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 More
               </Link>
@@ -117,7 +125,11 @@ export function Rail({ title, moreHref, series, tone = 'plain' }: RailProps) {
             <SeriesLinkCard
               key={item.tmdbId}
               series={item}
-              className="w-[172px] flex-none snap-start sm:w-[216px]"
+              className={
+                wide
+                  ? 'w-[min(72vw,262px)] flex-none snap-start'
+                  : 'w-[172px] flex-none snap-start sm:w-[216px]'
+              }
             />
           ))}
         </div>

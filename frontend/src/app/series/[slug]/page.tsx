@@ -1,10 +1,14 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { notFound } from 'next/navigation';
 import { BackToHome } from '@/components/back-to-home';
 import { BookmarkButton } from '@/components/bookmark-button';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
+import { DetailNetworks } from '@/components/detail-networks';
+import { DetailWatchlistTag } from '@/components/detail-watchlist-tag';
+import { Reveal } from '@/components/reveal';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Rail } from '@/components/rail';
 import { ReportNotFinishedButton } from '@/components/report-not-finished-button';
@@ -26,7 +30,7 @@ import {
 } from '@/lib/series-slug';
 import { imageUrl } from '@/lib/images';
 import { getSiteUrl } from '@/lib/site-url';
-import { Badge, MutedText, PageTitle, SectionTitle } from '@/components/ui';
+import { Badge } from '@/components/ui';
 
 export const instant = false;
 
@@ -189,44 +193,67 @@ export default async function SeriesDetailPage({
       : {}),
   };
 
+  const facts: { label: string; value: ReactNode }[] = [
+    { label: 'Years', value: yearRange(series) },
+    {
+      label: 'Seasons',
+      value: `${series.seasonCount} complete`,
+    },
+    { label: 'Episodes', value: String(series.episodeCount) },
+    {
+      label: 'Networks',
+      value: <DetailNetworks networks={series.networks} />,
+    },
+  ];
+
   return (
-    <div className="min-h-screen">
+    <div className="relative min-h-screen overflow-x-clip">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      {backdropUrl ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1250px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_30%,transparent_97%)]"
+        >
+          {/* Wash preset proxy URL — the same one the page transition
+              revealed and hover/idle preload warmed, so it is already
+              in the browser cache when the detail opens. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={backdropUrl}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover object-[center_16%] opacity-[0.46]"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,17,16,0.2),rgba(14,17,16,0.62)_56%,#0e1110)]" />
+        </div>
+      ) : null}
       <SiteHeader />
 
-      <main className="relative mx-auto max-w-6xl px-4 py-8">
-        {backdropUrl ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
-          >
-            {/* Same proxy URL the page transition revealed, so it is
-                already in the browser cache when the detail opens. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={backdropUrl}
-              alt=""
-              fetchPriority="high"
-              decoding="async"
-              className="h-full w-full object-cover object-[center_25%] opacity-40"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/30 via-zinc-950/55 to-zinc-950" />
-          </div>
-        ) : null}
-        <BackToHome variant="inline" label="Back to series" />
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-4 pb-4 sm:px-6">
+        <div className="detail-reveal mb-[18px] mt-6">
+          <BackToHome variant="inline" label="Back to series" />
+        </div>
 
-        <div className="mt-6 grid gap-8 md:grid-cols-[320px_1fr]">
-          <div className="mx-auto w-full max-w-[320px]">
-            <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+        <div
+          className="detail-reveal rounded-2xl border border-white/10 p-5 shadow-[0_34px_80px_-34px_rgba(0,0,0,0.78)] backdrop-blur-[26px] backdrop-saturate-[1.22] sm:p-7"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(14,17,16,0.2), transparent 58%), linear-gradient(180deg, rgba(14,17,16,0.16), transparent 42%), rgba(22,27,26,0.55)',
+            animationDelay: '60ms',
+          }}
+        >
+          <div className="grid items-start gap-8 md:grid-cols-[212px_1fr]">
+            <div className="relative mx-auto aspect-[2/3] w-full max-w-[212px] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-[0_30px_54px_-22px_rgba(0,0,0,0.85)] md:mx-0">
               {posterUrl ? (
                 <ImageWithFallback
                   src={posterUrl}
                   alt={`${series.title} poster`}
                   priority
-                  sizes="(max-width: 768px) 80vw, 320px"
+                  sizes="(max-width: 768px) 212px, 212px"
                   className="object-cover"
                   fallback={
                     <div className="flex h-full items-center justify-center px-4 text-center text-sm text-zinc-400">
@@ -240,105 +267,172 @@ export default async function SeriesDetailPage({
                 </div>
               )}
             </div>
-          </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-medium tracking-wide text-emerald-400">
-                {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
-              </p>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold text-white ${
-                  series.status === 'CANCELED'
-                    ? 'bg-orange-600'
-                    : 'bg-emerald-600'
-                }`}
-              >
-                {series.status === 'CANCELED' ? 'Canceled' : 'Ended'}
-              </span>
-            </div>
-            <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">
-              {series.title}
-            </h1>
-            {hasOriginalTitle ? (
-              <p className="mt-1 text-sm text-zinc-400">
-                {series.originalTitle}
-              </p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
-              <WatchedButton tmdbId={series.tmdbId} variant="detail" />
-            </div>
-            <MutedText
-              as="div"
-              className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"
-            >
-              <span className="font-semibold text-amber-300">
-                {series.voteAverage.toFixed(1)} / 10
-              </span>
-              <span>{series.voteCount.toLocaleString()} votes</span>
-              <span>{yearRange(series)}</span>
-              <span>
-                {series.seasonCount}{' '}
-                {series.seasonCount === 1 ? 'season' : 'seasons'}
-              </span>
-              <span>
-                {series.episodeCount}{' '}
-                {series.episodeCount === 1 ? 'episode' : 'episodes'}
-              </span>
-            </MutedText>
-
-            {series.genres.length > 0 || series.networks.length > 0 ? (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {series.genres.map((genre) => (
-                  <Badge size="md" key={genre.slug}>
-                    {genre.name}
-                  </Badge>
-                ))}
-                {series.networks.map((network) => (
-                  <Badge tone="emerald" size="md" key={network.slug}>
-                    {network.name}
-                  </Badge>
-                ))}
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex min-h-[42px] items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-[30px] items-center rounded-full border border-emerald-300/55 bg-emerald-300/15 px-3.5 text-[12.5px] font-extrabold uppercase tracking-[0.05em] text-emerald-300">
+                    {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
+                  </span>
+                  <span
+                    className={`inline-flex h-[30px] items-center rounded-full px-3.5 text-[12.5px] font-bold ${
+                      series.status === 'CANCELED'
+                        ? 'bg-orange-400 text-zinc-950'
+                        : 'bg-emerald-500 text-emerald-950'
+                    }`}
+                  >
+                    {series.status === 'CANCELED' ? 'Canceled' : 'Ended'}
+                  </span>
+                  <DetailWatchlistTag tmdbId={series.tmdbId} />
+                </div>
+                <div className="flex flex-none gap-2.5">
+                  <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
+                  <WatchedButton
+                    tmdbId={series.tmdbId}
+                    variant="detail"
+                    showFlag={false}
+                  />
+                </div>
               </div>
-            ) : null}
 
-            <section className="mt-8">
-              <SectionTitle>Synopsis</SectionTitle>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-300">
-                {series.overview.trim() || 'No synopsis available.'}
-              </p>
-            </section>
+              <div className="flex items-center justify-between gap-6">
+                <div className="min-w-0">
+                  <h1 className="break-words text-[clamp(34px,4.2vw,52px)] font-extrabold leading-[1.05] tracking-[-0.03em]">
+                    {series.title}
+                  </h1>
+                  {hasOriginalTitle ? (
+                    <p className="mt-1 text-sm text-zinc-400">
+                      {series.originalTitle}
+                    </p>
+                  ) : null}
+                </div>
+                <div
+                  className="flex-none text-right leading-[1.15]"
+                  aria-label={`TMDB rating ${series.voteAverage.toFixed(1)} out of 10 from ${series.voteCount.toLocaleString()} votes`}
+                >
+                  <div className="flex items-center justify-end gap-[7px] text-[22px] font-black tracking-tight text-amber-400 sm:text-[27px]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      className="h-[22px] w-[22px] fill-current"
+                    >
+                      <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                    </svg>
+                    <span>{series.voteAverage.toFixed(1)} / 10</span>
+                  </div>
+                  <small className="mt-[5px] block text-[12.5px] font-semibold text-zinc-400">
+                    {series.voteCount.toLocaleString()} TMDB votes
+                  </small>
+                </div>
+              </div>
 
-            <VerdictSection tmdbId={series.tmdbId} />
+              {series.genres.length > 0 ? (
+                <div className="flex flex-wrap gap-2" aria-label="Genres">
+                  {series.genres.map((genre) => (
+                    <Badge size="md" key={genre.slug}>
+                      {genre.name}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
 
-            <ReportNotFinishedButton tmdbId={series.tmdbId} />
-
-            {series.trailer ? (
-              <section className="mt-8" aria-labelledby="trailer-heading">
-                <SectionTitle id="trailer-heading">Trailer</SectionTitle>
-                <TrailerPlayer title={series.title} trailer={series.trailer} />
+              <section aria-labelledby="synopsis-heading">
+                <h2
+                  id="synopsis-heading"
+                  className="mb-2 text-[13px] font-extrabold uppercase tracking-[0.06em] text-zinc-400"
+                >
+                  Synopsis
+                </h2>
+                <p className="max-w-[74ch] whitespace-pre-wrap text-[15.5px] leading-[1.72] text-zinc-100/90">
+                  {series.overview.trim() || 'No synopsis available.'}
+                </p>
               </section>
-            ) : null}
+
+              <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                {facts.map((fact) => (
+                  <div
+                    key={fact.label}
+                    className="flex min-h-[78px] flex-col justify-center rounded-xl border border-zinc-800 bg-white/[0.04] px-[17px] py-3.5"
+                  >
+                    <dt className="mb-[5px] text-[12.5px] font-bold uppercase tracking-[0.045em] text-zinc-400">
+                      {fact.label}
+                    </dt>
+                    <dd className="text-[22px] font-bold leading-[1.15] tracking-[-0.015em]">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
+
+          <VerdictSection
+            tmdbId={series.tmdbId}
+            reportAction={
+              <ReportNotFinishedButton
+                tmdbId={series.tmdbId}
+                title={series.title}
+              />
+            }
+          />
         </div>
 
-        <CreditRail credits={series.credits} />
-
-        <section className="mt-12" aria-labelledby="seasons-heading">
-          <PageTitle as="h2" id="seasons-heading">
-            Seasons
-          </PageTitle>
-          <div className="mt-4">
-            <SeasonList seasons={series.seasons} />
-          </div>
-        </section>
-
-        {similar.length > 0 ? (
-          <Rail title="Similar series" series={similar} />
+        {series.credits.length > 0 ? (
+          <Reveal className="mt-11">
+            <CreditRail credits={series.credits} />
+          </Reveal>
         ) : null}
 
-        <CommentsSection tmdbId={series.tmdbId} initialData={comments} />
+        <Reveal className="mt-11">
+          <div className="grid items-start gap-10 lg:grid-cols-2">
+            {series.trailer ||
+            (series.trailers && series.trailers.length > 0) ? (
+              <section aria-labelledby="trailer-heading">
+                <h2
+                  id="trailer-heading"
+                  className="text-[23px] font-extrabold tracking-tight"
+                >
+                  {series.trailers && series.trailers.length > 1
+                    ? 'Trailers'
+                    : 'Trailer'}
+                </h2>
+                <p className="mb-4 mt-1 text-sm text-zinc-400">
+                  Official trailer
+                  {series.trailers && series.trailers.length > 1 ? 's' : ''} on
+                  YouTube.
+                </p>
+                <TrailerPlayer
+                  title={series.title}
+                  trailer={series.trailer}
+                  trailers={series.trailers}
+                />
+              </section>
+            ) : null}
+
+            <section aria-labelledby="seasons-heading">
+              <h2
+                id="seasons-heading"
+                className="text-[23px] font-extrabold tracking-tight"
+              >
+                Seasons
+              </h2>
+              <p className="mb-4 mt-1 text-sm text-zinc-400">
+                Every season, complete — no cliffhanger left hanging.
+              </p>
+              <SeasonList seasons={series.seasons} />
+            </section>
+          </div>
+        </Reveal>
+
+        {similar.length > 0 ? (
+          <Reveal className="mt-11">
+            <Rail title="Similar series" series={similar} wide />
+          </Reveal>
+        ) : null}
+
+        <Reveal>
+          <CommentsSection tmdbId={series.tmdbId} initialData={comments} />
+        </Reveal>
       </main>
 
       <TmdbAttribution />

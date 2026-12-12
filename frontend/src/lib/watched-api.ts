@@ -48,10 +48,21 @@ export function fetchWatchedStats(): Promise<WatchedStatsResponse> {
 export function markWatched(
   tmdbId: number,
   fresh = true,
+  watchedAt?: string | null,
 ): Promise<{ tmdbId: number }> {
   return apiFetch<{ tmdbId: number }>(`/watched/${tmdbId}`, {
     method: 'POST',
-    body: JSON.stringify({ fresh }),
+    // watchedAt: ISO timestamp for "Just watched", null for
+    // "Watched before" (no date is asked or stored then).
+    body: JSON.stringify({
+      fresh,
+      watchedAt:
+        watchedAt === undefined
+          ? fresh
+            ? new Date().toISOString()
+            : null
+          : watchedAt,
+    }),
   });
 }
 
@@ -61,7 +72,10 @@ export function setWatchedFresh(
 ): Promise<{ success: true }> {
   return apiFetch<{ success: true }>(`/watched/${tmdbId}`, {
     method: 'PATCH',
-    body: JSON.stringify({ fresh }),
+    body: JSON.stringify({
+      fresh,
+      watchedAt: fresh ? new Date().toISOString() : null,
+    }),
   });
 }
 

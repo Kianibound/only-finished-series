@@ -162,7 +162,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,8,11,0.88)_0%,rgba(5,8,11,0.55)_46%,rgba(5,8,11,0.08)_78%),linear-gradient(0deg,#09090b_0%,transparent_34%)]" />
 
       <div className="relative mx-auto w-full max-w-7xl px-4 py-16">
-        <div className="relative max-w-[600px] rounded-[28px] rounded-bl-md border border-emerald-300/25 bg-[rgba(16,20,26,0.62)] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_60px_rgba(16,185,129,0.14)] backdrop-blur-[18px] backdrop-saturate-125 sm:p-9">
+        <div className="relative max-w-[600px] rounded-[28px] rounded-bl-md border border-emerald-300/25 bg-[rgba(16,20,26,0.62)] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_60px_rgba(135,169,149,0.14)] backdrop-blur-[18px] backdrop-saturate-125 sm:p-9">
           <span
             aria-hidden="true"
             className="absolute bottom-6 left-0 top-6 w-[3px] rounded-full bg-gradient-to-b from-transparent via-emerald-400 to-transparent"

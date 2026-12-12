@@ -311,7 +311,7 @@ export function WatchChallengeCard({ watchedTotal }: WatchChallengeCardProps) {
       <MutedText className="mt-2">
         {celebrate ? (
           <span
-            className="celeb-pop mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white"
+            className="celeb-pop mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-emerald-950"
             aria-hidden="true"
           >
             <svg

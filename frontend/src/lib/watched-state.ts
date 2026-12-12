@@ -166,7 +166,11 @@ export function useWatchedState(userId: number | null) {
   }, [userId]);
 
   const toggle = useCallback(
-    async (tmdbId: number, markFresh: boolean = true): Promise<boolean> => {
+    async (
+      tmdbId: number,
+      markFresh: boolean = true,
+      watchedAt?: string | null,
+    ): Promise<boolean> => {
       if (userId === null) {
         return false;
       }
@@ -178,7 +182,7 @@ export function useWatchedState(userId: number | null) {
         if (watched) {
           await unmarkWatched(tmdbId);
         } else {
-          await markWatched(tmdbId, markFresh);
+          await markWatched(tmdbId, markFresh, watchedAt);
         }
 
         update(userId, tmdbId, !watched, markFresh);

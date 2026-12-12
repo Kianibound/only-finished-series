@@ -201,7 +201,7 @@ export function SearchBox({
           event.preventDefault();
           submit();
         }}
-        className="flex items-center rounded-[14px] border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow] duration-300 focus-within:border-emerald-400 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.22)]"
+        className="flex items-center rounded-[14px] border border-white/10 bg-white/[0.06] transition-[border-color,box-shadow] duration-300 focus-within:border-emerald-400 focus-within:shadow-[0_0_0_3px_rgba(135,169,149,0.22)]"
       >
         <input
           type="text"

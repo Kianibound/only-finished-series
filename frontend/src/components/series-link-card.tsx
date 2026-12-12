@@ -75,7 +75,7 @@ export function SeriesLinkCard({
       href={href}
       onClick={handleClick}
       {...seriesArtworkPreloadProps(series)}
-      className={`block rounded-[18px] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
+      className={`block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
     >
       <PosterCard series={series} showBookmark={showBookmark} />
     </Link>

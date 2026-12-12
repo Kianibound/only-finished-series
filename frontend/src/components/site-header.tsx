@@ -81,7 +81,7 @@ function NavWithPill({ children }: { children: ReactNode }) {
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 h-10 rounded-full bg-[linear-gradient(120deg,rgba(16,185,129,0.28),rgba(52,211,153,0.12))] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.45),0_0_22px_rgba(16,185,129,0.35)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+        className="pointer-events-none absolute left-0 top-0 h-10 rounded-full bg-[linear-gradient(120deg,rgba(135,169,149,0.28),rgba(184,205,194,0.12))] shadow-[inset_0_0_0_1px_rgba(184,205,194,0.45),0_0_22px_rgba(135,169,149,0.35)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
         style={{
           width: pill.width,
           opacity: pill.visible ? 1 : 0,
@@ -160,7 +160,7 @@ export function SiteHeader({
               <Link
                 href={user.adminPanelPath}
                 data-nav-item
-                className={`${NAV_ITEM} text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.5)]`}
+                className={`${NAV_ITEM} text-emerald-300 shadow-[inset_0_0_0_1px_rgba(184,205,194,0.5)]`}
               >
                 <span className="nav-lbl">Admin Panel</span>
               </Link>
@@ -203,7 +203,7 @@ export function SiteHeader({
             <Link
               href="/auth/login"
               data-nav-item
-              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-500 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400`}
+              className={`${NAV_ITEM} nav-item-primary btn-shine bg-emerald-500 font-bold text-emerald-950 shadow-[0_10px_30px_rgba(135,169,149,0.35)] transition hover:-translate-y-0.5 hover:bg-emerald-400`}
             >
               <span className="nav-lbl">Log in</span>
             </Link>

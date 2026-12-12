@@ -57,7 +57,7 @@ function GuessTrail({ solvedOn }: { solvedOn: number | null }) {
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
               row.kind === 'solved'
-                ? 'bg-emerald-500 text-white shadow-[0_0_0_6px_rgba(16,185,129,0.2)]'
+                ? 'bg-emerald-500 text-emerald-950 shadow-[0_0_0_6px_rgba(135,169,149,0.2)]'
                 : row.kind === 'missed'
                   ? 'bg-zinc-800 text-zinc-400'
                   : 'border-2 border-dashed border-zinc-700 text-zinc-600'

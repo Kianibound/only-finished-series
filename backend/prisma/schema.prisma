@@ -56,6 +56,14 @@ enum ReportAutoVerdict {
   INCONCLUSIVE
 }
 
+enum ReportReason {
+  CANCELED_NOT_ENDED
+  STATUS_TBD
+  MORE_SEASONS_COMING
+  NEW_EPISODES_AIRING
+  OTHER
+}
+
 model Series {
   id               Int             @id @default(autoincrement())
   tmdbId           Int             @unique
@@ -258,16 +266,21 @@ model UserBadge {
 
 model SeriesReport {
   id          Int               @id @default(autoincrement())
-  userId      Int
-  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Null for guest reports; the reporter email is always stored.
+  userId      Int?
+  user        User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
   tmdbId      Int
   series      Series            @relation(fields: [tmdbId], references: [tmdbId], onDelete: Cascade)
+  reason      ReportReason      @default(OTHER)
+  // Normalized (trimmed, lowercased) by the service before insert.
+  email       String
   status      ReportStatus      @default(PENDING)
   autoVerdict ReportAutoVerdict @default(INCONCLUSIVE)
   createdAt   DateTime          @default(now())
   resolvedAt  DateTime?
 
   @@unique([userId, tmdbId])
+  @@unique([email, tmdbId])
   @@index([status])
   @@index([tmdbId])
   @@map("series_reports")
@@ -293,7 +306,11 @@ model WatchedSeries {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   seriesId  Int
   series    Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  watchedAt DateTime @default(now())
+  // Null = watched before, no date known (fresh = false). A timestamp =
+  // just watched (fresh = true). Date-based features (recap, activity,
+  // watch goal) filter on watchedAt ranges, so null rows never count there
+  // but still count as watched everywhere else.
+  watchedAt DateTime? @default(now())
   fresh     Boolean?
 
   @@unique([userId, seriesId])

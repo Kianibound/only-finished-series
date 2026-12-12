@@ -144,7 +144,7 @@ export function Dropdown({
             }
           }
         }}
-        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white/[0.06] px-3 py-2 text-left text-sm text-zinc-100 outline-none transition focus:border-emerald-400 ${open ? 'border-emerald-400/60 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]' : 'border-white/10 hover:border-white/25'}`}
+        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white/[0.06] px-3 py-2 text-left text-sm text-zinc-100 outline-none transition focus:border-emerald-400 ${open ? 'border-emerald-400/60 shadow-[0_0_0_3px_rgba(135,169,149,0.18)]' : 'border-white/10 hover:border-white/25'}`}
       >
         <span className="min-w-0 flex-1 truncate">
           {selected ? selected.label : ''}
