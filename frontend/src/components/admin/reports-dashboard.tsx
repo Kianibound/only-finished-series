@@ -26,10 +26,10 @@ const FILTER_LABELS: Record<Exclude<AdminReportFilter, 'all'>, string> = {
 };
 
 const REASON_LABELS: Record<string, string> = {
-  'CANCELED_NOT_ENDED': "It's canceled, not ended",
-  'STATUS_TBD': 'Status is to be determined',
-  'MORE_SEASONS_COMING': 'It has more seasons coming',
-  'NEW_EPISODES_AIRING': 'New episodes are airing',
+  CANCELED_NOT_ENDED: "It's canceled, not ended",
+  STATUS_TBD: 'Status is to be determined',
+  MORE_SEASONS_COMING: 'It has more seasons coming',
+  NEW_EPISODES_AIRING: 'New episodes are airing',
   OTHER: 'Other',
 };
 
