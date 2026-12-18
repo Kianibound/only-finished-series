@@ -120,12 +120,51 @@ export interface ImportProgressEvent {
   outcome: 'imported' | 'review' | 'skipped' | 'failed';
 }
 
+/**
+ * Coarse phase of an import run, for the admin Import modal stepper.
+ * 'idle' is only used by the job layer before any run exists.
+ */
+export type ImportPhase =
+  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped';
+
+/**
+ * Point-in-time progress snapshot for the admin Import modal. Counts are
+ * cumulative for the run: `found` everything discovery returned,
+ * `alreadyKnown` skipped before any detail fetch, `checked` candidates
+ * with a checking disposition so far (verified, review-listed,
+ * mapping-skipped, or failed), `totalToCheck` candidates that entered
+ * checking, `added` upserted, `review` sent to the review list,
+ * `failed` transient/upsert failures, `remaining` not yet checked.
+ */
+export interface ImportProgressSnapshot {
+  phase: ImportPhase;
+  found: number;
+  alreadyKnown: number;
+  checked: number;
+  totalToCheck: number;
+  added: number;
+  review: number;
+  failed: number;
+  remaining: number;
+  stoppedReason?: string;
+}
+
+export type ImportProgressCallback = (snapshot: ImportProgressSnapshot) => void;
+
 export interface ImportDiscoveredOptions {
   /** Checkpoint context label, e.g. 'import:rated'. */
   context?: string;
   /** Candidates were already filtered against the DB (weekly check). */
   knownPreFiltered?: boolean;
   onProgress?: (event: ImportProgressEvent) => void;
+  /** Admin-modal snapshot callback (see ImportProgressSnapshot). */
+  onSnapshot?: ImportProgressCallback;
+  /**
+   * Discovery totals known before the pipeline starts (weekly check
+   * pre-filters known ids itself), so snapshots report the full
+   * found/alreadyKnown instead of only the new candidates.
+   */
+  progressBase?: { found: number; alreadyKnown: number };
   /**
    * Quiet mode (weekly check): the pretty terminal output replaces the
    * per-item Nest logs, so info/warn logs inside the pipeline are
@@ -139,6 +178,12 @@ export interface WeeklyCheckOptions {
   dryRun?: boolean;
   /** Process the checkpoint's remaining ids instead of discovering. */
   resume?: boolean;
+  /**
+   * Admin-modal progress callback. When set, the pretty terminal output
+   * is suppressed (the run happens inside the API server, not a CLI) and
+   * snapshots are reported instead. CLI scripts never set this.
+   */
+  onProgress?: ImportProgressCallback;
 }
 
 /**

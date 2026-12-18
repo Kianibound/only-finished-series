@@ -8,6 +8,7 @@ import { BadgesModule } from './badges/badges.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { ImportAdminModule } from './import/import-admin.module';
 import { ImagesModule } from './images/images.module';
 import { PicksModule } from './picks/picks.module';
 import { PuzzlesModule } from './puzzles/puzzles.module';
@@ -61,6 +62,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     RecapsModule,
     ReportsModule,
     SuggestionsModule,
+    ImportAdminModule,
   ],
   providers: [
     {

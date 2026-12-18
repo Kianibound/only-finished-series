@@ -697,6 +697,43 @@ describe('ImportService weekly check', () => {
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledTimes(3);
   });
 
+  it('reports admin-modal progress snapshots without terminal output', async () => {
+    const snapshots: Array<{ phase: string }> = [];
+    const stdoutWrite = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    try {
+      const summary = await service.runWeeklyCheck({
+        onProgress: (snapshot) => {
+          snapshots.push(snapshot);
+        },
+      });
+
+      expect(summary.imported).toBe(2);
+      // No pretty terminal output leaks into the API server's stdout.
+      expect(stdoutWrite).not.toHaveBeenCalled();
+    } finally {
+      stdoutWrite.mockRestore();
+    }
+
+    const phases = snapshots.map((snapshot) => snapshot.phase);
+    expect(phases[0]).toBe('finding');
+    expect(phases).toContain('checking');
+    expect(phases).toContain('adding');
+    expect(phases[phases.length - 1]).toBe('done');
+    expect(snapshots[snapshots.length - 1]).toMatchObject({
+      found: 3,
+      alreadyKnown: 1,
+      checked: 2,
+      totalToCheck: 2,
+      added: 2,
+      review: 0,
+      failed: 0,
+      remaining: 0,
+    });
+  });
+
   it('dry run lists the candidates it would check', async () => {
     const summary = await service.runWeeklyCheck({ dryRun: true });
 

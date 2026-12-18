@@ -61,3 +61,54 @@ export function setAdminCommentHidden(
     { method: 'POST' },
   );
 }
+
+/* ===== Admin Import modal ===== */
+
+export type ImportJobKind = 'weekly' | 'deeper' | 'resume';
+export type ImportJobStatus = 'running' | 'done' | 'stopped';
+export type ImportPhase =
+  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped';
+export type ImportJobStep = 'finding' | 'checking' | 'adding';
+
+export interface ImportJobState {
+  id: string;
+  kind: ImportJobKind;
+  status: ImportJobStatus;
+  phase: ImportPhase;
+  step: ImportJobStep;
+  found: number;
+  alreadyKnown: number;
+  checked: number;
+  totalToCheck: number;
+  added: number;
+  review: number;
+  failed: number;
+  remaining: number;
+  stoppedReason: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface ImportCheckpointInfo {
+  exists: boolean;
+  remaining: number;
+  context: string | null;
+  updatedAt: string | null;
+}
+
+export interface ImportJobStatusResponse {
+  job: ImportJobState | null;
+  checkpoint: ImportCheckpointInfo;
+}
+
+export function fetchImportStatus(): Promise<ImportJobStatusResponse> {
+  return apiFetch<ImportJobStatusResponse>('/admin/import/status');
+}
+
+export function startImportJob(
+  kind: ImportJobKind,
+): Promise<ImportJobStatusResponse> {
+  return apiFetch<ImportJobStatusResponse>(`/admin/import/${kind}`, {
+    method: 'POST',
+  });
+}

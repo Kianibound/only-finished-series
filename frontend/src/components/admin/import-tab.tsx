@@ -1,0 +1,61 @@
+'use client';
+
+import { useState } from 'react';
+import { Card } from '@/components/ui';
+import { ImportModal } from './import-modal';
+
+/**
+ * Import tab: a calm launcher. Everything else — choosing weekly /
+ * deeper / resume, confirming, live progress, summary — happens inside
+ * the wide Import modal.
+ */
+export function ImportTab() {
+  const [modalOpen, setModalOpen] = useState(false);
+
+  return (
+    <div className="py-6">
+      <Card padding="none" className="p-6 sm:p-8">
+        <h2 className="text-lg font-extrabold tracking-tight text-zinc-100">
+          Import finished series
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
+          Find series that recently ended or were canceled, check them against
+          the other sources, and add the verified ones to the library. Series
+          already in the library are always skipped, and anything unsure goes to
+          the review list instead of being added.
+        </p>
+
+        <div className="mt-6 grid gap-2.5 text-sm sm:grid-cols-3">
+          <div className="rounded-xl bg-emerald-900 px-4 py-3.5 text-emerald-100">
+            <p className="font-extrabold">Weekly check</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">
+              Finales from the last 14 days — the normal weekly run.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#2e4d63] px-4 py-3.5 text-[#dceef8]">
+            <p className="font-extrabold">Deeper search</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">
+              Finales from the last 180 days — catches anything missed.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#453a63] px-4 py-3.5 text-[#e6defa]">
+            <p className="font-extrabold">Resume</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">
+              Continue a stopped import from its saved checkpoint.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-emerald-600 px-6 py-3 text-base font-extrabold text-emerald-950 transition-[background-color,transform] duration-200 ease-out hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98]"
+        >
+          Open import
+        </button>
+      </Card>
+
+      <ImportModal open={modalOpen} onClose={() => setModalOpen(false)} />
+    </div>
+  );
+}

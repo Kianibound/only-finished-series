@@ -12,6 +12,9 @@ import { mapTmdbSeries } from './import.mapper';
 import type {
   ImportDiscoveredOptions,
   ImportGenre,
+  ImportPhase,
+  ImportProgressCallback,
+  ImportProgressSnapshot,
   ImportNetwork,
   ImportProgressEvent,
   ImportSummary,
@@ -62,6 +65,8 @@ const KNOWN_ID_CHUNK_SIZE = 500;
 /** Mutable per-run bookkeeping for checkpointing (see import-checkpoint). */
 interface ImportRunState {
   candidateIds: number[];
+  /** Ids with a checking disposition (admin-modal `checked` count). */
+  checkedIds: Set<number>;
   /** Ids with a final disposition: imported, review-listed, map-skipped. */
   completedIds: Set<number>;
   failedIds: number[];
@@ -263,7 +268,27 @@ export class ImportService {
    * exactly the checkpoint's remaining ids (known ones are skipped by the
    * usual filter) and clears them from the checkpoint as they complete.
    */
-  async resumeCheckpoint(): Promise<ImportSummary> {
+  /** Checkpoint existence/remaining for the admin Import modal. */
+  async getCheckpointInfo(): Promise<{
+    exists: boolean;
+    remaining: number;
+    context: string | null;
+    updatedAt: string | null;
+  }> {
+    const checkpoint = await readCheckpoint(this.checkpointPath);
+    const remaining = checkpoint?.remainingIds.length ?? 0;
+
+    return {
+      exists: remaining > 0,
+      remaining,
+      context: checkpoint?.context ?? null,
+      updatedAt: checkpoint?.updatedAt ?? null,
+    };
+  }
+
+  async resumeCheckpoint(
+    onProgress?: ImportProgressCallback,
+  ): Promise<ImportSummary> {
     const checkpoint = await readCheckpoint(this.checkpointPath);
 
     if (!checkpoint || checkpoint.remainingIds.length === 0) {
@@ -286,8 +311,22 @@ export class ImportService {
         `${checkpoint.remainingIds.length} series remaining`,
     );
 
+    onProgress?.({
+      phase: 'finding',
+      found: checkpoint.remainingIds.length,
+      alreadyKnown: 0,
+      checked: 0,
+      totalToCheck: checkpoint.remainingIds.length,
+      added: 0,
+      review: 0,
+      failed: 0,
+      remaining: checkpoint.remainingIds.length,
+    });
+
     return this.importByIds(checkpoint.remainingIds, {
       context: checkpoint.context,
+      onSnapshot: onProgress,
+      quiet: onProgress !== undefined,
     });
   }
 
@@ -312,15 +351,34 @@ export class ImportService {
     const sinceDays = this.getWeeklyCheckWindowDays(options.sinceDays);
     const since = weeklyCheckSinceDate(sinceDays);
     const dryRun = options.dryRun ?? false;
+    // Admin-modal runs report snapshots and must not write the CLI's
+    // pretty terminal output into the API server's stdout.
+    const onSnapshot = options.onProgress;
+    const print = (line: string): void => {
+      if (!onSnapshot) {
+        printLine(line);
+      }
+    };
 
-    printLine(formatWeeklyCheckHeader({ since, sinceDays, dryRun }));
+    print(formatWeeklyCheckHeader({ since, sinceDays, dryRun }));
+    onSnapshot?.({
+      phase: 'finding',
+      found: 0,
+      alreadyKnown: 0,
+      checked: 0,
+      totalToCheck: 0,
+      added: 0,
+      review: 0,
+      failed: 0,
+      remaining: 0,
+    });
 
     if (options.resume) {
       const checkpoint = await readCheckpoint(this.checkpointPath);
       const remaining = checkpoint?.remainingIds ?? [];
 
       if (dryRun) {
-        printLine(
+        print(
           `Resume dry run — ${remaining.length} checkpointed series ` +
             'would be checked',
         );
@@ -339,8 +397,10 @@ export class ImportService {
         };
       }
 
-      const summary = await this.resumeCheckpoint();
-      finishProgress();
+      const summary = await this.resumeCheckpoint(onSnapshot);
+      if (!onSnapshot) {
+        finishProgress();
+      }
 
       return {
         ...summary,
@@ -374,7 +434,7 @@ export class ImportService {
           ['canceled', canceled],
         ] as const) {
           if (items.length >= WEEKLY_CHECK_DISCOVER_LIMIT) {
-            printLine(
+            print(
               `Warning: ${label} discover hit the ` +
                 `${WEEKLY_CHECK_DISCOVER_LIMIT}-item cap for ` +
                 `${window.since}..${window.until} — some less popular ` +
@@ -389,6 +449,18 @@ export class ImportService {
             }
           }
         }
+
+        onSnapshot?.({
+          phase: 'finding',
+          found: byId.size,
+          alreadyKnown: 0,
+          checked: 0,
+          totalToCheck: 0,
+          added: 0,
+          review: 0,
+          failed: 0,
+          remaining: 0,
+        });
       }
     } catch (error) {
       if (!isTmdbStopError(error)) {
@@ -412,7 +484,7 @@ export class ImportService {
             remainingIds,
           });
 
-      printLine(
+      print(
         `Stopped: ${error.message}` +
           (checkpoint
             ? ` ${remainingIds.length} discovered series checkpointed — ` +
@@ -446,7 +518,7 @@ export class ImportService {
     const newCandidates = discovered.filter((item) => !knownIds.has(item.id));
     const alreadyKnown = discovered.length - newCandidates.length;
 
-    printLine(
+    print(
       `Found ${discovered.length} recently finished series — ` +
         `${alreadyKnown} already in your library, ${newCandidates.length} ` +
         `new to check`,
@@ -475,24 +547,42 @@ export class ImportService {
     }
 
     if (newCandidates.length > 0) {
-      printLine(dim('Checking each new series against the other sources…'));
+      print(dim('Checking each new series against the other sources…'));
     }
 
-    const onProgress = (event: ImportProgressEvent): void => {
-      if (event.outcome === 'imported') {
-        printLine(green(`✓ Imported: ${event.name}`));
-      }
+    const onProgress = onSnapshot
+      ? undefined
+      : (event: ImportProgressEvent): void => {
+          if (event.outcome === 'imported') {
+            printLine(green(`✓ Imported: ${event.name}`));
+          }
 
-      printProgress(event.done, event.total, event.name);
-    };
+          printProgress(event.done, event.total, event.name);
+        };
+
+    onSnapshot?.({
+      phase: 'checking',
+      found: discovered.length,
+      alreadyKnown,
+      checked: 0,
+      totalToCheck: newCandidates.length,
+      added: 0,
+      review: 0,
+      failed: 0,
+      remaining: newCandidates.length,
+    });
 
     const importSummary = await this.importDiscovered(newCandidates, {
       context: 'weekly',
       knownPreFiltered: true,
       onProgress,
+      onSnapshot,
+      progressBase: { found: discovered.length, alreadyKnown },
       quiet: true,
     });
-    finishProgress();
+    if (!onSnapshot) {
+      finishProgress();
+    }
 
     const summary: WeeklyCheckSummary = {
       ...importSummary,
@@ -668,6 +758,7 @@ export class ImportService {
 
     const state: ImportRunState = {
       candidateIds,
+      checkedIds: new Set<number>(),
       // Known ids count as completed so a resume clears them.
       completedIds: new Set(knownIds),
       failedIds: [],
@@ -749,6 +840,7 @@ export class ImportService {
 
     const state: ImportRunState = {
       candidateIds,
+      checkedIds: new Set<number>(),
       completedIds: new Set(knownIds),
       failedIds: [],
       retryIds: [],
@@ -764,12 +856,47 @@ export class ImportService {
    * final disposition is checkpointed for --resume. Transient failures
    * (detail fetch, TVmaze lookup) are checkpointed the same way.
    */
+  /** Admin-modal snapshot from the live summary/state (no-op for CLI). */
+  private emitSnapshot(
+    options: ImportDiscoveredOptions,
+    summary: ImportSummary,
+    state: ImportRunState,
+    phase: ImportPhase,
+  ): void {
+    if (!options.onSnapshot) {
+      return;
+    }
+
+    const totalToCheck = state.candidateIds.length;
+    const checked = state.checkedIds.size;
+    const snapshot: ImportProgressSnapshot = {
+      phase,
+      found: options.progressBase?.found ?? summary.discovered,
+      alreadyKnown:
+        options.progressBase?.alreadyKnown ?? summary.alreadyKnown ?? 0,
+      checked,
+      totalToCheck,
+      added: summary.imported,
+      review: summary.reviewListed ?? 0,
+      failed: summary.failed,
+      remaining: Math.max(0, totalToCheck - checked),
+    };
+
+    if (summary.stoppedReason) {
+      snapshot.stoppedReason = summary.stoppedReason;
+    }
+
+    options.onSnapshot(snapshot);
+  }
+
   private async runPipeline(
     candidateIds: number[],
     summary: ImportSummary,
     state: ImportRunState,
     options: ImportDiscoveredOptions,
   ): Promise<ImportSummary> {
+    this.emitSnapshot(options, summary, state, 'checking');
+
     try {
       const details = await this.fetchDetails(
         candidateIds,
@@ -784,6 +911,7 @@ export class ImportService {
       }
 
       summary.stoppedReason = error.message;
+      this.emitSnapshot(options, summary, state, 'stopped');
       this.logger.error(
         `Import stopped: ${error.message}. Remaining candidates are ` +
           'checkpointed — re-run with --resume to continue.',
@@ -791,6 +919,12 @@ export class ImportService {
     }
 
     await this.finalizeCheckpoint(summary, state, options);
+    this.emitSnapshot(
+      options,
+      summary,
+      state,
+      summary.stoppedReason ? 'stopped' : 'done',
+    );
 
     if (!options.quiet) {
       this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
@@ -865,6 +999,8 @@ export class ImportService {
         summary.skipped += 1;
         summary.mappingSkipped = (summary.mappingSkipped ?? 0) + 1;
         state.completedIds.add(detail.id);
+        state.checkedIds.add(detail.id);
+        this.emitSnapshot(options, summary, state, 'checking');
         done += 1;
         onProgress?.({
           done,
@@ -907,6 +1043,8 @@ export class ImportService {
         // review-listed.
         summary.failed += 1;
         state.retryIds.push(series.tmdbId);
+        state.checkedIds.add(series.tmdbId);
+        this.emitSnapshot(options, summary, state, 'checking');
         done += 1;
         onProgress?.({
           done,
@@ -930,6 +1068,8 @@ export class ImportService {
         summary.skipped += 1;
         summary.reviewListed = (summary.reviewListed ?? 0) + 1;
         state.completedIds.add(series.tmdbId);
+        state.checkedIds.add(series.tmdbId);
+        this.emitSnapshot(options, summary, state, 'checking');
         done += 1;
         onProgress?.({
           done,
@@ -950,6 +1090,8 @@ export class ImportService {
       }
 
       verified.push(series);
+      state.checkedIds.add(series.tmdbId);
+      this.emitSnapshot(options, summary, state, 'checking');
     }
 
     if (!quiet) {
@@ -957,6 +1099,8 @@ export class ImportService {
         `Verified ${verified.length} of ${mapped.length} mapped series`,
       );
     }
+
+    this.emitSnapshot(options, summary, state, 'adding');
 
     const genreIds = await this.ensureGenres(
       verified.flatMap((series) => series.genres),
@@ -974,6 +1118,7 @@ export class ImportService {
         );
         summary.imported += 1;
         state.completedIds.add(series.tmdbId);
+        this.emitSnapshot(options, summary, state, 'adding');
         (summary.importedSeries ??= []).push({
           tmdbId: series.tmdbId,
           name: series.title,
@@ -988,6 +1133,7 @@ export class ImportService {
       } catch (error) {
         summary.failed += 1;
         state.failedIds.push(series.tmdbId);
+        this.emitSnapshot(options, summary, state, 'adding');
         done += 1;
         onProgress?.({
           done,
@@ -1074,6 +1220,8 @@ export class ImportService {
 
         summary.failed += 1;
         state.failedIds.push(batch[index]);
+        state.checkedIds.add(batch[index]);
+        this.emitSnapshot(options, summary, state, 'checking');
 
         if (isTmdbStopError(result.reason)) {
           stopError = result.reason;

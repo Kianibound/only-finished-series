@@ -7,16 +7,18 @@ import { BackToHome } from '@/components/back-to-home';
 import { SiteHeader } from '@/components/site-header';
 import { logout } from '@/lib/logout';
 import { AdminCommentsTab } from './admin-dashboard';
+import { ImportTab } from './import-tab';
 import { ReportsTab } from './reports-dashboard';
 import { SuggestionsTab } from './suggestions-dashboard';
 import { Button, Card } from '@/components/ui';
 
-export type AdminPanelTab = 'comments' | 'suggestions' | 'reports';
+export type AdminPanelTab = 'comments' | 'suggestions' | 'reports' | 'import';
 
 const TABS: { key: AdminPanelTab; label: string; segment: string }[] = [
   { key: 'comments', label: 'Comments', segment: 'comments' },
   { key: 'suggestions', label: 'Suggested series', segment: 'suggestions' },
   { key: 'reports', label: 'Reports', segment: 'reports' },
+  { key: 'import', label: 'Import', segment: 'import' },
 ];
 
 interface AdminPanelProps {
@@ -91,8 +93,10 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
             <AdminCommentsTab adminPath={adminPath} />
           ) : tab === 'suggestions' ? (
             <SuggestionsTab adminPath={adminPath} />
-          ) : (
+          ) : tab === 'reports' ? (
             <ReportsTab adminPath={adminPath} />
+          ) : (
+            <ImportTab />
           )}
         </div>
       </main>
