@@ -1,7 +1,16 @@
 import { ConfigService } from '@nestjs/config';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
-import { ImportService, weeklyCheckSinceDate } from './import.service';
+import {
+  ImportService,
+  weeklyCheckSinceDate,
+  weeklyCheckWindows,
+} from './import.service';
+import { readCheckpoint } from './import-checkpoint';
+import { TmdbForbiddenError } from './tmdb.client';
 import type { ImdbDatasetsService } from './imdb-datasets.service';
 import type { ImportVerificationService } from './import.verification.service';
 import type { OmdbTiebreaker } from './omdb.types';
@@ -86,6 +95,7 @@ describe('ImportService verification gate', () => {
   const networkFindUnique = vi.fn();
   const networkCreate = vi.fn();
   const seriesUpsert = vi.fn();
+  const seriesFindMany = vi.fn();
   const verify = vi.fn();
   const hasCachedDataset = vi.fn();
   const loadEndYears = vi.fn();
@@ -102,7 +112,7 @@ describe('ImportService verification gate', () => {
       findUnique: networkFindUnique,
       create: networkCreate,
     },
-    series: { upsert: seriesUpsert },
+    series: { upsert: seriesUpsert, findMany: seriesFindMany },
   } as unknown as PrismaService;
 
   const verificationService = {
@@ -120,6 +130,7 @@ describe('ImportService verification gate', () => {
 
   const configService = new ConfigService({
     TMDB_IMPORT_LIMIT: 2,
+    IMPORT_CHECKPOINT_PATH: 'off',
   });
 
   const service = new ImportService(
@@ -162,6 +173,7 @@ describe('ImportService verification gate', () => {
     networkFindUnique.mockResolvedValue(null);
     networkCreate.mockResolvedValue({ id: 1 });
     seriesUpsert.mockResolvedValue({ id: 2 });
+    seriesFindMany.mockResolvedValue([]);
     upsertCreditsForSeries.mockResolvedValue(undefined);
   });
 
@@ -177,12 +189,31 @@ describe('ImportService verification gate', () => {
       importedSeries: [{ tmdbId: 2, name: 'Agreeing Show' }],
       mappingSkipped: 0,
       reviewListed: 1,
+      alreadyKnown: 0,
     });
     expect(verify).toHaveBeenCalledTimes(2);
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
       where: { tmdbId: 2 },
     });
+  });
+
+  it('skips already-known ids before fetching details or verifying', async () => {
+    seriesFindMany.mockResolvedValue([{ tmdbId: 1 }]);
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+
+    const summary = await service.run();
+
+    expect(seriesFindMany).toHaveBeenCalledWith({
+      where: { tmdbId: { in: [1, 2] } },
+      select: { tmdbId: true },
+    });
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledTimes(1);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(2);
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(summary.alreadyKnown).toBe(1);
+    expect(summary.imported).toBe(1);
   });
 
   it('loads IMDb end years once per import batch and passes them to verify', async () => {
@@ -251,6 +282,7 @@ describe('ImportService verification gate', () => {
       importedSeries: [{ tmdbId: 3, name: 'Rated Show' }],
       mappingSkipped: 0,
       reviewListed: 0,
+      alreadyKnown: 0,
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
   });
@@ -420,7 +452,7 @@ describe('ImportService weekly check', () => {
   const service = new ImportService(
     tmdbClient,
     prisma,
-    new ConfigService({}),
+    new ConfigService({ IMPORT_CHECKPOINT_PATH: 'off' }),
     verificationService,
     creditsService,
     imdbDatasets,
@@ -459,9 +491,11 @@ describe('ImportService weekly check', () => {
 
     expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith(
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       1000,
     );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       1000,
     );
@@ -523,9 +557,14 @@ describe('ImportService weekly check', () => {
 
     await service.runWeeklyCheck({ dryRun: true });
 
-    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-11-24', 1000);
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith(
+      '2026-11-24',
+      '2026-12-08',
+      1000,
+    );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
       '2026-11-24',
+      '2026-12-08',
       1000,
     );
   });
@@ -536,9 +575,14 @@ describe('ImportService weekly check', () => {
 
     await service.runWeeklyCheck({ sinceDays: 7, dryRun: true });
 
-    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-12-01', 1000);
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith(
+      '2026-12-01',
+      '2026-12-08',
+      1000,
+    );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
       '2026-12-01',
+      '2026-12-08',
       1000,
     );
   });
@@ -549,7 +593,11 @@ describe('ImportService weekly check', () => {
 
     await service.runWeeklyCheck({ sinceDays: 0, dryRun: true });
 
-    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith('2026-11-24', 1000);
+    expect(fetchRecentlyEndedSeries).toHaveBeenCalledWith(
+      '2026-11-24',
+      '2026-12-08',
+      1000,
+    );
   });
 
   it('imports only verified new candidates', async () => {
@@ -631,6 +679,24 @@ describe('ImportService weekly check', () => {
     ]);
   });
 
+  it('discovers long windows in sub-window chunks', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'));
+    fetchRecentlyEndedSeries.mockResolvedValue([]);
+    fetchRecentlyCanceledSeries.mockResolvedValue([]);
+    seriesFindMany.mockResolvedValue([]);
+
+    await service.runWeeklyCheck({ sinceDays: 90, dryRun: true });
+
+    // 90 days = 31 + 31 + 28, oldest chunk first.
+    expect(fetchRecentlyEndedSeries.mock.calls).toEqual([
+      ['2026-09-09', '2026-10-07', 1000],
+      ['2026-10-07', '2026-11-07', 1000],
+      ['2026-11-07', '2026-12-08', 1000],
+    ]);
+    expect(fetchRecentlyCanceledSeries).toHaveBeenCalledTimes(3);
+  });
+
   it('dry run lists the candidates it would check', async () => {
     const summary = await service.runWeeklyCheck({ dryRun: true });
 
@@ -661,5 +727,162 @@ describe('weeklyCheckSinceDate', () => {
     expect(weeklyCheckSinceDate(7, new Date('2026-03-01T00:00:00.000Z'))).toBe(
       '2026-02-22',
     );
+  });
+});
+
+describe('weeklyCheckWindows', () => {
+  it('keeps short windows in one chunk', () => {
+    expect(
+      weeklyCheckWindows(14, new Date('2026-12-08T12:00:00.000Z')),
+    ).toEqual([{ since: '2026-11-24', until: '2026-12-08' }]);
+  });
+
+  it('splits a year into 31-day chunks covering the whole window', () => {
+    const windows = weeklyCheckWindows(
+      365,
+      new Date('2026-12-08T12:00:00.000Z'),
+    );
+
+    expect(windows).toHaveLength(12);
+    expect(windows[0].since).toBe('2025-12-08');
+    expect(windows[windows.length - 1].until).toBe('2026-12-08');
+
+    for (let index = 1; index < windows.length; index += 1) {
+      expect(windows[index].since).toBe(windows[index - 1].until);
+    }
+  });
+});
+
+describe('ImportService checkpoint and transient failures', () => {
+  async function makeService(checkpointPath: string) {
+    const fetchEndedSeries = vi.fn();
+    const fetchSeriesDetailsWithCredits = vi.fn();
+    const seriesFindMany = vi.fn().mockResolvedValue([]);
+    const seriesUpsert = vi.fn().mockResolvedValue({ id: 1 });
+    const verify = vi.fn().mockResolvedValue({ ok: true });
+
+    const service = new ImportService(
+      {
+        fetchEndedSeries,
+        fetchSeriesDetailsWithCredits,
+      } as unknown as TmdbClient,
+      {
+        genre: { upsert: vi.fn().mockResolvedValue({ id: 1 }) },
+        network: {
+          findUnique: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockResolvedValue({ id: 1 }),
+        },
+        series: { upsert: seriesUpsert, findMany: seriesFindMany },
+      } as unknown as PrismaService,
+      new ConfigService({
+        TMDB_IMPORT_LIMIT: 10,
+        IMPORT_CHECKPOINT_PATH: checkpointPath,
+      }),
+      { verify } as unknown as ImportVerificationService,
+      {
+        upsertCreditsForSeries: vi.fn().mockResolvedValue(undefined),
+      } as unknown as CreditsService,
+      {
+        hasCachedDataset: vi.fn().mockResolvedValue(true),
+        loadEndYears: vi.fn().mockResolvedValue(new Map()),
+      } as unknown as ImdbDatasetsService,
+    );
+
+    return { service, fetchEndedSeries, fetchSeriesDetailsWithCredits, verify };
+  }
+
+  async function tempCheckpointPath(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'import-service-'));
+    return join(dir, 'import-checkpoint.json');
+  }
+
+  it('stops cleanly on TMDB 403, checkpoints remaining ids, and resumes', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchEndedSeries, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+
+    fetchEndedSeries.mockResolvedValue([
+      makeDiscoverItem(1, 'Show 1'),
+      makeDiscoverItem(2, 'Show 2'),
+      makeDiscoverItem(3, 'Show 3'),
+      makeDiscoverItem(4, 'Show 4'),
+    ]);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      id === 2
+        ? Promise.reject(new TmdbForbiddenError('/tv/2'))
+        : Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const stopped = await service.run();
+
+    expect(stopped.stoppedReason).toContain('403');
+    expect(stopped.imported).toBe(0);
+    expect(stopped.failedIds).toEqual([2]);
+    expect(stopped.checkpointPath).toBe(checkpointPath);
+    // Nothing reached a final disposition, so every candidate is queued.
+    expect(stopped.checkpointRemaining).toBe(4);
+
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.remainingIds).toEqual([1, 2, 3, 4]);
+    expect(checkpoint?.failedIds).toEqual([2]);
+    expect(checkpoint?.context).toBe('import');
+    // The second batch was never fetched after the 403.
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalledWith(4);
+
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const resumed = await service.resumeCheckpoint();
+
+    expect(resumed.imported).toBe(4);
+    expect(resumed.stoppedReason).toBeUndefined();
+    expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('queues transient TVmaze failures in the checkpoint, not the review list', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchEndedSeries, fetchSeriesDetailsWithCredits, verify } =
+      await makeService(checkpointPath);
+
+    fetchEndedSeries.mockResolvedValue([
+      makeDiscoverItem(1, 'Show 1'),
+      makeDiscoverItem(2, 'Show 2'),
+    ]);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+    verify
+      .mockResolvedValueOnce({
+        ok: false,
+        transient: true,
+        lookupError: 'TVmaze request failed: 403 Forbidden',
+        issues: [{ field: 'tvmaze', tmdbValue: 'found', tvmazeValue: '403' }],
+        tvmaze: null,
+        omdb,
+      })
+      .mockResolvedValue({ ok: true });
+
+    const summary = await service.run();
+
+    expect(summary.imported).toBe(1);
+    expect(summary.reviewListed).toBe(0);
+    expect(summary.failed).toBe(1);
+    expect(summary.retryQueuedIds).toEqual([1]);
+
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.remainingIds).toEqual([1]);
+    expect(JSON.parse(await readFile(checkpointPath, 'utf8')).context).toBe(
+      'import',
+    );
+  });
+
+  it('resume with no checkpoint is a no-op summary', async () => {
+    const { service } = await makeService(await tempCheckpointPath());
+
+    const summary = await service.resumeCheckpoint();
+
+    expect(summary.discovered).toBe(0);
+    expect(summary.imported).toBe(0);
   });
 });

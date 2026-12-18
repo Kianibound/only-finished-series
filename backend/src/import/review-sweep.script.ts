@@ -6,10 +6,12 @@ import { ReviewSweepService } from './review-sweep.service';
 import { formatReviewSweepSummary } from './terminal-output';
 
 /**
- * Review sweep: re-checks two classes of entries in
+ * Review sweep: re-checks three classes of entries in
  * backend/data/import-review.md — status-only entries (both sides say the
- * show finished and seasons/episodes/year all agree) and TVmaze-not-found
- * entries (TVmaze has no record at all, TMDB says finished) — against
+ * show finished and seasons/episodes/year all agree), TVmaze-not-found
+ * entries (TVmaze has no record at all, TMDB says finished) and
+ * lookup-error entries (the TVmaze lookup itself failed when listed) —
+ * against
  * live TVmaze plus the local IMDb dataset. The two-of-three rule is the
  * gate: a candidate imports when any 2 of TMDB, TVmaze and IMDb agree it
  * finished. The review file is rewritten with only unresolved entries.

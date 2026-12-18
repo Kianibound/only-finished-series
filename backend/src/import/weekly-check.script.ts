@@ -22,10 +22,15 @@ import { formatWeeklyCheckSummary } from './terminal-output';
  *   --dry-run        print the candidates and the summary; import nothing,
  *                    write nothing (no review entries either)
  *   --since-days N   window in days (default 14; invalid values fall back
- *                    to 14, values above 365 are capped at 365)
+ *                    to 14, values above 365 are capped at 365; windows
+ *                    over 31 days are discovered in sub-window chunks)
+ *   --resume         process the remaining ids in
+ *                    data/import-checkpoint.json (written when a run
+ *                    stopped on TMDB 403/429 or queued transient
+ *                    failures) instead of discovering
  *
  * Usage:
- *   npm run import:weekly [-- --dry-run] [-- --since-days 7]
+ *   npm run import:weekly [-- --dry-run] [-- --since-days 7] [-- --resume]
  */
 function parseSinceDays(args: string[]): number | undefined {
   const flagIndex = args.indexOf('--since-days');
@@ -52,6 +57,7 @@ function parseSinceDays(args: string[]): number | undefined {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
+  const resume = args.includes('--resume');
   const sinceDays = parseSinceDays(args);
 
   const app = await NestFactory.createApplicationContext(ImportModule, {
@@ -60,7 +66,11 @@ async function main(): Promise<void> {
 
   try {
     const importService = app.get(ImportService);
-    const summary = await importService.runWeeklyCheck({ sinceDays, dryRun });
+    const summary = await importService.runWeeklyCheck({
+      sinceDays,
+      dryRun,
+      resume,
+    });
     process.stdout.write(`${formatWeeklyCheckSummary(summary, { dryRun })}\n`);
   } finally {
     await app.close();

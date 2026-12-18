@@ -256,7 +256,17 @@ export function formatWeeklyCheckSummary(
       'backend/data/import-review.md',
   );
 
-  if (summary.failed > 0) {
+  if (summary.stoppedReason) {
+    lines.push('');
+    lines.push(`Stopped early: ${summary.stoppedReason}`);
+  }
+
+  if (summary.checkpointRemaining) {
+    lines.push(
+      `${summary.checkpointRemaining} series saved in the checkpoint — ` +
+        'run with --resume to continue them.',
+    );
+  } else if (summary.failed > 0) {
     lines.push('');
     lines.push(
       `${summary.failed} could not be processed — run the check again ` +
@@ -308,6 +318,7 @@ export function formatReviewSweepSummary(
   const wouldImport = summary.wouldImport ?? [];
   const statusOnly = summary.statusOnlyCandidates ?? 0;
   const noMatch = summary.noMatchCandidates ?? 0;
+  const transient = summary.transientCandidates ?? 0;
   const lines: string[] = [];
 
   lines.push(dim('─'.repeat(48), enabled));
@@ -323,7 +334,7 @@ export function formatReviewSweepSummary(
     lines.push(
       `${summary.total} entries in the review list · ` +
         `${statusOnly} status-only · ${noMatch} TVmaze-not-found · ` +
-        `${summary.checked} re-checked live`,
+        `${transient} lookup-error · ${summary.checked} re-checked live`,
     );
 
     if (wouldImport.length > 0) {
@@ -349,6 +360,7 @@ export function formatReviewSweepSummary(
   );
   lines.push(`${statusOnly} status-only candidates found`);
   lines.push(`${noMatch} TVmaze-not-found candidates found`);
+  lines.push(`${transient} lookup-error candidates found`);
   lines.push(`${summary.checked} re-checked live against TVmaze and IMDb`);
   lines.push(`${summary.imported} added to your library`);
 

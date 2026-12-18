@@ -1,12 +1,20 @@
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TmdbClient } from './tmdb.client';
+import { TmdbClient, TmdbForbiddenError } from './tmdb.client';
 
-function configService(apiKey: string): ConfigService {
+function configService(apiKey: string, minIntervalMs = '0'): ConfigService {
   return {
-    get: vi.fn((name: string) =>
-      name === 'TMDB_API_KEY' ? apiKey : undefined,
-    ),
+    get: vi.fn((name: string) => {
+      if (name === 'TMDB_API_KEY') {
+        return apiKey;
+      }
+
+      if (name === 'TMDB_MIN_REQUEST_INTERVAL_MS') {
+        return minIntervalMs;
+      }
+
+      return undefined;
+    }),
   } as unknown as ConfigService;
 }
 
@@ -79,7 +87,11 @@ describe('TmdbClient recently finished discover', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const client = new TmdbClient(configService('test-key'));
-    const items = await client.fetchRecentlyEndedSeries('2026-11-24', 2);
+    const items = await client.fetchRecentlyEndedSeries(
+      '2026-11-24',
+      '2026-12-08',
+      2,
+    );
 
     expect(items.map((item) => item.id)).toEqual([1, 2]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -88,6 +100,7 @@ describe('TmdbClient recently finished discover', () => {
     expect(url.pathname).toBe('/3/discover/tv');
     expect(url.searchParams.get('with_status')).toBe('3');
     expect(url.searchParams.get('air_date.gte')).toBe('2026-11-24');
+    expect(url.searchParams.get('air_date.lte')).toBe('2026-12-08');
     expect(url.searchParams.get('sort_by')).toBe('popularity.desc');
     expect(url.searchParams.get('page')).toBe('1');
     expect(url.searchParams.get('api_key')).toBe('test-key');
@@ -98,7 +111,11 @@ describe('TmdbClient recently finished discover', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const client = new TmdbClient(configService('test-key'));
-    const items = await client.fetchRecentlyCanceledSeries('2026-11-24', 2);
+    const items = await client.fetchRecentlyCanceledSeries(
+      '2026-11-24',
+      '2026-12-08',
+      2,
+    );
 
     expect(items.map((item) => item.id)).toEqual([1, 2]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -110,5 +127,47 @@ describe('TmdbClient recently finished discover', () => {
     expect(url.searchParams.get('sort_by')).toBe('popularity.desc');
     expect(url.searchParams.get('page')).toBe('1');
     expect(url.searchParams.get('api_key')).toBe('test-key');
+  });
+});
+
+describe('TmdbClient pacing and stop errors', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('spaces request starts by the configured minimum interval', async () => {
+    const startedAt: number[] = [];
+    const fetchMock = vi.fn().mockImplementation(() => {
+      startedAt.push(Date.now());
+      return Promise.resolve(
+        new Response(JSON.stringify({ id: 1 }), { status: 200 }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new TmdbClient(configService('test-key', '40'));
+    await Promise.all([
+      client.fetchSeriesDetails(1),
+      client.fetchSeriesDetails(2),
+      client.fetchSeriesDetails(3),
+    ]);
+
+    expect(startedAt).toHaveLength(3);
+    expect(startedAt[1] - startedAt[0]).toBeGreaterThanOrEqual(30);
+    expect(startedAt[2] - startedAt[1]).toBeGreaterThanOrEqual(30);
+  });
+
+  it('throws a typed stop error on 403 without retrying', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response('forbidden', { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new TmdbClient(configService('test-key'));
+
+    await expect(client.fetchSeriesDetails(1)).rejects.toBeInstanceOf(
+      TmdbForbiddenError,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

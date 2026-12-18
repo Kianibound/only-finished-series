@@ -17,6 +17,53 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 1_000;
 const MAX_DISCOVER_PAGES = 500;
 const DISCOVER_PAGE_DELAY_MS = 250;
+/**
+ * Global pacing for every TMDB request (discover pages, details, credits,
+ * videos, search): request *starts* are spaced at least this far apart and
+ * at most MAX_CONCURRENT_REQUESTS run at once, so a detail batch can no
+ * longer burst 15 simultaneous requests. Override the interval with
+ * TMDB_MIN_REQUEST_INTERVAL_MS (0 disables pacing, e.g. in tests).
+ */
+const DEFAULT_MIN_REQUEST_INTERVAL_MS = 250;
+const MAX_CONCURRENT_REQUESTS = 4;
+
+/**
+ * TMDB answered 403. Retrying immediately only makes it worse, so callers
+ * stop the run cleanly and checkpoint the remaining candidates instead.
+ */
+export class TmdbForbiddenError extends Error {
+  readonly status = 403;
+
+  constructor(path: string) {
+    super(
+      `TMDB request failed for ${path}: 403 Forbidden — stopping the run; ` +
+        'remaining candidates are checkpointed for --resume',
+    );
+    this.name = 'TmdbForbiddenError';
+  }
+}
+
+/** TMDB kept answering 429 through every retry; same clean-stop policy. */
+export class TmdbRateLimitError extends Error {
+  readonly status = 429;
+
+  constructor(path: string) {
+    super(
+      `TMDB request failed for ${path}: 429 Too Many Requests after ` +
+        `${MAX_ATTEMPTS} attempts — stopping the run; remaining ` +
+        'candidates are checkpointed for --resume',
+    );
+    this.name = 'TmdbRateLimitError';
+  }
+}
+
+export function isTmdbStopError(
+  error: unknown,
+): error is TmdbForbiddenError | TmdbRateLimitError {
+  return (
+    error instanceof TmdbForbiddenError || error instanceof TmdbRateLimitError
+  );
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -29,6 +76,12 @@ export class TmdbClient {
   private readonly logger = new Logger(TmdbClient.name);
   private readonly apiKey: string;
   private readonly useBearerToken: boolean;
+  private readonly minRequestIntervalMs: number;
+  /** Serializes request starts so they stay minRequestIntervalMs apart. */
+  private requestStartQueue: Promise<void> = Promise.resolve();
+  private lastRequestStartedAt = 0;
+  private inFlight = 0;
+  private readonly inFlightWaiters: Array<() => void> = [];
 
   constructor(configService: ConfigService) {
     const apiKey = configService.get<string>('TMDB_API_KEY')?.trim();
@@ -39,6 +92,14 @@ export class TmdbClient {
 
     this.apiKey = apiKey;
     this.useBearerToken = apiKey.length > 40 && apiKey.includes('.');
+
+    const configuredInterval = Number(
+      configService.get<string>('TMDB_MIN_REQUEST_INTERVAL_MS'),
+    );
+    this.minRequestIntervalMs =
+      Number.isFinite(configuredInterval) && configuredInterval >= 0
+        ? configuredInterval
+        : DEFAULT_MIN_REQUEST_INTERVAL_MS;
   }
 
   async fetchEndedSeries(limit: number): Promise<TmdbDiscoverItem[]> {
@@ -97,6 +158,7 @@ export class TmdbClient {
    */
   async fetchRecentlyEndedSeries(
     since: string,
+    until: string,
     limit: number,
   ): Promise<TmdbDiscoverItem[]> {
     return this.fetchDiscover(
@@ -104,6 +166,7 @@ export class TmdbClient {
       {
         with_status: 3,
         'air_date.gte': since,
+        'air_date.lte': until,
         sort_by: 'popularity.desc',
       },
       'recently-ended',
@@ -116,6 +179,7 @@ export class TmdbClient {
    */
   async fetchRecentlyCanceledSeries(
     since: string,
+    until: string,
     limit: number,
   ): Promise<TmdbDiscoverItem[]> {
     return this.fetchDiscover(
@@ -123,6 +187,7 @@ export class TmdbClient {
       {
         with_status: 4,
         'air_date.gte': since,
+        'air_date.lte': until,
         sort_by: 'popularity.desc',
       },
       'recently-canceled',
@@ -249,6 +314,18 @@ export class TmdbClient {
       }
 
       page += 1;
+
+      if (results.length < limit && page <= totalPages) {
+        await delay(DISCOVER_PAGE_DELAY_MS);
+      }
+    }
+
+    if (results.length >= limit && page <= totalPages) {
+      this.logger.warn(
+        `TMDB discover (${orderLabel}) hit the ${limit}-item cap with ` +
+          'more pages available — less popular series beyond the cap ' +
+          'were not returned',
+      );
     }
 
     this.logger.log(
@@ -300,7 +377,70 @@ export class TmdbClient {
     return response.results?.[0]?.id ?? null;
   }
 
+  /**
+   * Wait for a request slot: starts are spaced by minRequestIntervalMs and
+   * at most MAX_CONCURRENT_REQUESTS requests are in flight. Returns the
+   * release function for the concurrency slot.
+   */
+  private async acquireRequestSlot(): Promise<() => void> {
+    let releaseStart!: () => void;
+    const startTurn = new Promise<void>((resolve) => {
+      releaseStart = resolve;
+    });
+    const previous = this.requestStartQueue;
+    this.requestStartQueue = previous.then(() => startTurn);
+    await previous;
+
+    try {
+      const waitMs =
+        this.lastRequestStartedAt + this.minRequestIntervalMs - Date.now();
+
+      if (waitMs > 0) {
+        await delay(waitMs);
+      }
+
+      this.lastRequestStartedAt = Date.now();
+    } finally {
+      releaseStart();
+    }
+
+    if (
+      this.inFlight >= MAX_CONCURRENT_REQUESTS ||
+      this.inFlightWaiters.length > 0
+    ) {
+      await new Promise<void>((resolve) => {
+        this.inFlightWaiters.push(resolve);
+      });
+    }
+
+    this.inFlight += 1;
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+
+      released = true;
+      this.inFlight -= 1;
+      this.inFlightWaiters.shift()?.();
+    };
+  }
+
   private async request<T>(
+    path: string,
+    params: Record<string, string | number>,
+  ): Promise<T> {
+    const releaseSlot = await this.acquireRequestSlot();
+
+    try {
+      return await this.requestWithRetries<T>(path, params);
+    } finally {
+      releaseSlot();
+    }
+  }
+
+  private async requestWithRetries<T>(
     path: string,
     params: Record<string, string | number>,
   ): Promise<T> {
@@ -350,6 +490,14 @@ export class TmdbClient {
         );
         await delay(waitMs);
         continue;
+      }
+
+      if (response.status === 403) {
+        throw new TmdbForbiddenError(path);
+      }
+
+      if (response.status === 429) {
+        throw new TmdbRateLimitError(path);
       }
 
       throw new Error(

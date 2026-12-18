@@ -23,10 +23,10 @@ import {
   printLine,
   printProgress,
 } from './terminal-output';
-import { TmdbClient } from './tmdb.client';
+import { isTmdbStopError, TmdbClient } from './tmdb.client';
 
 const REVIEW_FILE = join(process.cwd(), 'data', 'import-review.md');
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 3;
 const BATCH_DELAY_MS = 150;
 
 const FINISHED_STATUSES = new Set(['ended', 'canceled', 'cancelled']);
@@ -101,6 +101,19 @@ export function isReviewSweepNoMatchCandidate(raw: string): boolean {
   return FINISHED_STATUSES.has(status[1].trim().toLowerCase());
 }
 
+/**
+ * Third sweep class: entries written when the TVmaze lookup itself failed
+ * (403/429/network — the match line carries the error instead of a show or
+ * "not found"). New transient failures no longer create review entries
+ * (they go to the import checkpoint), but entries already stranded in the
+ * file this way deserve a live re-check too.
+ */
+export function isReviewSweepTransientCandidate(raw: string): boolean {
+  const matchLine = /TVmaze match: (.*)/.exec(raw)?.[1]?.trim() ?? '';
+
+  return /request failed|\b403\b|\b429\b/i.test(matchLine);
+}
+
 interface FetchedCandidate {
   entry: ParsedReviewEntry;
   data: SeriesImportData | null;
@@ -152,12 +165,19 @@ export class ReviewSweepService {
         !isReviewSweepCandidate(entry.raw) &&
         isReviewSweepNoMatchCandidate(entry.raw),
     );
-    const candidates = [...statusOnly, ...noMatch];
+    const transient = entries.filter(
+      (entry) =>
+        !isReviewSweepCandidate(entry.raw) &&
+        !isReviewSweepNoMatchCandidate(entry.raw) &&
+        isReviewSweepTransientCandidate(entry.raw),
+    );
+    const candidates = [...statusOnly, ...noMatch, ...transient];
 
     printLine(
       `${entries.length} entries in the review list — ` +
-        `${statusOnly.length} status-only and ${noMatch.length} ` +
-        `TVmaze-not-found candidates to re-check`,
+        `${statusOnly.length} status-only, ${noMatch.length} ` +
+        `TVmaze-not-found and ${transient.length} lookup-error ` +
+        `candidates to re-check`,
     );
 
     const summary: ReviewSweepSummary = {
@@ -165,6 +185,7 @@ export class ReviewSweepService {
       candidates: candidates.length,
       statusOnlyCandidates: statusOnly.length,
       noMatchCandidates: noMatch.length,
+      transientCandidates: transient.length,
       checked: 0,
       imported: 0,
       failed: 0,
@@ -185,6 +206,8 @@ export class ReviewSweepService {
     if (candidates.length > 0) {
       printLine(dim('Fetching details for each candidate…'));
     }
+
+    let stopped = false;
 
     for (let offset = 0; offset < candidates.length; offset += BATCH_SIZE) {
       const batch = candidates.slice(offset, offset + BATCH_SIZE);
@@ -219,6 +242,13 @@ export class ReviewSweepService {
           this.logger.warn(
             `Sweep check failed: ${getErrorMessage(result.reason)}`,
           );
+
+          if (isTmdbStopError(result.reason)) {
+            // Entries stay in the review file, so nothing is lost; stop
+            // fetching instead of hammering TMDB with later batches.
+            stopped = true;
+          }
+
           continue;
         }
 
@@ -245,6 +275,14 @@ export class ReviewSweepService {
         fetched.push(item);
       }
 
+      if (stopped) {
+        printLine(
+          'Stopped: TMDB refused further requests (403/429). ' +
+            'Unresolved entries stay in the review list for the next sweep.',
+        );
+        break;
+      }
+
       if (offset + BATCH_SIZE < candidates.length) {
         await delay(BATCH_DELAY_MS);
       }
@@ -264,7 +302,8 @@ export class ReviewSweepService {
 
     for (const item of assessable) {
       const data = item.data as SeriesImportData;
-      const { assessment } = await this.verificationService.assess(data);
+      const { assessment, lookupError } =
+        await this.verificationService.assess(data);
       assessed += 1;
       printProgress(assessed, assessable.length, item.entry.title);
 
@@ -275,6 +314,15 @@ export class ReviewSweepService {
       });
 
       if (finalAssessment.endedVerdict !== 'confirmed-finished') {
+        if (lookupError) {
+          // Still failing transiently: entry stays for the next sweep.
+          summary.failed += 1;
+          this.logger.warn(
+            `TVmaze lookup still failing for TMDB ${item.entry.tmdbId}: ` +
+              lookupError,
+          );
+        }
+
         continue;
       }
 

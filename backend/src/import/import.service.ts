@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service';
+import {
+  clearCheckpointIds,
+  readCheckpoint,
+  resolveCheckpointPath,
+  writeCheckpoint,
+} from './import-checkpoint';
 import { CreditsService } from './credits.service';
 import { mapTmdbSeries } from './import.mapper';
 import type {
@@ -23,7 +29,7 @@ import {
   printLine,
   printProgress,
 } from './terminal-output';
-import { TmdbClient } from './tmdb.client';
+import { isTmdbStopError, TmdbClient } from './tmdb.client';
 import type {
   TmdbDiscoverItem,
   TmdbSeriesDetailsWithCredits,
@@ -34,11 +40,33 @@ const DEFAULT_IMPORT_LIMIT = 200;
 const MAX_IMPORT_LIMIT = 2000;
 const DEFAULT_RATING_IMPORT_LIMIT = 1000;
 const MAX_RATING_IMPORT_LIMIT = 2000;
-const DETAIL_BATCH_SIZE = 5;
+/**
+ * Detail fetches run 3 series at a time (each series = details + credits +
+ * videos). The TMDB client's global pacing/concurrency cap is the real
+ * limiter; the smaller batch just keeps bursts short.
+ */
+const DETAIL_BATCH_SIZE = 3;
 const BATCH_DELAY_MS = 150;
 const DEFAULT_WEEKLY_CHECK_DAYS = 14;
 const MAX_WEEKLY_CHECK_DAYS = 365;
 const WEEKLY_CHECK_DISCOVER_LIMIT = 1000;
+/**
+ * Large weekly/backfill windows are discovered in sub-windows of this many
+ * days (air_date.gte/lte per chunk), so the 1000-per-status discover cap
+ * applies per chunk instead of silently truncating a whole year to its
+ * 1000 most popular finales.
+ */
+const WEEKLY_CHECK_CHUNK_DAYS = 31;
+const KNOWN_ID_CHUNK_SIZE = 500;
+
+/** Mutable per-run bookkeeping for checkpointing (see import-checkpoint). */
+interface ImportRunState {
+  candidateIds: number[];
+  /** Ids with a final disposition: imported, review-listed, map-skipped. */
+  completedIds: Set<number>;
+  failedIds: number[];
+  retryIds: number[];
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -63,9 +91,39 @@ export function weeklyCheckSinceDate(
   return since.toISOString().slice(0, 10);
 }
 
+/**
+ * Split the weekly-check window into <=31-day sub-windows, oldest first.
+ * Each chunk is discovered separately (air_date.gte/lte), so a 365-day
+ * backfill gets the 1000-per-status cap per chunk instead of once for the
+ * whole year. Pure for testability.
+ */
+export function weeklyCheckWindows(
+  sinceDays: number,
+  now: Date = new Date(),
+): Array<{ since: string; until: string }> {
+  const windows: Array<{ since: string; until: string }> = [];
+  let remaining = sinceDays;
+  let until = new Date(now);
+
+  while (remaining > 0) {
+    const chunkDays = Math.min(remaining, WEEKLY_CHECK_CHUNK_DAYS);
+    const since = new Date(until);
+    since.setUTCDate(since.getUTCDate() - chunkDays);
+    windows.unshift({
+      since: since.toISOString().slice(0, 10),
+      until: until.toISOString().slice(0, 10),
+    });
+    until = since;
+    remaining -= chunkDays;
+  }
+
+  return windows;
+}
+
 @Injectable()
 export class ImportService {
   private readonly logger = new Logger(ImportService.name);
+  private readonly checkpointPath: string | null;
 
   constructor(
     private readonly tmdbClient: TmdbClient,
@@ -74,22 +132,56 @@ export class ImportService {
     private readonly verificationService: ImportVerificationService,
     private readonly creditsService: CreditsService,
     private readonly imdbDatasets: ImdbDatasetsService,
-  ) {}
+  ) {
+    this.checkpointPath = resolveCheckpointPath(
+      configService.get<string>('IMPORT_CHECKPOINT_PATH'),
+    );
+  }
+
+  /**
+   * Which of these TMDB ids are already in the DB (chunked IN queries).
+   * Every import path runs this BEFORE fetching details/verifying, so
+   * re-running an import never spends TMDB/TVmaze quota on known series.
+   */
+  async findKnownIds(tmdbIds: number[]): Promise<Set<number>> {
+    const known = new Set<number>();
+    const unique = [...new Set(tmdbIds)];
+
+    for (
+      let offset = 0;
+      offset < unique.length;
+      offset += KNOWN_ID_CHUNK_SIZE
+    ) {
+      const chunk = unique.slice(offset, offset + KNOWN_ID_CHUNK_SIZE);
+      const rows = await this.prisma.series.findMany({
+        where: { tmdbId: { in: chunk } },
+        select: { tmdbId: true },
+      });
+
+      for (const row of rows) {
+        known.add(row.tmdbId);
+      }
+    }
+
+    return known;
+  }
 
   async run(): Promise<ImportSummary> {
     const limit = this.getImportLimit();
     this.logger.log(`Starting TMDB import (limit: ${limit})`);
 
-    const discovered = await this.tmdbClient.fetchEndedSeries(limit);
-    return this.importDiscovered(discovered);
+    return this.runDiscover('import', () =>
+      this.tmdbClient.fetchEndedSeries(limit),
+    );
   }
 
   async runRated(): Promise<ImportSummary> {
     const limit = this.getRatingImportLimit();
     this.logger.log(`Starting TMDB rating import (limit: ${limit})`);
 
-    const discovered = await this.tmdbClient.fetchEndedSeriesByRating(limit);
-    return this.importDiscovered(discovered);
+    return this.runDiscover('import:rated', () =>
+      this.tmdbClient.fetchEndedSeriesByRating(limit),
+    );
   }
 
   async probeCanceledStatusValue(): Promise<{
@@ -111,16 +203,92 @@ export class ImportService {
     const limit = this.getImportLimit();
     this.logger.log(`Starting TMDB canceled import (limit: ${limit})`);
 
-    const discovered = await this.tmdbClient.fetchCanceledSeries(limit);
-    return this.importDiscovered(discovered);
+    return this.runDiscover('import:canceled', () =>
+      this.tmdbClient.fetchCanceledSeries(limit),
+    );
   }
 
   async runCanceledRated(): Promise<ImportSummary> {
     const limit = this.getRatingImportLimit();
     this.logger.log(`Starting TMDB canceled rating import (limit: ${limit})`);
 
-    const discovered = await this.tmdbClient.fetchCanceledSeriesByRating(limit);
-    return this.importDiscovered(discovered);
+    return this.runDiscover('import:canceled-rated', () =>
+      this.tmdbClient.fetchCanceledSeriesByRating(limit),
+    );
+  }
+
+  /**
+   * Discover + import, converting a TMDB stop error (403 / exhausted 429)
+   * during discovery into a clean stopped summary instead of a crash.
+   * No candidate ids are known yet at that point, so there is nothing to
+   * checkpoint — re-running the same command later rediscovers them.
+   */
+  private async runDiscover(
+    context: string,
+    discover: () => Promise<TmdbDiscoverItem[]>,
+  ): Promise<ImportSummary> {
+    let discovered: TmdbDiscoverItem[];
+
+    try {
+      discovered = await discover();
+    } catch (error) {
+      if (!isTmdbStopError(error)) {
+        throw error;
+      }
+
+      this.logger.error(
+        `${context} stopped during discovery: ${error.message}. ` +
+          'Nothing was imported; re-run the same command later.',
+      );
+
+      return {
+        discovered: 0,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        mappingSkipped: 0,
+        reviewListed: 0,
+        alreadyKnown: 0,
+        stoppedReason: error.message,
+      };
+    }
+
+    return this.importDiscovered(discovered, { context });
+  }
+
+  /**
+   * Resume an interrupted run from data/import-checkpoint.json: processes
+   * exactly the checkpoint's remaining ids (known ones are skipped by the
+   * usual filter) and clears them from the checkpoint as they complete.
+   */
+  async resumeCheckpoint(): Promise<ImportSummary> {
+    const checkpoint = await readCheckpoint(this.checkpointPath);
+
+    if (!checkpoint || checkpoint.remainingIds.length === 0) {
+      this.logger.log('No import checkpoint to resume');
+      return {
+        discovered: 0,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        mappingSkipped: 0,
+        reviewListed: 0,
+        alreadyKnown: 0,
+      };
+    }
+
+    this.logger.log(
+      `Resuming checkpoint (${checkpoint.context}, ${checkpoint.reason}): ` +
+        `${checkpoint.remainingIds.length} series remaining`,
+    );
+
+    return this.importByIds(checkpoint.remainingIds, {
+      context: checkpoint.context,
+    });
   }
 
   /**
@@ -133,8 +301,10 @@ export class ImportService {
    *
    * Dry-run only reads: it reports the candidates and imports/writes
    * nothing (verify() is never called, so no review entries are written).
-   * The check is stateless and window-based; there is no backfill of old
-   * missed series here.
+   * Windows longer than 31 days are discovered in sub-window chunks so
+   * the per-status discover cap cannot silently truncate a backfill.
+   * A TMDB 403/429 stops the run cleanly and checkpoints the remaining
+   * candidates; `--resume` (options.resume) processes exactly those.
    */
   async runWeeklyCheck(
     options: WeeklyCheckOptions = {},
@@ -145,37 +315,134 @@ export class ImportService {
 
     printLine(formatWeeklyCheckHeader({ since, sinceDays, dryRun }));
 
-    const [ended, canceled] = await Promise.all([
-      this.tmdbClient.fetchRecentlyEndedSeries(
-        since,
-        WEEKLY_CHECK_DISCOVER_LIMIT,
-      ),
-      this.tmdbClient.fetchRecentlyCanceledSeries(
-        since,
-        WEEKLY_CHECK_DISCOVER_LIMIT,
-      ),
-    ]);
+    if (options.resume) {
+      const checkpoint = await readCheckpoint(this.checkpointPath);
+      const remaining = checkpoint?.remainingIds ?? [];
 
+      if (dryRun) {
+        printLine(
+          `Resume dry run — ${remaining.length} checkpointed series ` +
+            'would be checked',
+        );
+        return {
+          discovered: remaining.length,
+          mapped: 0,
+          imported: 0,
+          skipped: 0,
+          failed: 0,
+          importedSeries: [],
+          alreadyKnown: 0,
+          newCandidates: remaining.length,
+          wouldCheck: remaining.map((tmdbId) => ({ tmdbId, name: '' })),
+          mappingSkipped: 0,
+          reviewListed: 0,
+        };
+      }
+
+      const summary = await this.resumeCheckpoint();
+      finishProgress();
+
+      return {
+        ...summary,
+        alreadyKnown: summary.alreadyKnown ?? 0,
+        newCandidates: summary.discovered - (summary.alreadyKnown ?? 0),
+        mappingSkipped: summary.mappingSkipped ?? 0,
+        reviewListed: summary.reviewListed ?? 0,
+      };
+    }
+
+    // Discover in <=31-day sub-windows, sequentially: each chunk gets its
+    // own 1000-per-status cap, so a long backfill window is not silently
+    // truncated to its most popular finales.
     const byId = new Map<number, TmdbDiscoverItem>();
 
-    for (const item of [...ended, ...canceled]) {
-      if (!byId.has(item.id)) {
-        byId.set(item.id, item);
+    try {
+      for (const window of weeklyCheckWindows(sinceDays)) {
+        const ended = await this.tmdbClient.fetchRecentlyEndedSeries(
+          window.since,
+          window.until,
+          WEEKLY_CHECK_DISCOVER_LIMIT,
+        );
+        const canceled = await this.tmdbClient.fetchRecentlyCanceledSeries(
+          window.since,
+          window.until,
+          WEEKLY_CHECK_DISCOVER_LIMIT,
+        );
+
+        for (const [label, items] of [
+          ['ended', ended],
+          ['canceled', canceled],
+        ] as const) {
+          if (items.length >= WEEKLY_CHECK_DISCOVER_LIMIT) {
+            printLine(
+              `Warning: ${label} discover hit the ` +
+                `${WEEKLY_CHECK_DISCOVER_LIMIT}-item cap for ` +
+                `${window.since}..${window.until} — some less popular ` +
+                'series in that chunk may be missing; re-run with a ' +
+                'smaller --since-days to cover it in pieces',
+            );
+          }
+
+          for (const item of items) {
+            if (!byId.has(item.id)) {
+              byId.set(item.id, item);
+            }
+          }
+        }
       }
+    } catch (error) {
+      if (!isTmdbStopError(error)) {
+        throw error;
+      }
+
+      // Clean stop: whatever was discovered so far is checkpointed so
+      // --resume can process it without rediscovering.
+      const discoveredSoFar = [...byId.values()];
+      const knownIds = await this.findKnownIds(
+        discoveredSoFar.map((item) => item.id),
+      );
+      const remainingIds = discoveredSoFar
+        .map((item) => item.id)
+        .filter((id) => !knownIds.has(id));
+      const checkpoint = dryRun
+        ? null
+        : await writeCheckpoint(this.checkpointPath, {
+            context: 'weekly',
+            reason: error.message,
+            remainingIds,
+          });
+
+      printLine(
+        `Stopped: ${error.message}` +
+          (checkpoint
+            ? ` ${remainingIds.length} discovered series checkpointed — ` +
+              're-run with --resume to process them.'
+            : ' Re-run the same command later.'),
+      );
+
+      return {
+        discovered: discoveredSoFar.length,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        alreadyKnown: knownIds.size,
+        newCandidates: remainingIds.length,
+        mappingSkipped: 0,
+        reviewListed: 0,
+        stoppedReason: error.message,
+        ...(checkpoint && this.checkpointPath
+          ? {
+              checkpointPath: this.checkpointPath,
+              checkpointRemaining: checkpoint.remainingIds.length,
+            }
+          : {}),
+      };
     }
 
     const discovered = [...byId.values()];
-
-    let knownIds = new Set<number>();
-
-    if (discovered.length > 0) {
-      const known = await this.prisma.series.findMany({
-        where: { tmdbId: { in: discovered.map((item) => item.id) } },
-        select: { tmdbId: true },
-      });
-      knownIds = new Set(known.map((row) => row.tmdbId));
-    }
-
+    const knownIds = await this.findKnownIds(discovered.map((item) => item.id));
     const newCandidates = discovered.filter((item) => !knownIds.has(item.id));
     const alreadyKnown = discovered.length - newCandidates.length;
 
@@ -220,6 +487,8 @@ export class ImportService {
     };
 
     const importSummary = await this.importDiscovered(newCandidates, {
+      context: 'weekly',
+      knownPreFiltered: true,
       onProgress,
       quiet: true,
     });
@@ -276,6 +545,23 @@ export class ImportService {
       details = await this.tmdbClient.fetchSeriesDetailsWithCredits(tmdbId);
     } catch (error) {
       summary.failed += 1;
+      summary.failedIds = [tmdbId];
+
+      if (isTmdbStopError(error)) {
+        summary.stoppedReason = error.message;
+        const checkpoint = await writeCheckpoint(this.checkpointPath, {
+          context: 'forced-import',
+          reason: error.message,
+          remainingIds: [tmdbId],
+          failedIds: [tmdbId],
+        });
+
+        if (checkpoint && this.checkpointPath) {
+          summary.checkpointPath = this.checkpointPath;
+          summary.checkpointRemaining = checkpoint.remainingIds.length;
+        }
+      }
+
       this.logger.error(
         `Failed to fetch TMDB series ${tmdbId}: ${getErrorMessage(error)}`,
       );
@@ -353,48 +639,42 @@ export class ImportService {
     return summary;
   }
 
-  async importByIds(tmdbIds: number[]): Promise<ImportSummary> {
+  async importByIds(
+    tmdbIds: number[],
+    options: ImportDiscoveredOptions = {},
+  ): Promise<ImportSummary> {
+    const uniqueIds = [...new Set(tmdbIds)];
     this.logger.log(
-      `Starting targeted TMDB import for ${tmdbIds.length} series`,
+      `Starting targeted TMDB import for ${uniqueIds.length} series`,
     );
 
     const summary: ImportSummary = {
-      discovered: tmdbIds.length,
+      discovered: uniqueIds.length,
       mapped: 0,
       imported: 0,
       skipped: 0,
       failed: 0,
       importedSeries: [],
+      mappingSkipped: 0,
+      reviewListed: 0,
+      alreadyKnown: 0,
     };
 
-    const details: TmdbSeriesDetailsWithCredits[] = [];
+    const knownIds = options.knownPreFiltered
+      ? new Set<number>()
+      : await this.findKnownIds(uniqueIds);
+    const candidateIds = uniqueIds.filter((id) => !knownIds.has(id));
+    summary.alreadyKnown = uniqueIds.length - candidateIds.length;
 
-    for (let offset = 0; offset < tmdbIds.length; offset += DETAIL_BATCH_SIZE) {
-      const batch = tmdbIds.slice(offset, offset + DETAIL_BATCH_SIZE);
-      const results = await Promise.allSettled(
-        batch.map((id) => this.tmdbClient.fetchSeriesDetailsWithCredits(id)),
-      );
+    const state: ImportRunState = {
+      candidateIds,
+      // Known ids count as completed so a resume clears them.
+      completedIds: new Set(knownIds),
+      failedIds: [],
+      retryIds: [],
+    };
 
-      results.forEach((result, index) => {
-        if (result.status === 'fulfilled') {
-          details.push(result.value);
-          return;
-        }
-
-        summary.failed += 1;
-        this.logger.warn(
-          `Failed to fetch TMDB series ${batch[index]}: ${getErrorMessage(
-            result.reason,
-          )}`,
-        );
-      });
-
-      if (offset + DETAIL_BATCH_SIZE < tmdbIds.length) {
-        await delay(BATCH_DELAY_MS);
-      }
-    }
-
-    return this.importDetails(details, summary);
+    return this.runPipeline(candidateIds, summary, state, options);
   }
 
   /**
@@ -430,8 +710,17 @@ export class ImportService {
     discovered: TmdbDiscoverItem[],
     options: ImportDiscoveredOptions = {},
   ): Promise<ImportSummary> {
+    const byId = new Map<number, TmdbDiscoverItem>();
+
+    for (const item of discovered) {
+      if (!byId.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+
+    const unique = [...byId.values()];
     const summary: ImportSummary = {
-      discovered: discovered.length,
+      discovered: unique.length,
       mapped: 0,
       imported: 0,
       skipped: 0,
@@ -439,16 +728,128 @@ export class ImportService {
       importedSeries: [],
       mappingSkipped: 0,
       reviewListed: 0,
+      alreadyKnown: 0,
     };
 
-    const details = await this.fetchDetails(discovered, summary, options);
+    // Skip known ids BEFORE fetching details/verifying — re-running an
+    // import must not spend TMDB/TVmaze quota on series already stored.
+    const knownIds = options.knownPreFiltered
+      ? new Set<number>()
+      : await this.findKnownIds(unique.map((item) => item.id));
+    const candidateIds = unique
+      .map((item) => item.id)
+      .filter((id) => !knownIds.has(id));
+    summary.alreadyKnown = unique.length - candidateIds.length;
 
-    return this.importDetails(details, summary, options);
+    if (summary.alreadyKnown > 0 && !options.quiet) {
+      this.logger.log(
+        `Skipping ${summary.alreadyKnown} series already in the DB`,
+      );
+    }
+
+    const state: ImportRunState = {
+      candidateIds,
+      completedIds: new Set(knownIds),
+      failedIds: [],
+      retryIds: [],
+    };
+
+    return this.runPipeline(candidateIds, summary, state, options);
+  }
+
+  /**
+   * Shared pipeline: fetch details -> map -> verify -> upsert, with
+   * checkpoint bookkeeping. A TMDB stop error (403 / exhausted 429)
+   * anywhere in the pipeline stops cleanly: every candidate without a
+   * final disposition is checkpointed for --resume. Transient failures
+   * (detail fetch, TVmaze lookup) are checkpointed the same way.
+   */
+  private async runPipeline(
+    candidateIds: number[],
+    summary: ImportSummary,
+    state: ImportRunState,
+    options: ImportDiscoveredOptions,
+  ): Promise<ImportSummary> {
+    try {
+      const details = await this.fetchDetails(
+        candidateIds,
+        summary,
+        state,
+        options,
+      );
+      await this.importDetails(details, summary, state, options);
+    } catch (error) {
+      if (!isTmdbStopError(error)) {
+        throw error;
+      }
+
+      summary.stoppedReason = error.message;
+      this.logger.error(
+        `Import stopped: ${error.message}. Remaining candidates are ` +
+          'checkpointed — re-run with --resume to continue.',
+      );
+    }
+
+    await this.finalizeCheckpoint(summary, state, options);
+
+    if (!options.quiet) {
+      this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
+    }
+
+    return summary;
+  }
+
+  /**
+   * Persist unfinished ids (stopped / failed / transient-retry) to the
+   * checkpoint and clear ids this run completed from any older checkpoint.
+   */
+  private async finalizeCheckpoint(
+    summary: ImportSummary,
+    state: ImportRunState,
+    options: ImportDiscoveredOptions,
+  ): Promise<void> {
+    const remainingIds = state.candidateIds.filter(
+      (id) => !state.completedIds.has(id),
+    );
+    const failedIds = [...new Set([...state.failedIds, ...state.retryIds])];
+
+    if (failedIds.length > 0) {
+      summary.failedIds = [...new Set(state.failedIds)];
+      summary.retryQueuedIds = [...new Set(state.retryIds)];
+    }
+
+    if (!this.checkpointPath) {
+      return;
+    }
+
+    try {
+      if (remainingIds.length > 0) {
+        const checkpoint = await writeCheckpoint(this.checkpointPath, {
+          context: options.context ?? 'import',
+          reason:
+            summary.stoppedReason ?? 'transient failures queued for retry',
+          remainingIds,
+          failedIds,
+        });
+
+        if (checkpoint) {
+          summary.checkpointPath = this.checkpointPath;
+          summary.checkpointRemaining = checkpoint.remainingIds.length;
+        }
+      }
+
+      await clearCheckpointIds(this.checkpointPath, [...state.completedIds]);
+    } catch (error) {
+      this.logger.warn(
+        `Could not update import checkpoint: ${getErrorMessage(error)}`,
+      );
+    }
   }
 
   private async importDetails(
     details: TmdbSeriesDetailsWithCredits[],
     summary: ImportSummary,
+    state: ImportRunState,
     options: ImportDiscoveredOptions = {},
   ): Promise<ImportSummary> {
     const mapped: SeriesImportData[] = [];
@@ -463,6 +864,7 @@ export class ImportService {
       if (!result.ok) {
         summary.skipped += 1;
         summary.mappingSkipped = (summary.mappingSkipped ?? 0) + 1;
+        state.completedIds.add(detail.id);
         done += 1;
         onProgress?.({
           done,
@@ -499,9 +901,35 @@ export class ImportService {
         imdbEndYear: imdbId ? (endYears.get(imdbId) ?? null) : null,
       });
 
+      if (!verification.ok && verification.transient) {
+        // TVmaze lookup itself failed: no review entry was written. Queue
+        // the id in the checkpoint for --resume instead of counting it as
+        // review-listed.
+        summary.failed += 1;
+        state.retryIds.push(series.tmdbId);
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: series.title,
+          outcome: 'failed',
+        });
+
+        if (!quiet) {
+          this.logger.warn(
+            `TVmaze lookup failed for TMDB series ${series.tmdbId} ` +
+              `(${verification.lookupError ?? 'transient error'}) — ` +
+              'queued for retry via checkpoint',
+          );
+        }
+
+        continue;
+      }
+
       if (!verification.ok) {
         summary.skipped += 1;
         summary.reviewListed = (summary.reviewListed ?? 0) + 1;
+        state.completedIds.add(series.tmdbId);
         done += 1;
         onProgress?.({
           done,
@@ -545,6 +973,7 @@ export class ImportService {
           series.credits,
         );
         summary.imported += 1;
+        state.completedIds.add(series.tmdbId);
         (summary.importedSeries ??= []).push({
           tmdbId: series.tmdbId,
           name: series.title,
@@ -558,6 +987,7 @@ export class ImportService {
         });
       } catch (error) {
         summary.failed += 1;
+        state.failedIds.push(series.tmdbId);
         done += 1;
         onProgress?.({
           done,
@@ -571,10 +1001,6 @@ export class ImportService {
           )}`,
         );
       }
-    }
-
-    if (!quiet) {
-      this.logger.log(`TMDB import complete: ${JSON.stringify(summary)}`);
     }
 
     return summary;
@@ -621,19 +1047,24 @@ export class ImportService {
   }
 
   private async fetchDetails(
-    items: TmdbDiscoverItem[],
+    candidateIds: number[],
     summary: ImportSummary,
+    state: ImportRunState,
     options: ImportDiscoveredOptions = {},
   ): Promise<TmdbSeriesDetailsWithCredits[]> {
     const details: TmdbSeriesDetailsWithCredits[] = [];
 
-    for (let offset = 0; offset < items.length; offset += DETAIL_BATCH_SIZE) {
-      const batch = items.slice(offset, offset + DETAIL_BATCH_SIZE);
+    for (
+      let offset = 0;
+      offset < candidateIds.length;
+      offset += DETAIL_BATCH_SIZE
+    ) {
+      const batch = candidateIds.slice(offset, offset + DETAIL_BATCH_SIZE);
       const results = await Promise.allSettled(
-        batch.map((item) =>
-          this.tmdbClient.fetchSeriesDetailsWithCredits(item.id),
-        ),
+        batch.map((id) => this.tmdbClient.fetchSeriesDetailsWithCredits(id)),
       );
+
+      let stopError: unknown = null;
 
       results.forEach((result, index) => {
         if (result.status === 'fulfilled') {
@@ -642,17 +1073,30 @@ export class ImportService {
         }
 
         summary.failed += 1;
+        state.failedIds.push(batch[index]);
+
+        if (isTmdbStopError(result.reason)) {
+          stopError = result.reason;
+        }
 
         if (!options.quiet) {
           this.logger.warn(
-            `Failed to fetch TMDB series ${batch[index].id}: ${getErrorMessage(
+            `Failed to fetch TMDB series ${batch[index]}: ${getErrorMessage(
               result.reason,
             )}`,
           );
         }
       });
 
-      if (offset + DETAIL_BATCH_SIZE < items.length) {
+      if (stopError) {
+        // 403 / exhausted 429: stop now instead of hammering TMDB with
+        // the remaining batches. runPipeline checkpoints every candidate
+        // without a final disposition (including details already fetched
+        // but not yet imported — they are simply refetched on resume).
+        throw stopError;
+      }
+
+      if (offset + DETAIL_BATCH_SIZE < candidateIds.length) {
         await delay(BATCH_DELAY_MS);
       }
     }

@@ -69,7 +69,10 @@ describe('ImportVerificationService', () => {
     lookupByExternalId,
     lookupByTitle,
   } as unknown as TvmazeClient;
-  const omdbClient = { lookup: omdbLookup } as unknown as OmdbClient;
+  const omdbClient = {
+    lookup: omdbLookup,
+    isConfigured: true,
+  } as unknown as OmdbClient;
   const reviewService = { record } as unknown as ImportReviewService;
 
   const service = new ImportVerificationService(
@@ -81,6 +84,22 @@ describe('ImportVerificationService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     record.mockResolvedValue(true);
+  });
+
+  it('reports a TVmaze lookup failure as transient, writing no review entry', async () => {
+    lookupByExternalId.mockRejectedValue(
+      new Error('TVmaze request failed for /lookup/shows: 403 Forbidden'),
+    );
+
+    const result = await service.verify(series);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.transient).toBe(true);
+      expect(result.lookupError).toContain('403');
+    }
+    expect(record).not.toHaveBeenCalled();
+    expect(omdbLookup).not.toHaveBeenCalled();
   });
 
   it('accepts an exact-ID match with no disagreements', async () => {
@@ -262,17 +281,19 @@ describe('ImportVerificationService', () => {
     expect(record).toHaveBeenCalledTimes(1);
   });
 
-  it('lists a series when the TVmaze lookup fails', async () => {
+  it('does not list a series when the TVmaze lookup fails transiently', async () => {
     lookupByExternalId.mockRejectedValue(new Error('TVmaze request failed'));
-    omdbLookup.mockResolvedValue(omdbResult);
 
     const result = await service.verify(series);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues[0]?.tvmazeValue).toBe('TVmaze request failed');
+      expect(result.transient).toBe(true);
     }
-    expect(record).toHaveBeenCalledTimes(1);
+    // No polluted review entry and no OMDb quota spent on a transient error.
+    expect(record).not.toHaveBeenCalled();
+    expect(omdbLookup).not.toHaveBeenCalled();
   });
 });
 

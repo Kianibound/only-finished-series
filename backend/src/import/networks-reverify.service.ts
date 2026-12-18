@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PrismaService } from '../database/prisma.service';
+import { resolveCheckpointPath, writeCheckpoint } from './import-checkpoint';
 import { ImportService } from './import.service';
 import { ImportVerificationService } from './import.verification.service';
 import { mapTmdbSeries } from './import.mapper';
-import { TmdbClient } from './tmdb.client';
+import { isTmdbStopError, TmdbClient } from './tmdb.client';
 
 export const TOP_NETWORK_SLUGS = [
   'netflix',
@@ -24,7 +26,7 @@ export type TopNetworkSlug = (typeof TOP_NETWORK_SLUGS)[number];
 
 const DATA_DIR = join(process.cwd(), 'data');
 const STATE_PATH = join(DATA_DIR, 'networks-reverify-state.json');
-const DETAIL_BATCH_SIZE = 5;
+const DETAIL_BATCH_SIZE = 3;
 const DETAIL_BATCH_DELAY_MS = 150;
 const DB_CHUNK_SIZE = 500;
 const DB_CHUNK_DELAY_MS = 50;
@@ -90,13 +92,19 @@ export interface NetworksReverifySummary {
 @Injectable()
 export class NetworksReverifyService {
   private readonly logger = new Logger(NetworksReverifyService.name);
+  private readonly checkpointPath: string | null;
 
   constructor(
     private readonly tmdbClient: TmdbClient,
     private readonly prisma: PrismaService,
     private readonly importService: ImportService,
     private readonly verificationService: ImportVerificationService,
-  ) {}
+    configService: ConfigService,
+  ) {
+    this.checkpointPath = resolveCheckpointPath(
+      configService.get<string>('IMPORT_CHECKPOINT_PATH'),
+    );
+  }
 
   async run(
     options: NetworksReverifyOptions = {},
@@ -229,6 +237,8 @@ export class NetworksReverifyService {
     const skippedReasons: Record<string, number> = {};
     let imported = 0;
     let inReview = 0;
+    const dispositioned = new Set<number>();
+    const retryIds: number[] = [];
 
     for (let offset = 0; offset < missing.length; offset += DETAIL_BATCH_SIZE) {
       const batch = missing.slice(offset, offset + DETAIL_BATCH_SIZE);
@@ -240,9 +250,26 @@ export class NetworksReverifyService {
 
       for (let index = 0; index < results.length; index += 1) {
         const result = results[index];
+        const tmdbId = batch[index];
 
         if (result.status === 'rejected') {
+          if (isTmdbStopError(result.reason)) {
+            // Clean stop: checkpoint everything without a final
+            // disposition and abort WITHOUT marking this network complete
+            // in the state file, so a later run redoes it safely (known
+            // ids are skipped) or --resume drains the checkpoint.
+            const remainingIds = missing.filter((id) => !dispositioned.has(id));
+            await writeCheckpoint(this.checkpointPath, {
+              context: `networks:${slug}`,
+              reason: result.reason.message,
+              remainingIds,
+              failedIds: [tmdbId, ...retryIds],
+            });
+            throw result.reason;
+          }
+
           this.bump(skippedReasons, 'fetch-failed');
+          retryIds.push(tmdbId);
           continue;
         }
 
@@ -250,13 +277,23 @@ export class NetworksReverifyService {
 
         if (!mapped.ok) {
           this.bump(skippedReasons, `map-${mapped.reason}`);
+          dispositioned.add(tmdbId);
           continue;
         }
 
         const verification = await this.verificationService.verify(mapped.data);
 
+        if (!verification.ok && verification.transient) {
+          // TVmaze lookup failed transiently: no review entry was
+          // written; queue for --resume instead of counting as review.
+          this.bump(skippedReasons, 'tvmaze-transient');
+          retryIds.push(tmdbId);
+          continue;
+        }
+
         if (!verification.ok) {
           inReview += 1;
+          dispositioned.add(tmdbId);
           continue;
         }
 
@@ -266,14 +303,29 @@ export class NetworksReverifyService {
 
         if (importResult.imported) {
           imported += 1;
+          dispositioned.add(tmdbId);
         } else {
           this.bump(skippedReasons, 'import-failed');
+          retryIds.push(tmdbId);
         }
       }
 
       if (offset + DETAIL_BATCH_SIZE < missing.length) {
         await delay(DETAIL_BATCH_DELAY_MS);
       }
+    }
+
+    if (retryIds.length > 0) {
+      await writeCheckpoint(this.checkpointPath, {
+        context: `networks:${slug}`,
+        reason: 'transient failures queued for retry',
+        remainingIds: retryIds,
+        failedIds: retryIds,
+      });
+      this.logger.warn(
+        `${slug}: ${retryIds.length} series queued in the import ` +
+          'checkpoint for --resume',
+      );
     }
 
     const skipped = Object.values(skippedReasons).reduce(

@@ -124,15 +124,10 @@ export class TvmazeClient {
   private async lookupShow(
     params: URLSearchParams,
   ): Promise<TvmazeShowResponse | null> {
-    try {
-      return await this.request<TvmazeShowResponse>(
-        '/lookup/shows',
-        params,
-        true,
-      );
-    } catch {
-      return null;
-    }
+    // A 404 comes back as null (no such show); 403/429/network errors
+    // throw so the caller can tell a transient failure from "not found"
+    // instead of recording a bogus review entry.
+    return this.request<TvmazeShowResponse>('/lookup/shows', params, true);
   }
 
   private async toVerificationData(

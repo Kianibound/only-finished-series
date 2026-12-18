@@ -39,4 +39,13 @@ export type VerificationResult =
       tvmaze: TvmazeVerificationData | null;
       omdb: OmdbTiebreaker;
       assessment: VerificationAssessment;
+      /**
+       * True when verification could not complete because the TVmaze
+       * lookup itself failed (403/429/network) — a transient failure, not
+       * a disagreement. No review entry was written and OMDb was not
+       * called; the caller queues the series for a later retry
+       * (checkpoint) instead of polluting the review list.
+       */
+      transient?: boolean;
+      lookupError?: string | null;
     };

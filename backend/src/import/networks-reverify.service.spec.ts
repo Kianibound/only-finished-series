@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { readFile, writeFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
@@ -12,6 +13,7 @@ vi.mock('node:fs/promises', () => ({
   writeFile: vi.fn(),
   appendFile: vi.fn(),
   mkdir: vi.fn(),
+  rm: vi.fn(),
 }));
 
 vi.mock('./import.mapper', () => ({
@@ -68,6 +70,7 @@ describe('NetworksReverifyService', () => {
     prisma,
     importService,
     verification,
+    new ConfigService({ IMPORT_CHECKPOINT_PATH: 'off' }),
   );
   const mapMock = vi.mocked(mapTmdbSeries);
   const readFileMock = vi.mocked(readFile);

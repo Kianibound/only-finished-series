@@ -319,6 +319,30 @@ export class ImportVerificationService {
       finalAssessment.warnings,
     );
 
+    if (lookupError) {
+      // Transient TVmaze failure (403/429/network): not a disagreement, so
+      // no review entry and no OMDb call. The caller checkpoints the id
+      // for --resume; writing it to the review list would strand it there
+      // (the sweep deliberately ignores lookup-error entries as candidates
+      // for the status-only / not-found classes).
+      return {
+        ok: false,
+        issues,
+        tvmaze: finalAssessment.tvmaze,
+        omdb: {
+          configured: this.omdbClient.isConfigured,
+          found: false,
+          title: null,
+          year: null,
+          totalSeasons: null,
+          error: 'skipped: TVmaze lookup failed',
+        },
+        assessment: finalAssessment,
+        transient: true,
+        lookupError,
+      };
+    }
+
     const omdb = await this.omdbClient.lookup(series.title);
     const added = await this.reviewService.record({
       series,

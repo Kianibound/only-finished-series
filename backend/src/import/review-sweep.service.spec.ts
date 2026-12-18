@@ -8,6 +8,7 @@ import type { ImportVerificationService } from './import.verification.service';
 import {
   isReviewSweepCandidate,
   isReviewSweepNoMatchCandidate,
+  isReviewSweepTransientCandidate,
   ReviewSweepService,
 } from './review-sweep.service';
 import type { TmdbClient } from './tmdb.client';
@@ -214,6 +215,11 @@ describe('isReviewSweepNoMatchCandidate', () => {
     );
 
     expect(isReviewSweepNoMatchCandidate(lookupError)).toBe(false);
+    // ...but it IS a transient candidate, so the sweep re-checks it live
+    // instead of stranding it in the file forever.
+    expect(isReviewSweepTransientCandidate(lookupError)).toBe(true);
+    expect(isReviewSweepTransientCandidate(noMatchEntry)).toBe(false);
+    expect(isReviewSweepTransientCandidate(candidateEntry)).toBe(false);
   });
 });
 

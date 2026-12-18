@@ -96,6 +96,18 @@ export interface ImportSummary {
    */
   mappingSkipped?: number;
   reviewListed?: number;
+  /** Discovered ids already in the DB, skipped before any detail fetch. */
+  alreadyKnown?: number;
+  /** Ids whose detail fetch failed (queued in the checkpoint). */
+  failedIds?: number[];
+  /** Ids queued for retry after a transient TVmaze lookup failure. */
+  retryQueuedIds?: number[];
+  /** Set when the run stopped early (TMDB 403 / exhausted 429). */
+  stoppedReason?: string;
+  /** Checkpoint file holding the remaining ids, when one was written. */
+  checkpointPath?: string;
+  /** Ids left in the checkpoint for a later --resume run. */
+  checkpointRemaining?: number;
 }
 
 /** One candidate's final disposition, fired as the pipeline finishes it. */
@@ -109,6 +121,10 @@ export interface ImportProgressEvent {
 }
 
 export interface ImportDiscoveredOptions {
+  /** Checkpoint context label, e.g. 'import:rated'. */
+  context?: string;
+  /** Candidates were already filtered against the DB (weekly check). */
+  knownPreFiltered?: boolean;
   onProgress?: (event: ImportProgressEvent) => void;
   /**
    * Quiet mode (weekly check): the pretty terminal output replaces the
@@ -121,6 +137,8 @@ export interface ImportDiscoveredOptions {
 export interface WeeklyCheckOptions {
   sinceDays?: number;
   dryRun?: boolean;
+  /** Process the checkpoint's remaining ids instead of discovering. */
+  resume?: boolean;
 }
 
 /**
@@ -155,6 +173,8 @@ export interface ReviewSweepSummary {
   statusOnlyCandidates: number;
   /** TVmaze-not-found candidates (no TVmaze record, TMDB finished). */
   noMatchCandidates: number;
+  /** Lookup-error candidates (transient TVmaze failure when listed). */
+  transientCandidates?: number;
   checked: number;
   imported: number;
   failed: number;

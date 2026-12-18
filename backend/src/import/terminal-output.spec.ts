@@ -189,6 +189,7 @@ describe('formatReviewSweepSummary', () => {
     candidates: 40,
     statusOnlyCandidates: 32,
     noMatchCandidates: 8,
+    transientCandidates: 5,
     checked: 40,
     imported: 11,
     failed: 0,
@@ -210,6 +211,7 @@ describe('formatReviewSweepSummary', () => {
     expect(block).toContain('Done — 11 series added to your library');
     expect(block).toContain('32 status-only candidates found');
     expect(block).toContain('8 TVmaze-not-found candidates found');
+    expect(block).toContain('5 lookup-error candidates found');
     expect(block).toContain('40 re-checked live against TVmaze and IMDb');
     expect(block).toContain('11 added to your library');
     expect(block).toContain('  1. Silent Echoes (270429)');
@@ -276,7 +278,7 @@ describe('formatReviewSweepSummary', () => {
     expect(block).toContain('Dry run — 2 of 40 candidates would be imported');
     expect(block).toContain(
       '1963 entries in the review list · 32 status-only · ' +
-        '8 TVmaze-not-found · 40 re-checked live',
+        '8 TVmaze-not-found · 5 lookup-error · 40 re-checked live',
     );
     expect(block).toContain('Would import:');
     expect(block).toContain('  1. Silent Echoes (270429)');

@@ -15,6 +15,9 @@ import {
  *
  * State: data/networks-reverify-state.json (gitignored) — completed networks
  * are skipped on a resumed run. Report: data/networks-reverify-<date>.md.
+ * A TMDB 403/429 stops the run without marking the network complete and
+ * checkpoints the remaining ids (data/import-checkpoint.json); drain them
+ * with any import script's --resume, or just re-run this script later.
  */
 function parseNetworks(args: string[]): string[] | undefined {
   const slugs = args
