@@ -65,9 +65,9 @@ export function setAdminCommentHidden(
 /* ===== Admin Import modal ===== */
 
 export type ImportJobKind = 'weekly' | 'deeper' | 'resume';
-export type ImportJobStatus = 'running' | 'done' | 'stopped';
+export type ImportJobStatus = 'running' | 'done' | 'stopped' | 'paused';
 export type ImportPhase =
-  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped';
+  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped' | 'paused';
 export type ImportJobStep = 'finding' | 'checking' | 'adding';
 
 export interface ImportJobState {
@@ -80,6 +80,12 @@ export interface ImportJobState {
   alreadyKnown: number;
   checked: number;
   totalToCheck: number;
+  /** Detail fetches settled so far (moves during early checking). */
+  fetched: number;
+  /** Candidates past the per-run cap, saved for later runs. */
+  deferred: number;
+  /** Pause requested; the job is stopping at the next safe point. */
+  pauseRequested: boolean;
   added: number;
   review: number;
   failed: number;
@@ -109,6 +115,12 @@ export function startImportJob(
   kind: ImportJobKind,
 ): Promise<ImportJobStatusResponse> {
   return apiFetch<ImportJobStatusResponse>(`/admin/import/${kind}`, {
+    method: 'POST',
+  });
+}
+
+export function pauseImportJob(): Promise<ImportJobStatusResponse> {
+  return apiFetch<ImportJobStatusResponse>('/admin/import/pause', {
     method: 'POST',
   });
 }

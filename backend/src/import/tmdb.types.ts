@@ -7,6 +7,9 @@ export interface TmdbDiscoverItem {
   last_air_date: string | null;
   vote_average: number;
   vote_count: number;
+  /** TMDB popularity score; discover sorts by it. Optional: not every
+   * discover-shaped fixture carries it. */
+  popularity?: number;
   poster_path: string | null;
   backdrop_path: string | null;
   type?: number | string;

@@ -493,11 +493,13 @@ describe('ImportService weekly check', () => {
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       1000,
+      expect.any(Function),
     );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       1000,
+      expect.any(Function),
     );
     expect(seriesFindMany).toHaveBeenCalledTimes(1);
     expect(seriesFindMany).toHaveBeenCalledWith({
@@ -561,11 +563,13 @@ describe('ImportService weekly check', () => {
       '2026-11-24',
       '2026-12-08',
       1000,
+      expect.any(Function),
     );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
       '2026-11-24',
       '2026-12-08',
       1000,
+      expect.any(Function),
     );
   });
 
@@ -579,11 +583,13 @@ describe('ImportService weekly check', () => {
       '2026-12-01',
       '2026-12-08',
       1000,
+      expect.any(Function),
     );
     expect(fetchRecentlyCanceledSeries).toHaveBeenCalledWith(
       '2026-12-01',
       '2026-12-08',
       1000,
+      expect.any(Function),
     );
   });
 
@@ -597,6 +603,7 @@ describe('ImportService weekly check', () => {
       '2026-11-24',
       '2026-12-08',
       1000,
+      expect.any(Function),
     );
   });
 
@@ -689,7 +696,9 @@ describe('ImportService weekly check', () => {
     await service.runWeeklyCheck({ sinceDays: 90, dryRun: true });
 
     // 90 days = 31 + 31 + 28, oldest chunk first.
-    expect(fetchRecentlyEndedSeries.mock.calls).toEqual([
+    expect(
+      fetchRecentlyEndedSeries.mock.calls.map((call) => call.slice(0, 3)),
+    ).toEqual([
       ['2026-09-09', '2026-10-07', 1000],
       ['2026-10-07', '2026-11-07', 1000],
       ['2026-11-07', '2026-12-08', 1000],
@@ -793,6 +802,8 @@ describe('weeklyCheckWindows', () => {
 describe('ImportService checkpoint and transient failures', () => {
   async function makeService(checkpointPath: string) {
     const fetchEndedSeries = vi.fn();
+    const fetchRecentlyEndedSeries = vi.fn().mockResolvedValue([]);
+    const fetchRecentlyCanceledSeries = vi.fn().mockResolvedValue([]);
     const fetchSeriesDetailsWithCredits = vi.fn();
     const seriesFindMany = vi.fn().mockResolvedValue([]);
     const seriesUpsert = vi.fn().mockResolvedValue({ id: 1 });
@@ -801,6 +812,8 @@ describe('ImportService checkpoint and transient failures', () => {
     const service = new ImportService(
       {
         fetchEndedSeries,
+        fetchRecentlyEndedSeries,
+        fetchRecentlyCanceledSeries,
         fetchSeriesDetailsWithCredits,
       } as unknown as TmdbClient,
       {
@@ -825,7 +838,14 @@ describe('ImportService checkpoint and transient failures', () => {
       } as unknown as ImdbDatasetsService,
     );
 
-    return { service, fetchEndedSeries, fetchSeriesDetailsWithCredits, verify };
+    return {
+      service,
+      fetchEndedSeries,
+      fetchRecentlyEndedSeries,
+      fetchRecentlyCanceledSeries,
+      fetchSeriesDetailsWithCredits,
+      verify,
+    };
   }
 
   async function tempCheckpointPath(): Promise<string> {
@@ -912,6 +932,172 @@ describe('ImportService checkpoint and transient failures', () => {
     expect(JSON.parse(await readFile(checkpointPath, 'utf8')).context).toBe(
       'import',
     );
+  });
+
+  it('reports fetched progress during detail fetch, pauses mid-checking, checkpoints, and resume completes', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const fetchedSnapshots: number[] = [];
+    let pause = false;
+    const paused = await service.importByIds([1, 2, 3, 4, 5, 6], {
+      context: 'weekly',
+      onSnapshot: (snapshot) => {
+        fetchedSnapshots.push(snapshot.fetched ?? 0);
+
+        if ((snapshot.fetched ?? 0) >= 3) {
+          pause = true;
+        }
+      },
+      shouldPause: () => pause,
+    });
+
+    // The fetched counter moved during the detail-fetch stage (the old
+    // "stuck at 1 of 1616" bug: only failures emitted progress).
+    expect(Math.max(...fetchedSnapshots)).toBe(3);
+    expect(paused.paused).toBe(true);
+    expect(paused.imported).toBe(0);
+    expect(paused.candidatesThisRun).toBe(6);
+    // Nothing reached a final disposition, so every candidate is saved.
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+    expect((await readCheckpoint(checkpointPath))?.reason).toContain('paused');
+
+    const resumed = await service.resumeCheckpoint();
+
+    expect(resumed.imported).toBe(6);
+    expect(resumed.paused).toBeUndefined();
+    expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('caps a deep run at maxCandidates most-popular-first and checkpoints the remainder for resume', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchRecentlyEndedSeries, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    const items = [1, 2, 3, 4, 5].map((id) => ({
+      ...makeDiscoverItem(id, `Show ${id}`),
+      popularity: id * 10,
+    }));
+    fetchRecentlyEndedSeries.mockResolvedValue(items);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const summary = await service.runWeeklyCheck({
+      sinceDays: 180,
+      maxCandidates: 2,
+      onProgress: () => undefined,
+    });
+
+    expect(summary.newCandidates).toBe(5);
+    expect(summary.candidatesThisRun).toBe(2);
+    expect(summary.deferredRemaining).toBe(3);
+    expect(summary.imported).toBe(2);
+    // Most popular first: 5 and 4 checked, 3/2/1 saved in that order.
+    expect(
+      fetchSeriesDetailsWithCredits.mock.calls.map((call) => call[0]),
+    ).toEqual([5, 4]);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([
+      3, 2, 1,
+    ]);
+
+    // Repeated capped resumes work through the backlog, losing nobody.
+    const second = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 2,
+    });
+    expect(second.imported).toBe(2);
+    expect(second.deferredRemaining).toBe(1);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([1]);
+
+    const third = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 2,
+    });
+    expect(third.imported).toBe(1);
+    expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('pauses during finding and checkpoints what discovery found so far', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchRecentlyEndedSeries } =
+      await makeService(checkpointPath);
+    let pause = false;
+    fetchRecentlyEndedSeries.mockImplementation(
+      (
+        _since: string,
+        _until: string,
+        _limit: number,
+        onPage?: (items: TmdbDiscoverItem[]) => void,
+      ) => {
+        pause = true;
+        onPage?.([
+          makeDiscoverItem(7, 'Show 7'),
+          makeDiscoverItem(8, 'Show 8'),
+        ]);
+        return Promise.resolve([]);
+      },
+    );
+
+    const summary = await service.runWeeklyCheck({
+      sinceDays: 180,
+      maxCandidates: 300,
+      shouldPause: () => pause,
+      onProgress: () => undefined,
+    });
+
+    expect(summary.paused).toBe(true);
+    expect(summary.candidatesThisRun).toBe(0);
+    expect(summary.imported).toBe(0);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([
+      7, 8,
+    ]);
+  });
+
+  it('queues a series whose verification times out and keeps checking the rest', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchSeriesDetailsWithCredits, verify } =
+      await makeService(checkpointPath);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+    verify
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockResolvedValue({ ok: true });
+
+    const summary = await service.importByIds([1, 2], {
+      context: 'weekly',
+      seriesTimeoutMs: 50,
+    });
+
+    expect(summary.imported).toBe(1);
+    expect(summary.failed).toBe(1);
+    expect(summary.retryQueuedIds).toEqual([1]);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([1]);
+  });
+
+  it('queues a series whose detail fetch times out and keeps fetching the rest', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      id === 1
+        ? new Promise(() => undefined)
+        : Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const summary = await service.importByIds([1, 2], {
+      context: 'weekly',
+      seriesTimeoutMs: 50,
+    });
+
+    expect(summary.imported).toBe(1);
+    expect(summary.failed).toBe(1);
+    expect(summary.failedIds).toEqual([1]);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([1]);
   });
 
   it('resume with no checkpoint is a no-op summary', async () => {

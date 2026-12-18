@@ -35,16 +35,27 @@ import type {
  *   roughly the last six months without re-checking the library.
  * - `resume`: process exactly the checkpoint's remaining ids.
  *
+ * Every admin job checks at most MAX_CANDIDATES_PER_RUN new candidates.
+ * A deeper search can find well over a thousand; the remainder is
+ * checkpointed (not dropped) and Resume / the next deeper run works
+ * through the backlog most-popular-first. Pause is cooperative: the
+ * pipeline stops at the next safe point (between discover pages,
+ * detail batches, or series), checkpoints every unfinished id, and
+ * the job lands in `paused` — closeable, and resumable after a server
+ * restart from the persisted job state + checkpoint.
+ *
  * Set IMPORT_JOB_STATE_PATH to override the state file, or to `off` to
  * keep state in memory only (same convention as the checkpoint path).
  */
 
 export type ImportJobKind = 'weekly' | 'deeper' | 'resume';
-export type ImportJobStatus = 'running' | 'done' | 'stopped';
+export type ImportJobStatus = 'running' | 'done' | 'stopped' | 'paused';
 export type ImportJobStep = 'finding' | 'checking' | 'adding';
 
 export const WEEKLY_JOB_DAYS = 14;
 export const DEEPER_JOB_DAYS = 180;
+/** New candidates checked per admin run; the rest stays checkpointed. */
+export const MAX_CANDIDATES_PER_RUN = 300;
 
 export interface ImportJobState {
   id: string;
@@ -57,6 +68,12 @@ export interface ImportJobState {
   alreadyKnown: number;
   checked: number;
   totalToCheck: number;
+  /** Detail fetches settled so far (moves during early checking). */
+  fetched: number;
+  /** Candidates past the per-run cap, saved for later runs. */
+  deferred: number;
+  /** Pause requested; job is stopping at the next safe point. */
+  pauseRequested: boolean;
   added: number;
   review: number;
   failed: number;
@@ -91,7 +108,8 @@ function isJobState(value: unknown): value is ImportJobState {
     (job.kind === 'weekly' || job.kind === 'deeper' || job.kind === 'resume') &&
     (job.status === 'running' ||
       job.status === 'done' ||
-      job.status === 'stopped') &&
+      job.status === 'stopped' ||
+      job.status === 'paused') &&
     typeof job.startedAt === 'string'
   );
 }
@@ -103,6 +121,7 @@ export class ImportJobService implements OnModuleInit {
   private job: ImportJobState | null = null;
   private loadPromise: Promise<void> | null = null;
   private runPromise: Promise<void> | null = null;
+  private pauseRequested = false;
   private writeChain: Promise<void> = Promise.resolve();
   private lastPersistAt = 0;
 
@@ -161,6 +180,9 @@ export class ImportJobService implements OnModuleInit {
       alreadyKnown: 0,
       checked: 0,
       totalToCheck: 0,
+      fetched: 0,
+      deferred: 0,
+      pauseRequested: false,
       added: 0,
       review: 0,
       failed: 0,
@@ -170,12 +192,34 @@ export class ImportJobService implements OnModuleInit {
       finishedAt: null,
     };
     this.job = job;
+    this.pauseRequested = false;
     await this.persist();
 
     this.runPromise = this.run(job);
     // run() handles its own errors; this guard only keeps an unexpected
     // rejection from becoming an unhandled rejection in the server.
     void this.runPromise.catch(() => undefined);
+
+    return this.getStatus();
+  }
+
+  /**
+   * Request a cooperative pause. Returns immediately with
+   * `pauseRequested: true`; the pipeline stops at its next safe point
+   * (seconds, bounded by the per-series deadlines), checkpoints the
+   * unfinished ids, and the job becomes `paused` — then the modal can
+   * close and Resume continues later, even after a server restart.
+   */
+  async pause(): Promise<ImportJobStatusResponse> {
+    await this.ensureLoaded();
+
+    if (this.job?.status !== 'running') {
+      throw new ConflictException('There is no running import to pause.');
+    }
+
+    this.pauseRequested = true;
+    this.job.pauseRequested = true;
+    await this.persist();
 
     return this.getStatus();
   }
@@ -192,13 +236,19 @@ export class ImportJobService implements OnModuleInit {
     };
 
     try {
+      const shouldPause = (): boolean => this.pauseRequested;
       const summary: ImportSummary =
         job.kind === 'resume'
-          ? await this.importService.resumeCheckpoint(onProgress)
+          ? await this.importService.resumeCheckpoint(onProgress, {
+              shouldPause,
+              maxCandidates: MAX_CANDIDATES_PER_RUN,
+            })
           : await this.importService.runWeeklyCheck({
               sinceDays:
                 job.kind === 'deeper' ? DEEPER_JOB_DAYS : WEEKLY_JOB_DAYS,
               onProgress,
+              shouldPause,
+              maxCandidates: MAX_CANDIDATES_PER_RUN,
             });
 
       this.applySummary(job, summary);
@@ -210,6 +260,7 @@ export class ImportJobService implements OnModuleInit {
           ? error.message.slice(0, 300)
           : 'The import stopped unexpectedly.';
       job.remaining = Math.max(0, job.totalToCheck - job.checked);
+      job.pauseRequested = false;
       this.logger.error(
         `Admin import job ${job.kind} stopped: ${job.stoppedReason}`,
       );
@@ -231,6 +282,8 @@ export class ImportJobService implements OnModuleInit {
     job.alreadyKnown = snapshot.alreadyKnown;
     job.checked = snapshot.checked;
     job.totalToCheck = snapshot.totalToCheck;
+    job.fetched = snapshot.fetched ?? job.fetched;
+    job.deferred = snapshot.deferred ?? job.deferred;
     job.added = snapshot.added;
     job.review = snapshot.review;
     job.failed = snapshot.failed;
@@ -261,6 +314,7 @@ export class ImportJobService implements OnModuleInit {
   private applySummary(job: ImportJobState, summary: ImportSummary): void {
     const alreadyKnown = summary.alreadyKnown ?? 0;
     const totalToCheck =
+      summary.candidatesThisRun ??
       (summary as WeeklyCheckSummary).newCandidates ??
       Math.max(0, summary.discovered - alreadyKnown);
     const checked = Math.min(
@@ -272,17 +326,27 @@ export class ImportJobService implements OnModuleInit {
     );
     const remaining =
       summary.checkpointRemaining ?? Math.max(0, totalToCheck - checked);
+    const deferred = summary.deferredRemaining ?? 0;
 
     job.found = summary.discovered;
     job.alreadyKnown = alreadyKnown;
     job.totalToCheck = totalToCheck;
     job.checked = checked;
+    job.deferred = deferred;
+    job.pauseRequested = false;
     job.added = summary.imported;
     job.review = summary.reviewListed ?? 0;
     job.failed = summary.failed;
     job.remaining = remaining;
 
-    if (summary.stoppedReason || remaining > 0) {
+    if (summary.paused) {
+      job.status = 'paused';
+      job.phase = 'paused';
+      job.stoppedReason = null;
+    } else if (
+      summary.stoppedReason ||
+      (remaining > 0 && remaining > deferred)
+    ) {
       // Stopped early (TMDB 403/429) or transient failures were queued
       // in the checkpoint: either way Resume is the way forward.
       job.status = 'stopped';
@@ -291,6 +355,9 @@ export class ImportJobService implements OnModuleInit {
         summary.stoppedReason ??
         'Some series could not be checked and were saved — resume to finish them.';
     } else {
+      // Done — possibly with a deferred backlog past the per-run cap
+      // still checkpointed; `remaining`/`deferred` carry that count
+      // and the modal offers Resume to continue through it.
       job.status = 'done';
       job.phase = 'done';
       job.step = 'adding';
@@ -317,6 +384,10 @@ export class ImportJobService implements OnModuleInit {
         return;
       }
 
+      // State files from before pause/cap lack the newer counters.
+      parsed.fetched ??= 0;
+      parsed.deferred ??= 0;
+      parsed.pauseRequested = false;
       this.job = parsed;
 
       if (parsed.status === 'running') {

@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   fetchImportStatus,
+  pauseImportJob,
   startImportJob,
   type ImportJobKind,
   type ImportJobState,
@@ -26,7 +27,8 @@ import {
  * Button colour = function, always filled (this modal deliberately does
  * not use the site's outline C1a buttons): mint = weekly / added,
  * blue = deeper / checked, violet = resume / review, slate =
- * close / cancel, soft red only for stopped / error. Blue and violet
+ * close / cancel, soft red only for stopped / error. Pause is violet
+ * (it pairs with Resume). Blue and violet
  * use explicit hex values because the site palette remaps the sky scale
  * to violet-silver. No glow anywhere.
  */
@@ -117,9 +119,9 @@ const KIND_DESCRIPTION: Record<ImportJobKind, string> = {
   weekly:
     'Looks for series that finished in the last 14 days, skips the ones already in your library, checks the rest against the other sources, and adds the verified ones.',
   deeper:
-    'The same check over the last 180 days, to catch finales missed in roughly the last six months. Series already in your library are skipped, so it never re-checks everything.',
+    'The same check over the last 180 days, to catch finales missed in roughly the last six months. Series already in your library are skipped. Up to 300 new series are checked per run, most popular first — the rest is saved, and Resume (or running Deeper again) continues through it.',
   resume:
-    'Continues exactly where the last stopped import left off, using the saved checkpoint. Nothing already added is added twice.',
+    'Continues exactly where the last paused or stopped import left off, using the saved checkpoint — up to 300 series per run. Nothing already added is added twice.',
 };
 
 const STEPS = [
@@ -144,6 +146,7 @@ function stepIndex(job: ImportJobState | null): number {
 function Stepper({ job }: { job: ImportJobState | null }) {
   const current = stepIndex(job);
   const stopped = job?.status === 'stopped';
+  const paused = job?.status === 'paused';
 
   return (
     <ol className="flex items-start" aria-label="Import progress steps">
@@ -154,11 +157,13 @@ function Stepper({ job }: { job: ImportJobState | null }) {
           ? 'bg-emerald-600 text-emerald-950'
           : isCurrent && stopped
             ? 'bg-[#e5a49c] text-[#331512]'
-            : isCurrent
-              ? step.key === 'adding'
-                ? 'bg-emerald-600 text-emerald-950'
-                : 'bg-[#7db4d8] text-[#0b1c28]'
-              : 'bg-zinc-800 text-zinc-500';
+            : isCurrent && paused
+              ? 'bg-[#b7a6e8] text-[#1e1533]'
+              : isCurrent
+                ? step.key === 'adding'
+                  ? 'bg-emerald-600 text-emerald-950'
+                  : 'bg-[#7db4d8] text-[#0b1c28]'
+                : 'bg-zinc-800 text-zinc-500';
 
         return (
           <li
@@ -195,6 +200,16 @@ function Stepper({ job }: { job: ImportJobState | null }) {
                   </svg>
                 ) : isCurrent && stopped ? (
                   '!'
+                ) : isCurrent && paused ? (
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="h-5 w-5"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <rect x="4" y="3" width="4" height="14" rx="1" />
+                    <rect x="12" y="3" width="4" height="14" rx="1" />
+                  </svg>
                 ) : (
                   index + 1
                 )}
@@ -277,12 +292,19 @@ function progressPercent(job: ImportJobState | null): number {
 
   const checkedRatio =
     job.totalToCheck > 0 ? job.checked / job.totalToCheck : 0;
+  // Detail fetching for every candidate runs before verification, so
+  // blend both counters: the bar moves from the first fetch instead of
+  // sitting still until checking dispositions start landing.
+  const fetchedRatio =
+    job.totalToCheck > 0
+      ? Math.min(1, (job.fetched ?? 0) / job.totalToCheck)
+      : 0;
 
   switch (job.step) {
     case 'finding':
       return job.status === 'running' ? 12 : 4;
     case 'checking':
-      return Math.round(12 + checkedRatio * 58);
+      return Math.round(12 + ((fetchedRatio + checkedRatio) / 2) * 58);
     case 'adding': {
       const addedRatio =
         job.totalToCheck > 0
@@ -306,15 +328,29 @@ function centralMessage(job: ImportJobState | null): {
   }
 
   if (job.status === 'done') {
+    const backlog =
+      job.deferred > 0
+        ? ` ${job.deferred} more ${job.deferred === 1 ? 'series is' : 'series are'} saved past this run's 300 limit — Resume continues through them.`
+        : '';
     return {
       title:
         job.added === 1
           ? 'All done — 1 new series added'
           : `All done — ${job.added} new series added`,
       subtitle:
-        job.review > 0
+        (job.review > 0
           ? `${job.review} ${job.review === 1 ? 'series needs' : 'series need'} a human look and ${job.review === 1 ? 'was' : 'were'} sent to the review list.`
-          : 'Everything checked out cleanly. Nothing needs review.',
+          : 'Everything checked out cleanly. Nothing needs review.') + backlog,
+    };
+  }
+
+  if (job.status === 'paused') {
+    return {
+      title: 'Import paused',
+      subtitle:
+        job.remaining > 0
+          ? `${job.remaining} ${job.remaining === 1 ? 'series is' : 'series are'} saved exactly where this stopped. Close this and come back any time — Resume continues from there, nothing is rechecked from scratch.`
+          : 'Paused safely. Resume continues from the saved checkpoint whenever you are ready.',
     };
   }
 
@@ -336,15 +372,25 @@ function centralMessage(job: ImportJobState | null): {
             ? `${job.found} found so far. Series already in your library will be skipped.`
             : 'Asking TMDB what ended or was canceled in the window.',
       };
-    case 'checking':
+    case 'checking': {
+      const fetching =
+        job.totalToCheck > 0 && (job.fetched ?? 0) < job.totalToCheck;
+      const backlog =
+        job.deferred > 0
+          ? ` ${job.deferred} more are saved past this run's 300 limit for later runs.`
+          : '';
       return {
         title:
           job.totalToCheck > 0
             ? `Checking series ${Math.min(job.checked + 1, job.totalToCheck)} of ${job.totalToCheck}…`
             : 'Checking the new series…',
         subtitle:
-          'Each series must be confirmed finished by at least two sources before it is added.',
+          (fetching
+            ? `Fetching details ${job.fetched ?? 0} of ${job.totalToCheck} first — then each series must be confirmed finished by at least two sources before it is added.`
+            : 'Each series must be confirmed finished by at least two sources before it is added.') +
+          backlog,
       };
+    }
     case 'adding':
       return {
         title: 'Adding verified series…',
@@ -388,6 +434,7 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [pendingKind, setPendingKind] = useState<ImportJobKind | null>(null);
   const [starting, setStarting] = useState(false);
+  const [pausing, setPausing] = useState(false);
 
   const job = status?.job ?? null;
   const running = job?.status === 'running';
@@ -455,6 +502,25 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
     };
   }, [open, running, handleClose]);
 
+  async function handlePause() {
+    setPausing(true);
+    setError(null);
+
+    try {
+      const next = await pauseImportJob();
+      setStatus(next);
+    } catch (pauseError) {
+      setError(
+        pauseError instanceof Error
+          ? pauseError.message
+          : 'Could not pause the import.',
+      );
+      void refresh();
+    } finally {
+      setPausing(false);
+    }
+  }
+
   async function handleStart(kind: ImportJobKind) {
     setStarting(true);
     setError(null);
@@ -485,9 +551,11 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
   const barTone: Tone =
     job?.status === 'stopped'
       ? 'red'
-      : job?.step === 'adding' || job?.status === 'done'
-        ? 'mint'
-        : 'blue';
+      : job?.status === 'paused'
+        ? 'violet'
+        : job?.step === 'adding' || job?.status === 'done'
+          ? 'mint'
+          : 'blue';
   const finishedWhen = formatWhen(job?.finishedAt ?? null);
   const showSummary = job !== null && job.status !== 'running';
 
@@ -521,7 +589,13 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
               className={`rounded-full px-3 py-1 text-xs font-bold ${CARD_CLASSES[KIND_TONE[job.kind]]}`}
             >
               {KIND_LABEL[job.kind]}
-              {running ? ' · running' : ''}
+              {running
+                ? job.pauseRequested
+                  ? ' · pausing…'
+                  : ' · running'
+                : job.status === 'paused'
+                  ? ' · paused'
+                  : ''}
             </span>
           ) : null}
         </div>
@@ -659,7 +733,7 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
               >
                 <span className="text-base font-extrabold">Deeper search</span>
                 <span className="text-xs font-semibold opacity-80">
-                  Finales from the last 180 days
+                  Last 180 days · up to 300 per run
                 </span>
               </FilledButton>
               <FilledButton
@@ -680,18 +754,31 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
         ) : null}
 
         <div className="mt-8 flex flex-col items-center gap-2 border-t border-zinc-800 pt-5">
-          <FilledButton
-            tone="slate"
-            className="min-w-40"
-            disabled={running}
-            onClick={handleClose}
-          >
-            Close
-          </FilledButton>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            {running ? (
+              <FilledButton
+                tone="violet"
+                className="min-w-40"
+                disabled={pausing || job.pauseRequested}
+                onClick={() => void handlePause()}
+              >
+                {pausing || job.pauseRequested ? 'Pausing…' : 'Pause'}
+              </FilledButton>
+            ) : null}
+            <FilledButton
+              tone="slate"
+              className="min-w-40"
+              disabled={running}
+              onClick={handleClose}
+            >
+              Close
+            </FilledButton>
+          </div>
           {running ? (
             <p className="text-center text-xs font-medium text-zinc-500">
-              Please keep this open while the import runs — Close unlocks when
-              it finishes.
+              {job.pauseRequested
+                ? 'Stopping at the next safe point and saving progress — Close unlocks in a few seconds.'
+                : 'Pause any time: progress is saved and Resume continues later. Close unlocks once paused or finished.'}
             </p>
           ) : null}
         </div>

@@ -61,12 +61,68 @@ const WEEKLY_CHECK_DISCOVER_LIMIT = 1000;
  */
 const WEEKLY_CHECK_CHUNK_DAYS = 31;
 const KNOWN_ID_CHUNK_SIZE = 500;
+/**
+ * Per-series deadlines. Every external request already has its own
+ * timeout (TMDB 20s, TVmaze/OMDb 15s, capped Retry-After), but a series
+ * is several requests plus retries, so one bad series could still park
+ * checking for minutes. Past these deadlines the series is queued in
+ * the checkpoint as a transient failure and the run moves on.
+ */
+export const SERIES_DETAIL_TIMEOUT_MS = 120_000;
+export const SERIES_VERIFY_TIMEOUT_MS = 90_000;
+
+/**
+ * Cooperative pause signal (admin Import modal). Thrown at safe points
+ * — between discover pages, detail batches and individual series — and
+ * caught by the pipeline, which checkpoints every unfinished id so
+ * Resume continues exactly where the run paused. Never escapes the
+ * import service as an error.
+ */
+export class ImportPauseSignal extends Error {
+  constructor() {
+    super('Import paused by admin');
+    this.name = 'ImportPauseSignal';
+  }
+}
+
+function throwIfPaused(options: { shouldPause?: () => boolean }): void {
+  if (options.shouldPause?.()) {
+    throw new ImportPauseSignal();
+  }
+}
+
+/**
+ * Race a promise against a deadline. The abandoned promise keeps its
+ * own request timeouts and its rejection is swallowed here so it can
+ * never become an unhandled rejection after the run moved on.
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> {
+  promise.catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+
+  return Promise.race([promise, deadline]).finally(() => {
+    clearTimeout(timer);
+  });
+}
 
 /** Mutable per-run bookkeeping for checkpointing (see import-checkpoint). */
 interface ImportRunState {
   candidateIds: number[];
   /** Ids with a checking disposition (admin-modal `checked` count). */
   checkedIds: Set<number>;
+  /** Ids whose detail fetch settled (admin-modal `fetched` count). */
+  fetchedIds: Set<number>;
+  /** Ids beyond the per-run cap, checkpointed for later runs. */
+  deferredIds: number[];
   /** Ids with a final disposition: imported, review-listed, map-skipped. */
   completedIds: Set<number>;
   failedIds: number[];
@@ -288,6 +344,10 @@ export class ImportService {
 
   async resumeCheckpoint(
     onProgress?: ImportProgressCallback,
+    options: {
+      shouldPause?: () => boolean;
+      maxCandidates?: number;
+    } = {},
   ): Promise<ImportSummary> {
     const checkpoint = await readCheckpoint(this.checkpointPath);
 
@@ -327,6 +387,8 @@ export class ImportService {
       context: checkpoint.context,
       onSnapshot: onProgress,
       quiet: onProgress !== undefined,
+      shouldPause: options.shouldPause,
+      maxCandidates: options.maxCandidates,
     });
   }
 
@@ -397,7 +459,10 @@ export class ImportService {
         };
       }
 
-      const summary = await this.resumeCheckpoint(onSnapshot);
+      const summary = await this.resumeCheckpoint(onSnapshot, {
+        shouldPause: options.shouldPause,
+        maxCandidates: options.maxCandidates,
+      });
       if (!onSnapshot) {
         finishProgress();
       }
@@ -416,17 +481,44 @@ export class ImportService {
     // truncated to its most popular finales.
     const byId = new Map<number, TmdbDiscoverItem>();
 
+    // Per discover page: merge, report progress (finding used to sit
+    // silent for a whole 31-day window), and honor a pause request
+    // between pages instead of after the whole window.
+    const onDiscoverPage = (items: TmdbDiscoverItem[]): void => {
+      for (const item of items) {
+        if (!byId.has(item.id)) {
+          byId.set(item.id, item);
+        }
+      }
+
+      onSnapshot?.({
+        phase: 'finding',
+        found: byId.size,
+        alreadyKnown: 0,
+        checked: 0,
+        totalToCheck: 0,
+        added: 0,
+        review: 0,
+        failed: 0,
+        remaining: 0,
+      });
+      throwIfPaused(options);
+    };
+
     try {
       for (const window of weeklyCheckWindows(sinceDays)) {
+        throwIfPaused(options);
         const ended = await this.tmdbClient.fetchRecentlyEndedSeries(
           window.since,
           window.until,
           WEEKLY_CHECK_DISCOVER_LIMIT,
+          onDiscoverPage,
         );
         const canceled = await this.tmdbClient.fetchRecentlyCanceledSeries(
           window.since,
           window.until,
           WEEKLY_CHECK_DISCOVER_LIMIT,
+          onDiscoverPage,
         );
 
         for (const [label, items] of [
@@ -463,29 +555,41 @@ export class ImportService {
         });
       }
     } catch (error) {
-      if (!isTmdbStopError(error)) {
+      const paused = error instanceof ImportPauseSignal;
+
+      if (!paused && !isTmdbStopError(error)) {
         throw error;
       }
 
-      // Clean stop: whatever was discovered so far is checkpointed so
-      // --resume can process it without rediscovering.
+      // Clean stop/pause: whatever was discovered so far is
+      // checkpointed so Resume can process it without rediscovering.
+      // Series in windows not yet discovered are not lost either — a
+      // later deeper/weekly run rediscovers them (known-skip makes
+      // that cheap), which the modal text says out loud.
       const discoveredSoFar = [...byId.values()];
       const knownIds = await this.findKnownIds(
         discoveredSoFar.map((item) => item.id),
       );
       const remainingIds = discoveredSoFar
-        .map((item) => item.id)
-        .filter((id) => !knownIds.has(id));
+        .filter((item) => !knownIds.has(item.id))
+        .sort(
+          (a, b) =>
+            (b.popularity ?? 0) - (a.popularity ?? 0) ||
+            b.vote_count - a.vote_count,
+        )
+        .map((item) => item.id);
       const checkpoint = dryRun
         ? null
         : await writeCheckpoint(this.checkpointPath, {
             context: 'weekly',
-            reason: error.message,
+            reason: paused
+              ? 'paused during finding — resume to continue'
+              : error.message,
             remainingIds,
           });
 
       print(
-        `Stopped: ${error.message}` +
+        `${paused ? 'Paused' : 'Stopped'}: ${error.message}` +
           (checkpoint
             ? ` ${remainingIds.length} discovered series checkpointed — ` +
               're-run with --resume to process them.'
@@ -503,7 +607,13 @@ export class ImportService {
         newCandidates: remainingIds.length,
         mappingSkipped: 0,
         reviewListed: 0,
-        stoppedReason: error.message,
+        ...(paused
+          ? {
+              paused: true,
+              candidatesThisRun: 0,
+              deferredRemaining: remainingIds.length,
+            }
+          : { stoppedReason: error.message }),
         ...(checkpoint && this.checkpointPath
           ? {
               checkpointPath: this.checkpointPath,
@@ -515,8 +625,32 @@ export class ImportService {
 
     const discovered = [...byId.values()];
     const knownIds = await this.findKnownIds(discovered.map((item) => item.id));
-    const newCandidates = discovered.filter((item) => !knownIds.has(item.id));
+    // Most popular first, so a per-run cap checks the series people are
+    // most likely to look for and defers the long tail. Discover already
+    // sorts each window/status by popularity, but merging windows loses
+    // that order — restore it here (vote count breaks ties / stands in
+    // when popularity is absent).
+    const newCandidates = discovered
+      .filter((item) => !knownIds.has(item.id))
+      .sort(
+        (a, b) =>
+          (b.popularity ?? 0) - (a.popularity ?? 0) ||
+          b.vote_count - a.vote_count,
+      );
     const alreadyKnown = discovered.length - newCandidates.length;
+    // Per-run cap (admin jobs): the remainder is NOT dropped — it is
+    // checkpointed as deferred and Resume (or the next deeper run,
+    // via known-skip rediscovery) continues through the backlog.
+    const maxCandidates =
+      options.maxCandidates && options.maxCandidates > 0
+        ? Math.floor(options.maxCandidates)
+        : null;
+    const candidatesThisRun = maxCandidates
+      ? newCandidates.slice(0, maxCandidates)
+      : newCandidates;
+    const deferredCandidates = maxCandidates
+      ? newCandidates.slice(maxCandidates)
+      : [];
 
     print(
       `Found ${discovered.length} recently finished series — ` +
@@ -565,20 +699,24 @@ export class ImportService {
       found: discovered.length,
       alreadyKnown,
       checked: 0,
-      totalToCheck: newCandidates.length,
+      totalToCheck: candidatesThisRun.length,
       added: 0,
       review: 0,
       failed: 0,
-      remaining: newCandidates.length,
+      remaining: candidatesThisRun.length,
+      fetched: 0,
+      deferred: deferredCandidates.length,
     });
 
-    const importSummary = await this.importDiscovered(newCandidates, {
+    const importSummary = await this.importDiscovered(candidatesThisRun, {
       context: 'weekly',
       knownPreFiltered: true,
       onProgress,
       onSnapshot,
       progressBase: { found: discovered.length, alreadyKnown },
       quiet: true,
+      shouldPause: options.shouldPause,
+      deferredIds: deferredCandidates.map((item) => item.id),
     });
     if (!onSnapshot) {
       finishProgress();
@@ -753,12 +891,28 @@ export class ImportService {
     const knownIds = options.knownPreFiltered
       ? new Set<number>()
       : await this.findKnownIds(uniqueIds);
-    const candidateIds = uniqueIds.filter((id) => !knownIds.has(id));
-    summary.alreadyKnown = uniqueIds.length - candidateIds.length;
+    const newIds = uniqueIds.filter((id) => !knownIds.has(id));
+    summary.alreadyKnown = uniqueIds.length - newIds.length;
+    // Per-run cap (admin Resume): checkpoint order is preserved (a
+    // deeper run checkpoints its remainder most-popular-first), and
+    // ids past the cap stay checkpointed as deferred for the next run.
+    const maxCandidates =
+      options.maxCandidates && options.maxCandidates > 0
+        ? Math.floor(options.maxCandidates)
+        : null;
+    const candidateIds = maxCandidates
+      ? newIds.slice(0, maxCandidates)
+      : newIds;
+    const deferredIds = [
+      ...(maxCandidates ? newIds.slice(maxCandidates) : []),
+      ...(options.deferredIds ?? []),
+    ];
 
     const state: ImportRunState = {
       candidateIds,
       checkedIds: new Set<number>(),
+      fetchedIds: new Set<number>(),
+      deferredIds,
       // Known ids count as completed so a resume clears them.
       completedIds: new Set(knownIds),
       failedIds: [],
@@ -841,6 +995,8 @@ export class ImportService {
     const state: ImportRunState = {
       candidateIds,
       checkedIds: new Set<number>(),
+      fetchedIds: new Set<number>(),
+      deferredIds: options.deferredIds ?? [],
       completedIds: new Set(knownIds),
       failedIds: [],
       retryIds: [],
@@ -880,6 +1036,8 @@ export class ImportService {
       review: summary.reviewListed ?? 0,
       failed: summary.failed,
       remaining: Math.max(0, totalToCheck - checked),
+      fetched: state.fetchedIds.size,
+      deferred: state.deferredIds.length,
     };
 
     if (summary.stoppedReason) {
@@ -897,7 +1055,28 @@ export class ImportService {
   ): Promise<ImportSummary> {
     this.emitSnapshot(options, summary, state, 'checking');
 
+    // Checkpoint every candidate up front: pause, a TMDB stop, or a
+    // server restart at any later point then leaves Resume the exact
+    // unfinished ids. Finalize clears the ids this run completes.
+    if (
+      this.checkpointPath &&
+      candidateIds.length + state.deferredIds.length > 0
+    ) {
+      try {
+        await writeCheckpoint(this.checkpointPath, {
+          context: options.context ?? 'import',
+          reason: 'in progress — checkpointed so pause/restart can resume',
+          remainingIds: [...candidateIds, ...state.deferredIds],
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not write import checkpoint: ${getErrorMessage(error)}`,
+        );
+      }
+    }
+
     try {
+      throwIfPaused(options);
       const details = await this.fetchDetails(
         candidateIds,
         summary,
@@ -906,16 +1085,22 @@ export class ImportService {
       );
       await this.importDetails(details, summary, state, options);
     } catch (error) {
-      if (!isTmdbStopError(error)) {
+      if (error instanceof ImportPauseSignal) {
+        summary.paused = true;
+        this.logger.log(
+          'Import paused by admin. Remaining candidates are ' +
+            'checkpointed — Resume continues them.',
+        );
+      } else if (!isTmdbStopError(error)) {
         throw error;
+      } else {
+        summary.stoppedReason = error.message;
+        this.emitSnapshot(options, summary, state, 'stopped');
+        this.logger.error(
+          `Import stopped: ${error.message}. Remaining candidates are ` +
+            'checkpointed — re-run with --resume to continue.',
+        );
       }
-
-      summary.stoppedReason = error.message;
-      this.emitSnapshot(options, summary, state, 'stopped');
-      this.logger.error(
-        `Import stopped: ${error.message}. Remaining candidates are ` +
-          'checkpointed — re-run with --resume to continue.',
-      );
     }
 
     await this.finalizeCheckpoint(summary, state, options);
@@ -923,7 +1108,7 @@ export class ImportService {
       options,
       summary,
       state,
-      summary.stoppedReason ? 'stopped' : 'done',
+      summary.paused ? 'paused' : summary.stoppedReason ? 'stopped' : 'done',
     );
 
     if (!options.quiet) {
@@ -942,10 +1127,20 @@ export class ImportService {
     state: ImportRunState,
     options: ImportDiscoveredOptions,
   ): Promise<void> {
-    const remainingIds = state.candidateIds.filter(
-      (id) => !state.completedIds.has(id),
-    );
+    const remainingIds = [
+      ...state.candidateIds.filter((id) => !state.completedIds.has(id)),
+      ...state.deferredIds,
+    ];
     const failedIds = [...new Set([...state.failedIds, ...state.retryIds])];
+
+    if (state.deferredIds.length > 0) {
+      summary.candidatesThisRun = state.candidateIds.length;
+      summary.deferredRemaining = state.deferredIds.length;
+    }
+
+    if (summary.paused) {
+      summary.candidatesThisRun = state.candidateIds.length;
+    }
 
     if (failedIds.length > 0) {
       summary.failedIds = [...new Set(state.failedIds)];
@@ -960,8 +1155,14 @@ export class ImportService {
       if (remainingIds.length > 0) {
         const checkpoint = await writeCheckpoint(this.checkpointPath, {
           context: options.context ?? 'import',
-          reason:
-            summary.stoppedReason ?? 'transient failures queued for retry',
+          reason: summary.paused
+            ? 'paused by admin — resume to continue'
+            : (summary.stoppedReason ??
+              (remainingIds.length === state.deferredIds.length &&
+              state.deferredIds.length > 0
+                ? 'per-run cap reached — remaining candidates saved ' +
+                  'for the next run'
+                : 'transient failures queued for retry')),
           remainingIds,
           failedIds,
         });
@@ -972,7 +1173,17 @@ export class ImportService {
         }
       }
 
-      await clearCheckpointIds(this.checkpointPath, [...state.completedIds]);
+      const left = await clearCheckpointIds(this.checkpointPath, [
+        ...state.completedIds,
+      ]);
+
+      // The early in-progress checkpoint means the write above merged
+      // with ids this run then completed; report what actually remains
+      // in the file, not the pre-clear merge.
+      if (summary.checkpointRemaining !== undefined || left) {
+        summary.checkpointPath = this.checkpointPath;
+        summary.checkpointRemaining = left?.remainingIds.length ?? 0;
+      }
     } catch (error) {
       this.logger.warn(
         `Could not update import checkpoint: ${getErrorMessage(error)}`,
@@ -1027,15 +1238,45 @@ export class ImportService {
     // verification source (any 2 of TMDB / TVmaze / IMDb must agree the
     // show finished). A missing dataset means no IMDb vote — the
     // TVmaze-only rule still applies.
+    throwIfPaused(options);
     const endYears = await this.loadImdbEndYears(mapped);
 
     const verified: SeriesImportData[] = [];
 
     for (const series of mapped) {
+      throwIfPaused(options);
       const imdbId = series.externalIds?.imdbId ?? null;
-      const verification = await this.verificationService.verify(series, {
-        imdbEndYear: imdbId ? (endYears.get(imdbId) ?? null) : null,
-      });
+      let verification;
+
+      try {
+        verification = await withTimeout(
+          this.verificationService.verify(series, {
+            imdbEndYear: imdbId ? (endYears.get(imdbId) ?? null) : null,
+          }),
+          options.seriesTimeoutMs ?? SERIES_VERIFY_TIMEOUT_MS,
+          `Verification for TMDB series ${series.tmdbId}`,
+        );
+      } catch (error) {
+        // One series must never park or crash the whole run: a verify
+        // timeout / unexpected failure queues it in the checkpoint as
+        // a transient failure and checking continues with the next.
+        summary.failed += 1;
+        state.retryIds.push(series.tmdbId);
+        state.checkedIds.add(series.tmdbId);
+        this.emitSnapshot(options, summary, state, 'checking');
+        done += 1;
+        onProgress?.({
+          done,
+          total,
+          name: series.title,
+          outcome: 'failed',
+        });
+        this.logger.warn(
+          `Verification failed for TMDB series ${series.tmdbId} ` +
+            `(${getErrorMessage(error)}) — queued for retry via checkpoint`,
+        );
+        continue;
+      }
 
       if (!verification.ok && verification.transient) {
         // TVmaze lookup itself failed: no review entry was written. Queue
@@ -1110,6 +1351,8 @@ export class ImportService {
     );
 
     for (const series of verified) {
+      throwIfPaused(options);
+
       try {
         const record = await this.upsertSeries(series, genreIds, networkIds);
         await this.creditsService.upsertCreditsForSeries(
@@ -1205,16 +1448,31 @@ export class ImportService {
       offset < candidateIds.length;
       offset += DETAIL_BATCH_SIZE
     ) {
+      throwIfPaused(options);
       const batch = candidateIds.slice(offset, offset + DETAIL_BATCH_SIZE);
       const results = await Promise.allSettled(
-        batch.map((id) => this.tmdbClient.fetchSeriesDetailsWithCredits(id)),
+        batch.map((id) =>
+          withTimeout(
+            this.tmdbClient.fetchSeriesDetailsWithCredits(id),
+            options.seriesTimeoutMs ?? SERIES_DETAIL_TIMEOUT_MS,
+            `Detail fetch for TMDB series ${id}`,
+          ),
+        ),
       );
 
       let stopError: unknown = null;
 
       results.forEach((result, index) => {
+        // Every settled fetch moves the modal's fetched counter. This
+        // is the fix for "stuck at 1 of 1616": detail fetching for ALL
+        // candidates runs before verification, and only failures used
+        // to emit progress, so a healthy run looked frozen for the
+        // whole fetch stage (~3 paced TMDB requests per series).
+        state.fetchedIds.add(batch[index]);
+
         if (result.status === 'fulfilled') {
           details.push(result.value);
+          this.emitSnapshot(options, summary, state, 'checking');
           return;
         }
 

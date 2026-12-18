@@ -11,6 +11,9 @@ const MAX_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 15_000;
 const MIN_REQUEST_INTERVAL_MS = 500;
 const RETRY_DELAY_MS = 1_000;
+/** Cap on honoring Retry-After, same rationale as the TMDB client: an
+ * uncapped value would park verification (and pause) for minutes. */
+const MAX_RETRY_AFTER_MS = 10_000;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -213,7 +216,7 @@ export class TvmazeClient {
         const retryAfter = Number(response.headers.get('retry-after'));
         const waitMs =
           Number.isFinite(retryAfter) && retryAfter > 0
-            ? retryAfter * 1000
+            ? Math.min(retryAfter * 1000, MAX_RETRY_AFTER_MS)
             : RETRY_DELAY_MS * attempt;
 
         this.logger.warn(

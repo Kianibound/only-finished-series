@@ -38,12 +38,23 @@ export class ImportAdminController {
     return this.importJobService.start('weekly');
   }
 
-  /** Deeper search: same pipeline, bounded 180-day window. */
+  /** Deeper search: 180-day window, capped per run (see job service). */
   @Post('deeper')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
   startDeeper(): Promise<ImportJobStatusResponse> {
     return this.importJobService.start('deeper');
+  }
+
+  /**
+   * Pause the running job at its next safe point. The job lands in
+   * `paused` with its unfinished ids checkpointed; Resume continues.
+   */
+  @Post('pause')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 30, ttl: 10 * 60_000 } })
+  pause(): Promise<ImportJobStatusResponse> {
+    return this.importJobService.pause();
   }
 
   /** Resume the checkpoint's remaining ids. */

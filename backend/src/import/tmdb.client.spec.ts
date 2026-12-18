@@ -157,6 +157,36 @@ describe('TmdbClient pacing and stop errors', () => {
     expect(startedAt[2] - startedAt[1]).toBeGreaterThanOrEqual(30);
   });
 
+  it('caps a huge Retry-After instead of parking the run', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('slow down', {
+          status: 429,
+          headers: { 'retry-after': '3600' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 1 }), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers();
+
+    try {
+      const client = new TmdbClient(configService('test-key'));
+      const request = client.fetchSeriesDetails(1);
+
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(request).resolves.toMatchObject({ id: 1 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('throws a typed stop error on 403 without retrying', async () => {
     const fetchMock = vi
       .fn()

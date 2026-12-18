@@ -340,6 +340,147 @@ describe('ImportJobService', () => {
     expect(job?.finishedAt).not.toBeNull();
   });
 
+  it('pauses a running job, lands in paused state, and can resume after', async () => {
+    let release: (summary: WeeklyCheckSummary) => void = () => undefined;
+    let seenShouldPause: (() => boolean) | undefined;
+    runWeeklyCheck.mockImplementation(
+      (options: WeeklyCheckOptions) =>
+        new Promise<WeeklyCheckSummary>((resolve) => {
+          release = resolve;
+          seenShouldPause = options.shouldPause;
+          expect(options.maxCandidates).toBe(300);
+        }),
+    );
+    const service = makeService();
+
+    await service.start('deeper');
+    const pausing = await service.pause();
+    expect(pausing.job).toMatchObject({
+      status: 'running',
+      pauseRequested: true,
+    });
+    expect(seenShouldPause?.()).toBe(true);
+    // Still running until the pipeline reaches a safe point.
+    await expect(service.start('weekly')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    release(
+      weeklySummary({
+        discovered: 1700,
+        alreadyKnown: 84,
+        newCandidates: 1616,
+        candidatesThisRun: 300,
+        deferredRemaining: 1316,
+        imported: 40,
+        reviewListed: 10,
+        mappingSkipped: 5,
+        failed: 1,
+        paused: true,
+        checkpointRemaining: 1560,
+      }),
+    );
+    await service.whenIdle();
+
+    expect((await service.getStatus()).job).toMatchObject({
+      status: 'paused',
+      phase: 'paused',
+      pauseRequested: false,
+      totalToCheck: 300,
+      checked: 56,
+      deferred: 1316,
+      remaining: 1560,
+      stoppedReason: null,
+    });
+    await expect(service.pause()).rejects.toBeInstanceOf(ConflictException);
+
+    // Resume is allowed from paused and gets the same per-run cap.
+    getCheckpointInfo.mockResolvedValue({
+      exists: true,
+      remaining: 1560,
+      context: 'weekly',
+      updatedAt: '2026-12-18T00:00:00.000Z',
+    });
+    resumeCheckpoint.mockResolvedValue(weeklySummary());
+    await service.start('resume');
+    await service.whenIdle();
+    expect(resumeCheckpoint).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ maxCandidates: 300 }),
+    );
+    expect((await service.getStatus()).job?.status).toBe('done');
+  });
+
+  it('reports done with a deferred backlog when only the cap remains', async () => {
+    runWeeklyCheck.mockResolvedValue(
+      weeklySummary({
+        discovered: 1700,
+        alreadyKnown: 84,
+        newCandidates: 1616,
+        candidatesThisRun: 300,
+        deferredRemaining: 1316,
+        imported: 200,
+        reviewListed: 90,
+        mappingSkipped: 10,
+        checkpointRemaining: 1316,
+      }),
+    );
+    const service = makeService();
+
+    await service.start('deeper');
+    await service.whenIdle();
+
+    expect((await service.getStatus()).job).toMatchObject({
+      status: 'done',
+      phase: 'done',
+      totalToCheck: 300,
+      checked: 300,
+      deferred: 1316,
+      remaining: 1316,
+    });
+  });
+
+  it('keeps a persisted paused job paused after a restart', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'import-job-'));
+    const statePath = join(dir, 'import-job.json');
+    await writeFile(
+      statePath,
+      JSON.stringify({
+        id: 'paused-job',
+        kind: 'deeper',
+        status: 'paused',
+        phase: 'paused',
+        step: 'checking',
+        found: 1700,
+        alreadyKnown: 84,
+        checked: 56,
+        totalToCheck: 300,
+        fetched: 120,
+        deferred: 1316,
+        pauseRequested: false,
+        added: 40,
+        review: 10,
+        failed: 1,
+        remaining: 1560,
+        stoppedReason: null,
+        startedAt: '2026-12-18T00:00:00.000Z',
+        finishedAt: '2026-12-18T01:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    const service = makeService(statePath);
+    expect((await service.getStatus()).job).toMatchObject({
+      id: 'paused-job',
+      status: 'paused',
+      phase: 'paused',
+      step: 'checking',
+      fetched: 120,
+      deferred: 1316,
+      remaining: 1560,
+    });
+  });
+
   it('starts idle when no state file exists', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'import-job-'));
     const service = makeService(join(dir, 'missing.json'));

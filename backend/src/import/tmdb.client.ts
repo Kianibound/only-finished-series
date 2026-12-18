@@ -26,6 +26,13 @@ const DISCOVER_PAGE_DELAY_MS = 250;
  */
 const DEFAULT_MIN_REQUEST_INTERVAL_MS = 250;
 const MAX_CONCURRENT_REQUESTS = 4;
+/**
+ * Cap on honoring a server Retry-After. An uncapped value (a proxy or a
+ * bad day at TMDB can ask for minutes/hours) would park the whole run
+ * with no progress and no way to pause; past this cap we retry anyway
+ * and let the normal 429 stop-error + checkpoint policy take over.
+ */
+const MAX_RETRY_AFTER_MS = 10_000;
 
 /**
  * TMDB answered 403. Retrying immediately only makes it worse, so callers
@@ -160,6 +167,7 @@ export class TmdbClient {
     since: string,
     until: string,
     limit: number,
+    onPage?: (items: TmdbDiscoverItem[]) => void,
   ): Promise<TmdbDiscoverItem[]> {
     return this.fetchDiscover(
       limit,
@@ -170,6 +178,7 @@ export class TmdbClient {
         sort_by: 'popularity.desc',
       },
       'recently-ended',
+      onPage,
     );
   }
 
@@ -181,6 +190,7 @@ export class TmdbClient {
     since: string,
     until: string,
     limit: number,
+    onPage?: (items: TmdbDiscoverItem[]) => void,
   ): Promise<TmdbDiscoverItem[]> {
     return this.fetchDiscover(
       limit,
@@ -191,6 +201,7 @@ export class TmdbClient {
         sort_by: 'popularity.desc',
       },
       'recently-canceled',
+      onPage,
     );
   }
 
@@ -284,6 +295,7 @@ export class TmdbClient {
     limit: number,
     filters: Record<string, string | number>,
     orderLabel: string,
+    onPage?: (items: TmdbDiscoverItem[]) => void,
   ): Promise<TmdbDiscoverItem[]> {
     const results: TmdbDiscoverItem[] = [];
     const seen = new Set<number>();
@@ -308,6 +320,11 @@ export class TmdbClient {
           results.push(item);
         }
       }
+
+      // Per-page progress for the admin modal (a 1000-item discover is
+      // 50 paced pages). The callback may throw to abort paging (the
+      // import pause signal); that propagates to the caller untouched.
+      onPage?.(response.results);
 
       if (response.results.length === 0) {
         break;
@@ -482,7 +499,7 @@ export class TmdbClient {
         const retryAfter = Number(response.headers.get('retry-after'));
         const waitMs =
           Number.isFinite(retryAfter) && retryAfter > 0
-            ? retryAfter * 1000
+            ? Math.min(retryAfter * 1000, MAX_RETRY_AFTER_MS)
             : RETRY_DELAY_MS * attempt;
 
         this.logger.warn(

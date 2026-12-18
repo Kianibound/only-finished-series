@@ -108,6 +108,12 @@ export interface ImportSummary {
   checkpointPath?: string;
   /** Ids left in the checkpoint for a later --resume run. */
   checkpointRemaining?: number;
+  /** True when the run paused cleanly at the admin's request. */
+  paused?: boolean;
+  /** Candidates that entered checking this run (after any per-run cap). */
+  candidatesThisRun?: number;
+  /** New candidates beyond the per-run cap, checkpointed for later runs. */
+  deferredRemaining?: number;
 }
 
 /** One candidate's final disposition, fired as the pipeline finishes it. */
@@ -125,7 +131,7 @@ export interface ImportProgressEvent {
  * 'idle' is only used by the job layer before any run exists.
  */
 export type ImportPhase =
-  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped';
+  'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped' | 'paused';
 
 /**
  * Point-in-time progress snapshot for the admin Import modal. Counts are
@@ -146,6 +152,16 @@ export interface ImportProgressSnapshot {
   review: number;
   failed: number;
   remaining: number;
+  /**
+   * Detail fetches settled so far (success or failure) out of
+   * totalToCheck. Detail fetching for every candidate happens before
+   * verification starts, so this is the counter that moves during the
+   * first part of checking — without it `checked` sits still for
+   * minutes on a large run.
+   */
+  fetched?: number;
+  /** Candidates beyond the per-run cap, saved for later runs. */
+  deferred?: number;
   stoppedReason?: string;
 }
 
@@ -171,6 +187,25 @@ export interface ImportDiscoveredOptions {
    * suppressed. Errors are always logged.
    */
   quiet?: boolean;
+  /**
+   * Cooperative pause (admin Import modal): polled at safe points
+   * between batches / series. When it returns true the pipeline stops
+   * cleanly and checkpoints every unfinished id for Resume.
+   */
+  shouldPause?: () => boolean;
+  /**
+   * Per-run candidate cap (admin jobs). Candidates beyond the cap are
+   * checkpointed as deferred instead of being checked this run, so
+   * repeated runs work through the backlog. Unset = no cap (CLI).
+   */
+  maxCandidates?: number;
+  /** Ids already deferred by an earlier stage of the same run. */
+  deferredIds?: number[];
+  /**
+   * Override the per-series detail/verify deadlines (tests use a tiny
+   * value instead of fake timers around real checkpoint file I/O).
+   */
+  seriesTimeoutMs?: number;
 }
 
 export interface WeeklyCheckOptions {
@@ -184,6 +219,10 @@ export interface WeeklyCheckOptions {
    * snapshots are reported instead. CLI scripts never set this.
    */
   onProgress?: ImportProgressCallback;
+  /** Cooperative pause, polled between discover pages and series. */
+  shouldPause?: () => boolean;
+  /** Per-run cap on new candidates checked (admin jobs); see above. */
+  maxCandidates?: number;
 }
 
 /**
