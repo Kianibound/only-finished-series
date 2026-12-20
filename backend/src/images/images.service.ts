@@ -27,9 +27,17 @@ export interface ServedImage {
   body: Buffer;
   contentType: string;
   etag: string;
-  /** True when this is the generated fallback, not upstream artwork. */
-  placeholder: boolean;
+  /** True when real artwork is not ready; controller answers 503. */
+  unavailable: boolean;
   cacheControl: string;
+  /** Server-Timing header value (cache, queue, download, encode). */
+  serverTiming: string;
+}
+
+interface FetchTimings {
+  queueMs: number;
+  downloadMs: number;
+  encodeMs: number;
 }
 
 interface ImageDescriptor {
@@ -81,57 +89,60 @@ export class UpstreamPriorityGate {
   }
 }
 
+/**
+ * Idle + total download deadline: a slow-but-progressing download may
+ * run up to the total cap, while a stalled one (no bytes for the idle
+ * window) aborts early. Exported for tests.
+ */
+export class DownloadDeadline {
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly totalTimer: ReturnType<typeof setTimeout>;
+
+  constructor(
+    private readonly idleMs: number,
+    totalMs: number,
+    private readonly onTimeout: (reason: 'idle' | 'total') => void,
+  ) {
+    this.totalTimer = setTimeout(() => this.onTimeout('total'), totalMs);
+    this.totalTimer.unref();
+    this.armIdle();
+  }
+
+  activity(): void {
+    this.armIdle();
+  }
+
+  clear(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+    }
+    clearTimeout(this.totalTimer);
+  }
+
+  private armIdle(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+    }
+    this.idleTimer = setTimeout(() => this.onTimeout('idle'), this.idleMs);
+    this.idleTimer.unref();
+  }
+}
+
 const TMDB_UPSTREAM_BASE = 'https://image.tmdb.org/t/p';
 const YOUTUBE_UPSTREAM_BASE = 'https://i.ytimg.com/vi';
 const ALLOWED_UPSTREAM_HOSTS = new Set(['image.tmdb.org', 'i.ytimg.com']);
-const UPSTREAM_TIMEOUT_MS = 5_000;
-const FOREGROUND_DEADLINE_MS = 5_000;
+export const UPSTREAM_IDLE_TIMEOUT_MS = 8_000;
+export const UPSTREAM_TOTAL_TIMEOUT_MS = 30_000;
+export const FOREGROUND_DEADLINE_MS = 15_000;
 const BACKGROUND_RETRY_DELAY_MS = 10_000;
 const MAX_UPSTREAM_BYTES = 15 * 1024 * 1024;
 const MAX_UPSTREAM_CONCURRENCY = 6;
 const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const PLACEHOLDER_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 // Image conversion is CPU work. Two libvips threads are enough for this
 // workload and keep a burst of first-fetches from starving the API's
 // event loop / request handling.
 sharp.concurrency(2);
-
-/**
- * Generate the branded fallback served while an upstream image is
- * unavailable. Exported for tests; the service memoizes one buffer per
- * size/format so the failure path itself stays cheap.
- */
-export async function createPlaceholderImage(
-  width: number,
-  height: number,
-  format: ImageFormat,
-): Promise<Buffer> {
-  const fontSize = Math.max(11, Math.round(Math.min(width, height) * 0.075));
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-      <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#10251f"/>
-          <stop offset="0.55" stop-color="#10161d"/>
-          <stop offset="1" stop-color="#05080b"/>
-        </linearGradient>
-        <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
-          <stop offset="0" stop-color="#10b981" stop-opacity="0.28"/>
-          <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#g)"/>
-      <rect width="100%" height="100%" fill="url(#glow)"/>
-      <text x="50%" y="52%" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fontSize}" font-weight="700" letter-spacing="1" fill="#a7f3d0">ONLY FINISHED SERIES</text>
-    </svg>`;
-  const pipeline = sharp(Buffer.from(svg)).resize(width, height, {
-    fit: 'cover',
-  });
-  return format === 'avif'
-    ? pipeline.avif({ quality: 55 }).toBuffer()
-    : pipeline.webp({ quality: 72 }).toBuffer();
-}
 
 /**
  * Image proxy + disk cache + recompression.
@@ -141,11 +152,11 @@ export async function createPlaceholderImage(
  * CDN requests for posters, backdrops, and trailer thumbnails. Now the
  * browser only talks to our API. A cached image is a plain disk read.
  * A first fetch is coalesced per image, bounded by a global upstream
- * concurrency cap, given a five-second foreground deadline, and then
+ * concurrency cap, given a foreground deadline, and then
  * resized/recompressed by sharp and disk-cached with immutable HTTP
- * headers. If upstream is too slow or fails, the request still gets a
- * branded placeholder immediately (short cache) while one background
- * retry populates the real image for the next view.
+ * headers. If upstream is too slow or fails, the request gets a
+ * retryable 503 (never a fake-success placeholder) while the fetch /
+ * one background retry populates the real image for the next view.
  */
 @Injectable()
 export class ImagesService {
@@ -157,13 +168,11 @@ export class ImagesService {
   private readonly inFlight = new Map<string, Promise<ServedImage>>();
   /** Keys with a delayed background retry already scheduled. */
   private readonly scheduledRetries = new Set<string>();
-  /** Memoized generated placeholders, keyed by size + format. */
-  private readonly placeholders = new Map<string, Promise<Buffer>>();
   /** Reused TLS connections to the two allowlisted upstream hosts. */
   private readonly upstreamAgent = new Agent({
     keepAlive: true,
     maxSockets: MAX_UPSTREAM_CONCURRENCY,
-    timeout: UPSTREAM_TIMEOUT_MS,
+    timeout: UPSTREAM_IDLE_TIMEOUT_MS,
   });
   private readonly upstreamGate = new UpstreamPriorityGate(
     MAX_UPSTREAM_CONCURRENCY,
@@ -225,7 +234,7 @@ export class ImagesService {
   ): Promise<ServedImage> {
     const cacheKey = `${descriptor.cacheDirectory}/${descriptor.cacheFileBase}.${format}`;
     const etag = `"${createHash('sha256').update(cacheKey).digest('hex')}"`;
-    const contentType = format === 'avif' ? 'image/avif' : 'image/webp';
+    const contentType = 'image/webp';
 
     const cached = await this.readCache(descriptor, format);
     if (cached) {
@@ -233,35 +242,37 @@ export class ImagesService {
         body: cached,
         contentType,
         etag,
-        placeholder: false,
+        unavailable: false,
         cacheControl: IMMUTABLE_CACHE_CONTROL,
+        serverTiming: 'cache;desc=HIT',
       };
     }
 
     const pending = this.ensureFetch(descriptor, format, cacheKey, etag);
     try {
-      return await this.withForegroundDeadline(pending);
+      const image = await this.withForegroundDeadline(pending);
+      this.logger.log(`Image MISS ${cacheKey} ${image.serverTiming}`);
+      return image;
     } catch (error) {
       // The fetch itself keeps running after a deadline miss and will
       // populate the cache. If it ultimately fails, schedule exactly
-      // one delayed retry. Either way this request gets a real image
-      // response now instead of a broken-image icon or a long hang.
+      // one delayed retry. This request gets a retryable 503 so the
+      // frontend skeleton + retry logic can surface the real image.
       void pending.catch(() => {
         this.scheduleBackgroundRetry(descriptor, format, cacheKey, etag);
       });
       this.logger.warn(
-        `Serving placeholder for ${cacheKey}: ${
+        `Image unavailable for ${cacheKey}: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
       return {
-        body: await this.placeholder(descriptor, format),
+        body: Buffer.alloc(0),
         contentType,
-        etag: `"placeholder-${createHash('sha256')
-          .update(cacheKey)
-          .digest('hex')}"`,
-        placeholder: true,
-        cacheControl: PLACEHOLDER_CACHE_CONTROL,
+        etag,
+        unavailable: true,
+        cacheControl: 'no-store',
+        serverTiming: 'cache;desc=MISS',
       };
     }
   }
@@ -275,12 +286,16 @@ export class ImagesService {
     let pending = this.inFlight.get(cacheKey);
     if (!pending) {
       pending = this.fetchAndStore(descriptor, format)
-        .then((body) => ({
+        .then(({ body, timings }) => ({
           body,
-          contentType: format === 'avif' ? 'image/avif' : 'image/webp',
+          contentType: 'image/webp',
           etag,
-          placeholder: false,
+          unavailable: false,
           cacheControl: IMMUTABLE_CACHE_CONTROL,
+          serverTiming:
+            `cache;desc=MISS, queue;dur=${timings.queueMs}, ` +
+            `download;dur=${timings.downloadMs}, ` +
+            `encode;dur=${timings.encodeMs}`,
         }))
         .finally(() => {
           this.inFlight.delete(cacheKey);
@@ -336,23 +351,6 @@ export class ImagesService {
     }
   }
 
-  private placeholder(
-    descriptor: ImageDescriptor,
-    format: ImageFormat,
-  ): Promise<Buffer> {
-    const key = `${descriptor.width}x${descriptor.height}.${format}`;
-    let placeholder = this.placeholders.get(key);
-    if (!placeholder) {
-      placeholder = createPlaceholderImage(
-        descriptor.width,
-        descriptor.height,
-        format,
-      );
-      this.placeholders.set(key, placeholder);
-    }
-    return placeholder;
-  }
-
   private cachePath(descriptor: ImageDescriptor, format: ImageFormat): string {
     // Directory and file base are constructed only from allowlisted
     // presets, TMDB file names, and YouTube ids/qualities, so this join
@@ -378,20 +376,18 @@ export class ImagesService {
   private async fetchAndStore(
     descriptor: ImageDescriptor,
     format: ImageFormat,
-  ): Promise<Buffer> {
-    const original = await this.fetchUpstream(
+  ): Promise<{ body: Buffer; timings: FetchTimings }> {
+    const fetched = await this.fetchUpstream(
       descriptor.upstreamUrl,
       descriptor.priority,
     );
 
-    const pipeline = sharp(original).resize({
-      width: descriptor.width,
-      withoutEnlargement: true,
-    });
-    const body =
-      format === 'avif'
-        ? await pipeline.avif({ quality: 55 }).toBuffer()
-        : await pipeline.webp({ quality: 72 }).toBuffer();
+    const encodeStartedAt = Date.now();
+    const body = await sharp(fetched.body)
+      .resize({ width: descriptor.width, withoutEnlargement: true })
+      .webp({ quality: 72 })
+      .toBuffer();
+    const encodeMs = Date.now() - encodeStartedAt;
 
     // Write-then-rename so a concurrent reader never sees a partial file.
     const target = this.cachePath(descriptor, format);
@@ -408,7 +404,14 @@ export class ImagesService {
       this.writesSinceEvictionCheck = 0;
       void this.evictIfOverCap();
     }
-    return body;
+    return {
+      body,
+      timings: {
+        queueMs: fetched.queueMs,
+        downloadMs: fetched.downloadMs,
+        encodeMs,
+      },
+    };
   }
 
   /**
@@ -477,10 +480,14 @@ export class ImagesService {
   private async fetchUpstream(
     url: string,
     priority: ImageFetchPriority,
-  ): Promise<Buffer> {
+  ): Promise<{ body: Buffer; queueMs: number; downloadMs: number }> {
+    const queuedAt = Date.now();
     await this.upstreamGate.acquire(priority);
+    const queueMs = Date.now() - queuedAt;
+    const downloadStartedAt = Date.now();
     try {
-      return await this.fetchUpstreamOnce(url, 0);
+      const body = await this.fetchUpstreamOnce(url, 0);
+      return { body, queueMs, downloadMs: Date.now() - downloadStartedAt };
     } finally {
       this.upstreamGate.release();
     }
@@ -517,6 +524,7 @@ export class ImagesService {
           headers: { accept: 'image/*' },
         },
         (response) => {
+          deadline.activity();
           const status = response.statusCode ?? 0;
           if (
             [301, 302, 303, 307, 308].includes(status) &&
@@ -543,6 +551,7 @@ export class ImagesService {
           const chunks: Buffer[] = [];
           let total = 0;
           response.on('data', (chunk: Buffer) => {
+            deadline.activity();
             total += chunk.length;
             if (total > MAX_UPSTREAM_BYTES) {
               request.destroy(
@@ -564,12 +573,21 @@ export class ImagesService {
         },
       );
 
-      const deadline = setTimeout(() => {
-        request.destroy(new Error('Upstream image fetch timed out'));
-      }, UPSTREAM_TIMEOUT_MS);
-      deadline.unref();
+      const deadline = new DownloadDeadline(
+        UPSTREAM_IDLE_TIMEOUT_MS,
+        UPSTREAM_TOTAL_TIMEOUT_MS,
+        (reason) => {
+          request.destroy(
+            new Error(
+              reason === 'idle'
+                ? 'Upstream image fetch stalled (idle timeout)'
+                : 'Upstream image fetch exceeded total timeout',
+            ),
+          );
+        },
+      );
       request.on('error', fail);
-      request.on('close', () => clearTimeout(deadline));
+      request.on('close', () => deadline.clear());
     });
   }
 }

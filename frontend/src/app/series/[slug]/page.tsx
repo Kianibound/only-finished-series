@@ -9,6 +9,7 @@ import { CreditRail } from '@/components/credit-rail';
 import { DetailNetworks } from '@/components/detail-networks';
 import { DetailWatchlistTag } from '@/components/detail-watchlist-tag';
 import { Reveal } from '@/components/reveal';
+import { DetailBannerImage } from '@/components/detail-banner-image';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { Rail } from '@/components/rail';
 import { ReportNotFinishedButton } from '@/components/report-not-finished-button';
@@ -153,7 +154,7 @@ export default async function SeriesDetailPage({
   // Wash preset (780px), not the 1280px backdrop: this banner renders at
   // 40% opacity under a gradient mask, so the smaller file is visually
   // identical and arrives much sooner. It is also the exact URL the
-  // page transition revealed and hover/idle preload warmed.
+  // page transition revealed and hover preload warmed.
   const backdropUrl = imageUrl(series.backdropPath, 'wash');
   // Start the above-the-fold artwork before the browser parses down to
   // the <img> tags: banner first (it is the page-transition image,
@@ -218,16 +219,9 @@ export default async function SeriesDetailPage({
           className="pointer-events-none absolute inset-x-0 top-0 h-[1250px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_30%,transparent_97%)]"
         >
           {/* Wash preset proxy URL — the same one the page transition
-              revealed and hover/idle preload warmed, so it is already
+              revealed and hover preload warmed, so it is already
               in the browser cache when the detail opens. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={backdropUrl}
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-            className="h-full w-full object-cover object-[center_16%] opacity-[0.46]"
-          />
+          <DetailBannerImage src={backdropUrl} />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,17,16,0.2),rgba(14,17,16,0.62)_56%,#0e1110)]" />
         </div>
       ) : null}
@@ -239,10 +233,10 @@ export default async function SeriesDetailPage({
         </div>
 
         <div
-          className="detail-reveal rounded-2xl border border-white/10 p-5 shadow-[0_34px_80px_-34px_rgba(0,0,0,0.78)] backdrop-blur-[26px] backdrop-saturate-[1.22] sm:p-7"
+          className="detail-reveal rounded-2xl border border-white/10 p-5 shadow-[0_34px_80px_-34px_rgba(0,0,0,0.78)] sm:p-7"
           style={{
             background:
-              'linear-gradient(90deg, rgba(14,17,16,0.2), transparent 58%), linear-gradient(180deg, rgba(14,17,16,0.16), transparent 42%), rgba(22,27,26,0.55)',
+              'linear-gradient(90deg, rgba(14,17,16,0.2), transparent 58%), linear-gradient(180deg, rgba(14,17,16,0.16), transparent 42%), rgba(22,27,26,0.88)',
             animationDelay: '60ms',
           }}
         >

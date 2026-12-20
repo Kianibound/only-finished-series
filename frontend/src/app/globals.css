@@ -662,10 +662,10 @@ button > svg {
     clip-path 1.15s var(--ease-soft),
     transform 1.5s var(--ease-soft),
     filter 0.8s var(--ease-soft),
-    opacity 0.45s var(--ease-soft);
+    opacity 0.3s var(--ease-soft);
 }
 
-.pt-play .pt-img {
+.pt-iris .pt-img {
   clip-path: circle(150% at var(--ox, 50%) var(--oy, 50%));
   transform: scale(1);
 }
@@ -742,7 +742,7 @@ button > svg {
     transition: opacity 0.25s linear;
   }
 
-  .pt-play .pt-img {
+  .pt-iris .pt-img {
     opacity: 1;
   }
 

@@ -8,9 +8,14 @@ import { MutedText } from '@/components/ui';
 interface PosterCardProps {
   series: SeriesSummary;
   showBookmark?: boolean;
+  eager?: boolean;
 }
 
-export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
+export function PosterCard({
+  series,
+  showBookmark = true,
+  eager = false,
+}: PosterCardProps) {
   const posterUrl = series.posterPath
     ? imageUrl(series.posterPath, 'poster-card')
     : null;
@@ -20,6 +25,7 @@ export function PosterCard({ series, showBookmark = true }: PosterCardProps) {
       <div className="v1-poster relative aspect-[2/3] overflow-hidden bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
+            eager={eager}
             src={posterUrl}
             alt={`${series.title} poster`}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"

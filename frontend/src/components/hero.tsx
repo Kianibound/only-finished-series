@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
+import { RetryingImage } from '@/components/retrying-image';
 import { RandomSeriesButton } from '@/components/random-series-button';
 import {
   navigateWithTransition,
@@ -147,18 +148,18 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
             return null;
           }
           return (
-            <Image
-              decoding="async"
+            <RetryingImage
               key={series.tmdbId}
               src={imageUrl(series.backdropPath, 'backdrop') ?? '/hero.jpg'}
               alt=""
               fill
               priority={slideIndex === 0}
+              eager={slideIndex === 0}
               fetchPriority={slideIndex === activeIndex ? 'high' : 'low'}
-              loading={slideIndex === 0 ? 'eager' : 'lazy'}
-              unoptimized
               sizes="100vw"
+              fadeIn={false}
               onLoad={() => loadedRef.current.add(slideIndex)}
+              onFailed={() => loadedRef.current.add(slideIndex)}
               style={{
                 animationPlayState:
                   heroVisible && tabVisible ? 'running' : 'paused',

@@ -128,6 +128,7 @@ export function HomeRails({ toneOffset = 0 }: HomeRailsProps) {
           moreHref={rail.moreHref}
           series={rail.series}
           tone={(railIndex + toneOffset) % 2 === 0 ? 'plain' : 'wash'}
+          eagerFirst={railIndex === 0 ? 6 : 0}
         />
       ))}
     </div>

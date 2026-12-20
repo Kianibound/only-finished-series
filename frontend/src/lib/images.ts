@@ -3,7 +3,7 @@ import { API_BASE_URL } from './api-client';
 /**
  * All TMDB imagery is served through our own image proxy
  * (backend/src/images): first request fetches from the TMDB CDN once,
- * sharp resizes/recompresses to the preset size as WebP/AVIF, and the
+ * sharp resizes/recompresses to the preset size as WebP, and the
  * result is disk-cached and served with immutable cache headers.
  * Browsers therefore never wait on image.tmdb.org directly — which is
  * slow/flaky from some networks — and every image is exactly the size
@@ -37,9 +37,9 @@ const preloaded = new Set<string>();
 const preloadInFlight = new Set<string>();
 const preloadAttempts = new Map<string, number>();
 
-/** Placeholder/error retries: the backend background retry usually
- * populates the real image within seconds, so a couple of spaced
- * retries turn a placeholder-poisoned preload into a real warm cache. */
+/** Error retries: the backend background retry usually populates
+ * the real image within seconds, so a couple of spaced retries turn
+ * a failed preload into a real warm cache. */
 const PRELOAD_MAX_ATTEMPTS = 4;
 const PRELOAD_RETRY_DELAY_MS = 2500;
 
@@ -49,14 +49,11 @@ const PRELOAD_RETRY_DELAY_MS = 2500;
  * The transition overlay and the detail page use the identical proxy
  * URL, so by navigation time the image is already cached.
  *
- * Reliability: fetch (not Image) so the backend's X-Image-Placeholder
- * header is visible. A placeholder or failed response is NOT marked
- * done — it is retried a few times with a delay, because the real
- * image usually lands in the backend cache moments later. Marking it
- * done forever (the old behavior) left transition/detail reusing the
- * placeholder entry. Placeholder responses are served
- * max-age=0/must-revalidate, so retries and later <img> loads
- * revalidate instead of reusing the placeholder from HTTP cache.
+ * Reliability: fetch so the status is visible. The backend answers a
+ * retryable 503 (never a fake-success placeholder) while artwork is
+ * still fetching upstream; a non-OK response is NOT marked done and
+ * is retried a few times with a delay, because the real image usually
+ * lands in the backend cache moments later.
  */
 export function preloadImage(
   url: string | null | undefined,
@@ -85,7 +82,7 @@ export function preloadImage(
     .then(async (response) => {
       // Consume the body so the full response lands in HTTP cache.
       await response.blob().catch(() => undefined);
-      if (response.ok && !response.headers.has('x-image-placeholder')) {
+      if (response.ok) {
         preloadInFlight.delete(url);
         preloadAttempts.delete(url);
         preloaded.add(url);
@@ -180,130 +177,4 @@ export function youtubeThumbnailUrl(
   quality: YouTubeThumbnailQuality,
 ): string {
   return `${API_BASE_URL}/images/youtube/${encodeURIComponent(videoId)}/${quality}`;
-}
-
-/**
- * Idle viewport prefetch: while the browser is idle, warm the wash-size
- * backdrop of cards currently on screen, so a click is instant even
- * without a hover first (touch devices, fast clickers). Deliberately
- * conservative so it never competes with the page's own images:
- * - starts only after window load, inside requestIdleCallback;
- * - low-priority fetches, staggered, at most ~12 queued at a time;
- * - skipped entirely on Save-Data or 2g/slow-2g connections;
- * - only the wash variant (the transition/detail image), never posters.
- * Returns a cleanup function that stops observing the element.
- */
-const IDLE_PREFETCH_MAX_QUEUED = 12;
-const IDLE_PREFETCH_STAGGER_MS = 150;
-
-const idlePrefetchQueue: string[] = [];
-const idlePrefetchQueued = new Set<string>();
-let idlePrefetchScheduled = false;
-let idleObserver: IntersectionObserver | null = null;
-const idleObservedPaths = new WeakMap<Element, string>();
-
-function idlePrefetchAllowed(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  const connection = (
-    navigator as Navigator & {
-      connection?: { saveData?: boolean; effectiveType?: string };
-    }
-  ).connection;
-  if (connection?.saveData) {
-    return false;
-  }
-  const effectiveType = connection?.effectiveType;
-  return effectiveType !== '2g' && effectiveType !== 'slow-2g';
-}
-
-function scheduleIdlePrefetchDrain(): void {
-  if (idlePrefetchScheduled || idlePrefetchQueue.length === 0) {
-    return;
-  }
-  idlePrefetchScheduled = true;
-  const drainOne = () => {
-    idlePrefetchScheduled = false;
-    if (!idlePrefetchAllowed()) {
-      idlePrefetchQueue.length = 0;
-      idlePrefetchQueued.clear();
-      return;
-    }
-    const url = idlePrefetchQueue.shift();
-    if (!url) {
-      return;
-    }
-    idlePrefetchQueued.delete(url);
-    preloadImage(url, 'low');
-    if (idlePrefetchQueue.length > 0) {
-      idlePrefetchScheduled = true;
-      setTimeout(() => {
-        idlePrefetchScheduled = false;
-        scheduleIdlePrefetchDrain();
-      }, IDLE_PREFETCH_STAGGER_MS);
-    }
-  };
-  const runWhenIdle = () => {
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(drainOne, { timeout: 2000 });
-    } else {
-      setTimeout(drainOne, 200);
-    }
-  };
-  if (document.readyState === 'complete') {
-    runWhenIdle();
-  } else {
-    window.addEventListener('load', runWhenIdle, { once: true });
-  }
-}
-
-function enqueueIdlePrefetch(url: string): void {
-  if (
-    preloaded.has(url) ||
-    preloadInFlight.has(url) ||
-    idlePrefetchQueued.has(url) ||
-    idlePrefetchQueue.length >= IDLE_PREFETCH_MAX_QUEUED ||
-    !idlePrefetchAllowed()
-  ) {
-    return;
-  }
-  idlePrefetchQueue.push(url);
-  idlePrefetchQueued.add(url);
-  scheduleIdlePrefetchDrain();
-}
-
-export function observeIdleWashPrefetch(
-  element: Element | null,
-  backdropPath: string | null | undefined,
-): () => void {
-  const url = imageUrl(backdropPath, 'wash');
-  if (!element || !url || typeof window === 'undefined') {
-    return () => undefined;
-  }
-  if (!idleObserver) {
-    idleObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) {
-            continue;
-          }
-          const observedUrl = idleObservedPaths.get(entry.target);
-          if (observedUrl) {
-            enqueueIdlePrefetch(observedUrl);
-          }
-          idleObserver?.unobserve(entry.target);
-        }
-      },
-      // Slightly ahead of the viewport so cards about to scroll in are
-      // warmed too, without prefetching the whole grid.
-      { rootMargin: '200px' },
-    );
-  }
-  idleObservedPaths.set(element, url);
-  idleObserver.observe(element);
-  return () => {
-    idleObserver?.unobserve(element);
-    idleObservedPaths.delete(element);
-  };
 }

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { RetryingImage } from '@/components/retrying-image';
 import { imageUrl } from '@/lib/images';
 import type { ReactNode } from 'react';
 
@@ -43,11 +43,8 @@ export function SectionToneWrap({
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[26px] opacity-[0.38] [contain:paint]"
       >
         {backdropPath ? (
-          <Image
-            decoding="async"
+          <RetryingImage
             src={imageUrl(backdropPath, 'wash') ?? ''}
-            unoptimized
-            loading="lazy"
             alt=""
             fill
             sizes="(max-width: 1280px) 100vw, 1280px"

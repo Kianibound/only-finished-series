@@ -982,12 +982,12 @@ function ProfileContent() {
                   </div>
                 ) : watchlist.length > 0 ? (
                   <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {watchlist.map((item) => (
+                    {watchlist.map((item, itemIndex) => (
                       <div
                         key={item.tmdbId}
                         className="flex h-full flex-col gap-2"
                       >
-                        <SeriesLinkCard series={item} />
+                        <SeriesLinkCard series={item} eager={itemIndex < 3} />
                         <div className="mt-auto grid grid-cols-2 items-stretch gap-2">
                           <WatchedButton
                             tmdbId={item.tmdbId}
@@ -1050,11 +1050,12 @@ function ProfileContent() {
                 ) : watchedSeries.length > 0 ? (
                   <>
                     <div className="mt-4 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {watchedSeries.map((item) => (
+                      {watchedSeries.map((item, itemIndex) => (
                         <SeriesLinkCard
                           key={item.tmdbId}
                           series={item}
                           showBookmark={false}
+                          eager={itemIndex < 3}
                         />
                       ))}
                     </div>

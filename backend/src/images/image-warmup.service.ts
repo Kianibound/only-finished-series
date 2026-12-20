@@ -11,17 +11,17 @@ interface WarmupJob {
 }
 
 const WARMUP_CONCURRENCY = 3;
-const FORMATS: ImageFormat[] = ['avif', 'webp'];
+const FORMATS: ImageFormat[] = ['webp'];
 
 /**
  * Bounded startup cache warm-up for the images a first home-page view
  * needs most: featured backdrops (hero + washes) and the most popular
- * poster cards, in both negotiated formats. At most 116 variants:
- * 5 backdrops + 5 washes + 48 posters, ×2 formats.
+ * poster cards. At most 58 variants:
+ * 5 backdrops + 5 washes + 48 posters, WebP only.
  *
  * Warm-up runs in the background at low concurrency, skips anything
- * already disk-cached, ignores failures (the request path serves a
- * placeholder and retries), and obeys the same storage cap/eviction
+ * already disk-cached, ignores failures (the request path retries
+ * in the background), and obeys the same storage cap/eviction
  * as normal traffic. Disable with IMAGE_WARMUP=false.
  */
 @Injectable()
@@ -87,7 +87,7 @@ export class ImageWarmupService implements OnModuleInit {
 
       const queue = [...jobs.values()];
       let ready = 0;
-      let placeholders = 0;
+      let unavailable = 0;
       const workers = Array.from(
         { length: Math.min(WARMUP_CONCURRENCY, queue.length) },
         async () => {
@@ -102,20 +102,20 @@ export class ImageWarmupService implements OnModuleInit {
                 job.fileName,
                 job.format,
               );
-              if (image.placeholder) {
-                placeholders += 1;
+              if (image.unavailable) {
+                unavailable += 1;
               } else {
                 ready += 1;
               }
             } catch {
-              placeholders += 1;
+              unavailable += 1;
             }
           }
         },
       );
       await Promise.all(workers);
       this.logger.log(
-        `Image cache warm-up done: ${ready} ready, ${placeholders} placeholder/failed, ${jobs.size} total variants`,
+        `Image cache warm-up done: ${ready} ready, ${unavailable} unavailable/failed, ${jobs.size} total variants`,
       );
     } catch (error) {
       this.logger.warn(

@@ -21,6 +21,8 @@ interface RailProps {
   tone?: SectionTone;
   /** Wider cards (detail Similar: four across + a peek of the fifth). */
   wide?: boolean;
+  /** First N cards load posters eagerly (first rail on home). */
+  eagerFirst?: number;
 }
 
 export function Rail({
@@ -29,6 +31,7 @@ export function Rail({
   series,
   tone = 'plain',
   wide = false,
+  eagerFirst = 0,
 }: RailProps) {
   const router = useRouter();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -143,10 +146,11 @@ export function Rail({
           ref={scrollerRef}
           className="relative mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-0.5 pb-3.5 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {series.map((item) => (
+          {series.map((item, itemIndex) => (
             <SeriesLinkCard
               key={item.tmdbId}
               series={item}
+              eager={itemIndex < eagerFirst}
               className={
                 wide
                   ? 'w-[min(72vw,262px)] flex-none snap-start'

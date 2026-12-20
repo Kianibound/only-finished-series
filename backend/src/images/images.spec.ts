@@ -1,6 +1,13 @@
-import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import { UpstreamPriorityGate, createPlaceholderImage } from './images.service';
+import { describe, expect, it, vi } from 'vitest';
+import { ImagesController } from './images.controller';
+import {
+  DownloadDeadline,
+  FOREGROUND_DEADLINE_MS,
+  UPSTREAM_IDLE_TIMEOUT_MS,
+  UPSTREAM_TOTAL_TIMEOUT_MS,
+  UpstreamPriorityGate,
+  type ServedImage,
+} from './images.service';
 import {
   imagePresetPriority,
   isImagePreset,
@@ -57,24 +64,11 @@ describe('image proxy validation', () => {
     expect(isYouTubeThumbnailQuality('')).toBe(false);
   });
 
-  it('negotiates AVIF only when advertised', () => {
-    expect(negotiateFormat('image/avif,image/webp,*/*')).toBe('avif');
+  it('always serves WebP regardless of Accept', () => {
+    expect(negotiateFormat('*/*')).toBe('webp');
+    expect(negotiateFormat('image/avif,image/webp,*/*')).toBe('webp');
     expect(negotiateFormat('image/webp,*/*')).toBe('webp');
     expect(negotiateFormat(undefined)).toBe('webp');
-  });
-
-  it('generates a placeholder at the requested aspect and format', async () => {
-    const webp = await createPlaceholderImage(342, 513, 'webp');
-    const webpMetadata = await sharp(webp).metadata();
-    expect(webpMetadata.format).toBe('webp');
-    expect(webpMetadata.width).toBe(342);
-    expect(webpMetadata.height).toBe(513);
-
-    const avif = await createPlaceholderImage(640, 360, 'avif');
-    const avifMetadata = await sharp(avif).metadata();
-    expect(avifMetadata.format).toBe('heif');
-    expect(avifMetadata.width).toBe(640);
-    expect(avifMetadata.height).toBe(360);
   });
 });
 
@@ -119,5 +113,138 @@ describe('upstream fetch priority', () => {
     gate.release();
     await second;
     expect(order).toEqual(['first', 'second']);
+  });
+});
+
+describe('image timeouts', () => {
+  it('uses idle/total/foreground limits that fit a slow link', () => {
+    expect(UPSTREAM_IDLE_TIMEOUT_MS).toBe(8_000);
+    expect(UPSTREAM_TOTAL_TIMEOUT_MS).toBe(30_000);
+    expect(FOREGROUND_DEADLINE_MS).toBe(15_000);
+  });
+
+  it('lets a slow-but-progressing download complete', () => {
+    vi.useFakeTimers();
+    try {
+      const onTimeout = vi.fn();
+      const deadline = new DownloadDeadline(8_000, 30_000, onTimeout);
+      // Bytes every 5s: idle window never expires, total not reached.
+      for (let elapsed = 0; elapsed < 25_000; elapsed += 5_000) {
+        vi.advanceTimersByTime(5_000);
+        deadline.activity();
+      }
+      expect(onTimeout).not.toHaveBeenCalled();
+      deadline.clear();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('aborts a stalled download after the idle timeout', () => {
+    vi.useFakeTimers();
+    try {
+      const onTimeout = vi.fn();
+      const deadline = new DownloadDeadline(8_000, 30_000, onTimeout);
+      vi.advanceTimersByTime(8_000);
+      expect(onTimeout).toHaveBeenCalledWith('idle');
+      deadline.clear();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('caps even a progressing download at the total timeout', () => {
+    vi.useFakeTimers();
+    try {
+      const onTimeout = vi.fn();
+      const deadline = new DownloadDeadline(8_000, 30_000, onTimeout);
+      for (let elapsed = 0; elapsed < 30_000; elapsed += 5_000) {
+        vi.advanceTimersByTime(5_000);
+        deadline.activity();
+      }
+      expect(onTimeout).toHaveBeenCalledWith('total');
+      deadline.clear();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('image controller responses', () => {
+  function fakeResponse() {
+    const headers = new Map<string, string>();
+    const response = {
+      headers,
+      statusCode: 0,
+      body: undefined as Buffer | undefined,
+      setHeader(name: string, value: string) {
+        headers.set(name, value);
+      },
+      status(code: number) {
+        response.statusCode = code;
+        return response;
+      },
+      end(body?: Buffer) {
+        response.body = body;
+      },
+    };
+    return response;
+  }
+
+  function controllerWith(image: ServedImage) {
+    return new ImagesController({
+      getImage: async () => image,
+      getYouTubeThumbnail: async () => image,
+    } as never);
+  }
+
+  it('answers 503 with Retry-After, never a 200 placeholder', async () => {
+    const controller = controllerWith({
+      body: Buffer.alloc(0),
+      contentType: 'image/webp',
+      etag: '"x"',
+      unavailable: true,
+      cacheControl: 'no-store',
+      serverTiming: 'cache;desc=MISS',
+    });
+    const response = fakeResponse();
+    await controller.getImage(
+      'wash',
+      'abc.jpg',
+      'image/avif,image/webp,*/*',
+      undefined,
+      response as never,
+    );
+    expect(response.statusCode).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('2');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe(
+      'cross-origin',
+    );
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(response.body).toBeUndefined();
+  });
+
+  it('serves WebP with Server-Timing and no Vary on success', async () => {
+    const controller = controllerWith({
+      body: Buffer.from('webp-bytes'),
+      contentType: 'image/webp',
+      etag: '"x"',
+      unavailable: false,
+      cacheControl: 'public, max-age=31536000, immutable',
+      serverTiming: 'cache;desc=HIT',
+    });
+    const response = fakeResponse();
+    await controller.getImage(
+      'wash',
+      'abc.jpg',
+      '*/*',
+      undefined,
+      response as never,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/webp');
+    expect(response.headers.get('Server-Timing')).toBe('cache;desc=HIT');
+    expect(response.headers.has('Vary')).toBe(false);
   });
 });

@@ -80,22 +80,24 @@ export class ImagesController {
     // which blocks the frontend (different origin) from embedding
     // these images. They are public artwork, so allow embedding.
     response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    // Public artwork: allow cross-origin fetch so the frontend intent
-    // preload can read X-Image-Placeholder and avoid treating a
-    // placeholder response as a warmed cache entry.
     response.setHeader('Access-Control-Allow-Origin', '*');
-    response.setHeader('Access-Control-Expose-Headers', 'X-Image-Placeholder');
-    if (image.placeholder) {
-      response.setHeader('X-Image-Placeholder', '1');
+    response.setHeader('Access-Control-Expose-Headers', 'Server-Timing');
+    response.setHeader('Server-Timing', image.serverTiming);
+
+    if (image.unavailable) {
+      // Never a fake 200: the frontend must see an error so its retry
+      // logic runs and the real image replaces the skeleton once the
+      // background fetch lands it in cache.
+      response.setHeader('Retry-After', '2');
+      response.setHeader('Cache-Control', 'no-store');
+      response.status(HttpStatus.SERVICE_UNAVAILABLE).end();
+      return;
     }
-    // Real artwork is immutable and cached forever. A generated
-    // placeholder must revalidate on every load so the next view picks
-    // up the real image as soon as the background retry lands it.
+
     response.setHeader('Cache-Control', image.cacheControl);
     response.setHeader('ETag', image.etag);
-    response.setHeader('Vary', 'Accept');
 
-    if (!image.placeholder && ifNoneMatch === image.etag) {
+    if (ifNoneMatch === image.etag) {
       response.status(HttpStatus.NOT_MODIFIED).end();
       return;
     }

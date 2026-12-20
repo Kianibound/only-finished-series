@@ -2,14 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { MouseEvent } from 'react';
 import { PosterCard } from '@/components/poster-card';
-import {
-  observeIdleWashPrefetch,
-  preloadSeriesArtwork,
-  seriesArtworkPreloadProps,
-} from '@/lib/images';
+import { preloadSeriesArtwork, seriesArtworkPreloadProps } from '@/lib/images';
 import {
   navigateWithTransition,
   transitionOrigin,
@@ -21,23 +17,19 @@ interface SeriesLinkCardProps {
   series: SeriesSummary;
   className?: string;
   showBookmark?: boolean;
+  /** First-screen cards: load the poster eagerly instead of lazy. */
+  eager?: boolean;
 }
 
 export function SeriesLinkCard({
   series,
   className = '',
   showBookmark = true,
+  eager = false,
 }: SeriesLinkCardProps) {
   const router = useRouter();
   const linkRef = useRef<HTMLAnchorElement>(null);
 
-  // While the browser is idle, warm this card's transition/detail wash
-  // image once the card is on screen, so clicks are instant even
-  // without a hover first. No-op on Save-Data / 2g (see lib/images).
-  useEffect(
-    () => observeIdleWashPrefetch(linkRef.current, series.backdropPath),
-    [series.backdropPath],
-  );
   const href = `/series/${buildSeriesSlugFromSeries(
     series.originalTitle,
     series.title,
@@ -77,7 +69,7 @@ export function SeriesLinkCard({
       {...seriesArtworkPreloadProps(series)}
       className={`block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
     >
-      <PosterCard series={series} showBookmark={showBookmark} />
+      <PosterCard series={series} showBookmark={showBookmark} eager={eager} />
     </Link>
   );
 }

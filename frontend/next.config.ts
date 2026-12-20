@@ -16,23 +16,10 @@ const nextConfig: NextConfig = {
     // Long optimizer cache for the images it still handles.
     minimumCacheTTL: 2592000, // 30 days, in seconds
     // TMDB imagery and YouTube thumbnails are served pre-optimized
-    // (WebP/AVIF, exact preset sizes) by our backend image proxy, so
+    // (WebP, exact preset sizes) by our backend image proxy, so
     // next/image is used with `unoptimized` for those and the optimizer
     // only handles local assets. See docs/images.md.
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: [
-      {
-        // Backend image proxy (dev + production API host). Images are
-        // requested unoptimized; this pattern only whitelists the host.
-        protocol: 'http',
-        hostname: 'localhost',
-      },
-      {
-        protocol: 'https',
-        hostname: '**',
-        pathname: '/images/**',
-      },
-    ],
   },
   turbopack: {
     root: resolve(__dirname),

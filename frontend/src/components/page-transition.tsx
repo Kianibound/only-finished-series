@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image';
 import { imageUrl, waitForImageDecode } from '@/lib/images';
+import { useRetryingImageSrc } from '@/components/retrying-image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -27,6 +27,7 @@ export function PageTransition() {
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>('idle');
   const [request, setRequest] = useState<PageTransitionRequest | null>(null);
+  const [irisStarted, setIrisStarted] = useState(false);
   const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const phaseRef = useRef<Phase>('idle');
   const startPathRef = useRef<string | null>(null);
@@ -65,6 +66,7 @@ export function PageTransition() {
       clearTimers();
       startPathRef.current = pathname;
       setRequest(detail);
+      setIrisStarted(false);
       setPhaseBoth('playing');
       document.body.style.overflow = 'hidden';
 
@@ -82,12 +84,22 @@ export function PageTransition() {
         timersRef.current.push(setTimeout(resolve, navigateAt));
       });
       // Wash preset (780px): identical URL to the detail banner and to
-      // the hover/idle preload, so this is normally a cache hit. The
+      // the hover preload, so this is normally a cache hit. The
       // 1280px backdrop was too heavy for a ~1s reveal and often
       // arrived after the transition had already ended.
       const backdropDecoded = waitForImageDecode(
         imageUrl(detail.backdropPath, 'wash'),
         navigateAt + 700,
+      );
+      // Iris waits for the wash image (decoded) or 400ms, whichever
+      // first: dark background + title show immediately, the image
+      // fades in when it lands instead of popping in late.
+      void waitForImageDecode(imageUrl(detail.backdropPath, 'wash'), 400).then(
+        () => {
+          if (phaseRef.current === 'playing') {
+            setIrisStarted(true);
+          }
+        },
       );
       void Promise.all([animationDone, backdropDecoded]).then(() => {
         if (phaseRef.current === 'playing') {
@@ -122,11 +134,13 @@ export function PageTransition() {
 
   useEffect(() => clearTimers, [clearTimers]);
 
+  const backdropUrl = imageUrl(request?.backdropPath, 'wash') ?? '/hero.jpg';
+  const backdropRetry = useRetryingImageSrc(backdropUrl);
+
   if (phase === 'idle' || request === null) {
     return null;
   }
 
-  const backdropUrl = imageUrl(request.backdropPath, 'wash') ?? '/hero.jpg';
   const style = {
     '--ox': `${request.originX}%`,
     '--oy': `${request.originY}%`,
@@ -138,21 +152,24 @@ export function PageTransition() {
       style={style}
       className={`fixed inset-0 z-[200] overflow-hidden bg-[#0e1110] ${
         phase === 'playing' || phase === 'arrived' ? 'pt-play' : ''
-      } ${phase === 'arrived' ? 'pt-arrived' : ''} ${
-        phase === 'leaving' ? 'pt-leaving pointer-events-none' : ''
-      }`}
+      } ${irisStarted || phase === 'arrived' ? 'pt-iris' : ''} ${
+        phase === 'arrived' ? 'pt-arrived' : ''
+      } ${phase === 'leaving' ? 'pt-leaving pointer-events-none' : ''}`}
     >
-      <Image
-        decoding="async"
-        src={backdropUrl}
-        alt=""
-        fill
-        priority
-        fetchPriority="high"
-        unoptimized
-        sizes="100vw"
-        className="pt-img object-cover object-[center_30%]"
-      />
+      {!backdropRetry.failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          decoding="async"
+          src={backdropRetry.retrySrc}
+          alt=""
+          fetchPriority="high"
+          onLoad={backdropRetry.onLoad}
+          onError={backdropRetry.onError}
+          className={`pt-img absolute inset-0 h-full w-full object-cover object-[center_30%] ${
+            backdropRetry.loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      ) : null}
       <div className="pt-dim pointer-events-none absolute inset-0" />
       <div
         className="pt-ring pointer-events-none absolute h-[26px] w-[26px] rounded-full border-2 border-emerald-400/85 opacity-0 shadow-[0_0_34px_rgba(184,205,194,0.55),inset_0_0_18px_rgba(184,205,194,0.35)]"

@@ -26,7 +26,8 @@ export const IMAGE_PRESETS = {
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;
 
-export type ImageFormat = 'avif' | 'webp';
+/** Single served format: see negotiateFormat. */
+export type ImageFormat = 'webp';
 
 /**
  * Upstream fetch priority. Wash/backdrop/poster-lg are the images a
@@ -94,7 +95,13 @@ export function isYouTubeThumbnailQuality(
   );
 }
 
-/** AVIF when the browser advertises it, WebP otherwise. */
+/**
+ * Always WebP, regardless of Accept. Serving AVIF to <img> requests and
+ * WebP to fetch() preloads split both the browser and disk caches, so
+ * preloads warmed a variant the page never used and every image was
+ * downloaded/encoded twice. One format removes that whole class.
+ */
 export function negotiateFormat(acceptHeader: string | undefined): ImageFormat {
-  return acceptHeader?.includes('image/avif') ? 'avif' : 'webp';
+  void acceptHeader;
+  return 'webp';
 }
