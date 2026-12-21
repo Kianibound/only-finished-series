@@ -173,6 +173,7 @@ model User {
   recaps         Recap[]
   watchGoals     WatchGoal[]
   userBadges     UserBadge[]
+  auditLogs      AuditLog[]
 }
 
 model OAuthAccount {
@@ -189,11 +190,12 @@ model OAuthAccount {
 }
 
 model OAuthState {
-  id        Int           @id @default(autoincrement())
-  state     String        @unique
-  provider  OAuthProvider
-  expiresAt DateTime
-  createdAt DateTime      @default(now())
+  id           Int           @id @default(autoincrement())
+  state        String        @unique
+  provider     OAuthProvider
+  codeVerifier String?
+  expiresAt    DateTime
+  createdAt    DateTime      @default(now())
 }
 
 model RefreshToken {
@@ -434,4 +436,18 @@ model SeriesSuggestion {
   @@index([status])
   @@index([nameNormalized])
   @@map("series_suggestions")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   Int?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }

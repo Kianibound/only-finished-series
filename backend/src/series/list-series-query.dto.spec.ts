@@ -84,4 +84,13 @@ describe('ListSeriesQueryDto', () => {
     expect(dto.genre).toEqual(['drama', 'crime']);
     expect(dto.network).toEqual(['amc']);
   });
+  it('rejects an oversized search query and page number', async () => {
+    const longQuery = await parseQuery({ q: 'x'.repeat(201) });
+    const hugePage = await parseQuery({ page: '10001' });
+    const ok = await parseQuery({ q: 'dark', page: '3' });
+
+    expect(longQuery.errors.length).toBeGreaterThan(0);
+    expect(hugePage.errors.length).toBeGreaterThan(0);
+    expect(ok.errors).toHaveLength(0);
+  });
 });

@@ -12,8 +12,13 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type { UserProfile } from '../users/users.types';
 import { PuzzlesService } from '../puzzles/puzzles.service';
-import { clearAuthCookies, setAuthCookies } from './auth.cookies';
-import { REFRESH_TOKEN_COOKIE } from './auth.constants';
+import {
+  clearAuthCookies,
+  clearOAuthStateCookie,
+  setAuthCookies,
+  setOAuthStateCookie,
+} from './auth.cookies';
+import { OAUTH_STATE_COOKIE, REFRESH_TOKEN_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
 import type { CookieRequest } from './auth.types';
 import { LoginDto } from './dto/login.dto';
@@ -47,20 +52,27 @@ export class AuthController {
   }
 
   @Post('google')
-  async google(): Promise<{ url: string }> {
-    return { url: await this.oauthService.getAuthorizationUrl('GOOGLE') };
+  async google(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ url: string }> {
+    const start = await this.oauthService.getAuthorizationUrl('GOOGLE');
+    setOAuthStateCookie(response, start.state);
+    return { url: start.url };
   }
 
   @Post('google/callback')
   async googleCallback(
     @Body() dto: OAuthCallbackDto,
+    @Req() request: CookieRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: UserProfile }> {
     const session = await this.oauthService.handleCallback(
       'GOOGLE',
       dto.code,
       dto.state,
+      request.cookies[OAUTH_STATE_COOKIE],
     );
+    clearOAuthStateCookie(response);
     setAuthCookies(response, session);
     await this.puzzlesService.claimGuestAttempts(
       session.user.id,
@@ -71,20 +83,27 @@ export class AuthController {
   }
 
   @Post('github')
-  async github(): Promise<{ url: string }> {
-    return { url: await this.oauthService.getAuthorizationUrl('GITHUB') };
+  async github(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ url: string }> {
+    const start = await this.oauthService.getAuthorizationUrl('GITHUB');
+    setOAuthStateCookie(response, start.state);
+    return { url: start.url };
   }
 
   @Post('github/callback')
   async githubCallback(
     @Body() dto: OAuthCallbackDto,
+    @Req() request: CookieRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: UserProfile }> {
     const session = await this.oauthService.handleCallback(
       'GITHUB',
       dto.code,
       dto.state,
+      request.cookies[OAUTH_STATE_COOKIE],
     );
+    clearOAuthStateCookie(response);
     setAuthCookies(response, session);
     await this.puzzlesService.claimGuestAttempts(
       session.user.id,

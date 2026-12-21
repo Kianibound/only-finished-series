@@ -5,12 +5,12 @@ import {
 } from '@nestjs/common';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import type { User } from '../generated/prisma/client';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import {
   ANONYMOUS_AVATAR,
-  AVATAR_MIME_TYPES,
   isStarterAvatar,
   MAX_AVATAR_BYTES,
   randomStarterAvatar,
@@ -209,27 +209,71 @@ export class UsersService {
       throw new BadRequestException('No image uploaded');
     }
 
-    if (!(AVATAR_MIME_TYPES as readonly string[]).includes(file.mimetype)) {
-      throw new BadRequestException('Unsupported image type');
-    }
-
     if (file.size > MAX_AVATAR_BYTES) {
       throw new BadRequestException('Image is too large');
     }
 
+    // Never trust the declared mimetype: read the real format from
+    // the file bytes, then re-encode. Re-encoding also strips EXIF
+    // (including GPS location) and any appended non-image payload.
+    const { buffer, mime } = await this.reencodeAvatar(file.buffer);
+
     const directory = join(uploadRoot(), 'avatars');
     await mkdir(directory, { recursive: true });
-    await writeFile(avatarFilePath(userId), file.buffer);
+    await writeFile(avatarFilePath(userId), buffer);
 
     await this.prisma.user.update({
       where: { id: userId },
       data: {
         avatarSource: 'upload',
-        avatarUploadMime: file.mimetype,
+        avatarUploadMime: mime,
       },
     });
 
     return this.getProfile(userId);
+  }
+
+  private async reencodeAvatar(
+    input: Buffer,
+  ): Promise<{ buffer: Buffer; mime: string }> {
+    // ~25 megapixels is far beyond any avatar need and bounds the
+    // memory a decompression-bomb image can force us to allocate.
+    const image = sharp(input, { limitInputPixels: 25_000_000 });
+
+    let format: string | undefined;
+    try {
+      format = (await image.metadata()).format;
+    } catch {
+      throw new BadRequestException('Unsupported image type');
+    }
+
+    try {
+      // rotate() applies EXIF orientation before metadata is dropped.
+      const pipeline = image.rotate();
+
+      switch (format) {
+        case 'png':
+          return { buffer: await pipeline.png().toBuffer(), mime: 'image/png' };
+        case 'jpeg':
+          return {
+            buffer: await pipeline.jpeg({ quality: 90 }).toBuffer(),
+            mime: 'image/jpeg',
+          };
+        case 'webp':
+          return {
+            buffer: await pipeline.webp({ quality: 90 }).toBuffer(),
+            mime: 'image/webp',
+          };
+        default:
+          throw new BadRequestException('Unsupported image type');
+      }
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
+      throw new BadRequestException('Unsupported image type');
+    }
   }
 
   async resolveAvatar(

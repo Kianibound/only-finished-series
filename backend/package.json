@@ -4,6 +4,10 @@
   "description": "NestJS API for the Finished Series reference site.",
   "private": true,
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.9.0",
+    "npm": ">=10"
+  },
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"prisma.config.ts\" \"vitest.config.mts\" eslint.config.mjs",

@@ -21,6 +21,16 @@ const DEFAULT_REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 const ADMIN_REMEMBER_REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 const ADMIN_SHORT_REFRESH_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 const GENERIC_LOGIN_ERROR = 'Invalid email or password';
+const GENERIC_REGISTER_ERROR =
+  'Registration could not be completed. If you already have an account, please sign in.';
+
+/**
+ * A real argon2 hash of a throwaway password. Login verifies against
+ * this when the email is unknown (or has no password), so response
+ * timing does not reveal whether an account exists.
+ */
+const DUMMY_PASSWORD_HASH =
+  '$argon2id$v=19$m=65536,t=3,p=4$5j0ungqvJYu7IbiTprFDKQ$tCH4pZE4AKxEWTnguwWI5pVMrsN4PtGWRmQXJhYeG44';
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -43,13 +53,16 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<AuthSession> {
     const email = this.normalizeEmail(dto.email);
+
+    // Hash first, always: an existing email must take the same time
+    // and get the same generic error as any other failed attempt, so
+    // register cannot be used to enumerate accounts.
+    const passwordHash = await this.hashPassword(dto.password);
     const existing = await this.usersService.findForAuth(email);
 
     if (existing) {
-      throw new ConflictException('Email is already registered');
+      throw new ConflictException(GENERIC_REGISTER_ERROR);
     }
-
-    const passwordHash = await this.hashPassword(dto.password);
 
     try {
       const user = await this.usersService.create({
@@ -61,7 +74,7 @@ export class AuthService {
       return this.createSession(user);
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        throw new ConflictException('Email is already registered');
+        throw new ConflictException(GENERIC_REGISTER_ERROR);
       }
 
       throw error;
@@ -73,12 +86,13 @@ export class AuthService {
       this.normalizeEmail(dto.email),
     );
 
-    if (
-      !user ||
-      user.passwordHash === null ||
-      !(await this.verifyPassword(user.passwordHash, dto.password))
-    ) {
-      throw new UnauthorizedException('Invalid email or password');
+    const passwordMatches = await this.verifyPassword(
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+      dto.password,
+    );
+
+    if (!user || user.passwordHash === null || !passwordMatches) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
 
     return this.createSession({
@@ -108,12 +122,16 @@ export class AuthService {
     }
 
     const user = await this.usersService.findForAuth(email);
+    const passwordMatches = await this.verifyPassword(
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+      dto.password,
+    );
 
     if (
       !user ||
       user.passwordHash === null ||
       user.role !== 'ADMIN' ||
-      !(await this.verifyPassword(user.passwordHash, dto.password))
+      !passwordMatches
     ) {
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
@@ -141,18 +159,32 @@ export class AuthService {
       include: { user: true },
     });
 
-    if (
-      !storedToken ||
-      storedToken.revokedAt !== null ||
-      storedToken.expiresAt.getTime() <= Date.now()
-    ) {
+    if (!storedToken) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: storedToken.id },
+    if (storedToken.revokedAt !== null) {
+      // Reuse of an already-rotated/revoked token is a strong signal
+      // the token was stolen: revoke every session of this user.
+      await this.revokeAllRefreshTokens(storedToken.userId);
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    if (storedToken.expiresAt.getTime() <= Date.now()) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // Conditional revoke: if a concurrent request rotated this token
+    // first, this update matches nothing and we treat it as reuse.
+    const rotated = await this.prisma.refreshToken.updateMany({
+      where: { id: storedToken.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+
+    if (rotated.count === 0) {
+      await this.revokeAllRefreshTokens(storedToken.userId);
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
 
     return this.createSession({
       id: storedToken.user.id,
@@ -160,6 +192,13 @@ export class AuthService {
       name: storedToken.user.name,
       role: storedToken.user.role,
       createdAt: storedToken.user.createdAt,
+    });
+  }
+
+  private async revokeAllRefreshTokens(userId: number): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
   }
 

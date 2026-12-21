@@ -100,7 +100,7 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('rejects a duplicate email on register', async () => {
+  it('rejects a duplicate email on register with a generic error', async () => {
     findForAuth.mockResolvedValue(user);
 
     await expect(
@@ -110,6 +110,31 @@ describe('AuthService', () => {
         name: 'Reader',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('does not confirm the email exists in the register error', async () => {
+    findForAuth.mockResolvedValue(user);
+
+    await expect(
+      service.register({
+        email: user.email,
+        password: 'long-enough-password',
+        name: 'Reader',
+      }),
+    ).rejects.toMatchObject({
+      message: expect.not.stringContaining('already registered'),
+    });
+  });
+
+  it('rejects login for an unknown email with the generic error', async () => {
+    findForAuth.mockResolvedValue(null);
+
+    await expect(
+      service.login({
+        email: 'nobody@example.com',
+        password: 'long-enough-password',
+      }),
+    ).rejects.toMatchObject({ message: 'Invalid email or password' });
   });
 
   it('rejects a wrong password on login', async () => {
@@ -146,6 +171,46 @@ describe('AuthService', () => {
     await expect(service.refresh('invalid-token')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
+  });
+
+  it('revokes every session when a revoked refresh token is reused', async () => {
+    refreshTokenFindUnique.mockResolvedValue({
+      id: 5,
+      userId: user.id,
+      revokedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      user,
+    });
+    refreshTokenUpdateMany.mockResolvedValue({ count: 3 });
+
+    await expect(service.refresh('stolen-token')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(refreshTokenCreate).not.toHaveBeenCalled();
+  });
+
+  it('rotates a valid refresh token exactly once', async () => {
+    refreshTokenFindUnique.mockResolvedValue({
+      id: 5,
+      userId: user.id,
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user,
+    });
+    refreshTokenUpdateMany.mockResolvedValue({ count: 1 });
+    refreshTokenCreate.mockResolvedValue({});
+
+    const session = await service.refresh('valid-token');
+
+    expect(session.refreshToken).toBeTruthy();
+    expect(refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { id: 5, revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
   });
 
   it('creates a refresh token on successful login', async () => {

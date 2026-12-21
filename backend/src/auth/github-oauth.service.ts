@@ -43,19 +43,24 @@ export class GitHubOAuthService implements OAuthProviderService {
     this.getConfig();
   }
 
-  buildAuthorizationUrl(state: string): string {
+  buildAuthorizationUrl(state: string, codeChallenge: string): string {
     const config = this.getConfig();
     const params = new URLSearchParams({
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
       scope: 'read:user user:email',
       state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
     });
 
     return `${AUTHORIZE_URL}?${params.toString()}`;
   }
 
-  async exchangeCode(code: string): Promise<OAuthProfile> {
+  async exchangeCode(
+    code: string,
+    codeVerifier: string,
+  ): Promise<OAuthProfile> {
     const config = this.getConfig();
 
     try {
@@ -70,6 +75,7 @@ export class GitHubOAuthService implements OAuthProviderService {
           client_id: config.clientId,
           client_secret: config.clientSecret,
           redirect_uri: config.redirectUri,
+          code_verifier: codeVerifier,
         }),
       });
 

@@ -51,14 +51,14 @@ describe('OAuthService', () => {
   const createSessionForUser = vi.fn();
   const google = {
     assertConfigured: vi.fn(),
-    buildAuthorizationUrl: vi.fn<(state: string) => string>(
+    buildAuthorizationUrl: vi.fn<(state: string, challenge: string) => string>(
       () => 'https://google.example/auth',
     ),
     exchangeCode: vi.fn(),
   };
   const github = {
     assertConfigured: vi.fn(),
-    buildAuthorizationUrl: vi.fn<(state: string) => string>(
+    buildAuthorizationUrl: vi.fn<(state: string, challenge: string) => string>(
       () => 'https://github.example/auth',
     ),
     exchangeCode: vi.fn(),
@@ -106,14 +106,15 @@ describe('OAuthService', () => {
     stateFindUnique.mockResolvedValue({
       id: 1,
       provider,
+      codeVerifier: 'verifier-123',
       expiresAt: new Date(Date.now() + 60_000),
     });
   }
 
   it('creates a state and returns the provider authorization URL', async () => {
-    const url = await service.getAuthorizationUrl('GOOGLE');
+    const start = await service.getAuthorizationUrl('GOOGLE');
 
-    expect(url).toBe('https://google.example/auth');
+    expect(start.url).toBe('https://google.example/auth');
     expect(google.assertConfigured).toHaveBeenCalled();
     expect(stateDeleteMany).toHaveBeenCalledTimes(1);
     expect(stateCreate).toHaveBeenCalledTimes(1);
@@ -122,14 +123,49 @@ describe('OAuthService', () => {
     const state = google.buildAuthorizationUrl.mock.calls[0]?.[0];
 
     expect(created).toMatchObject({ provider: 'GOOGLE', state });
+    expect(start.state).toBe(state);
     expect(created.expiresAt.getTime()).toBeGreaterThan(Date.now());
+
+    // PKCE: a verifier is stored and only its S256 challenge is sent.
+    expect(typeof created.codeVerifier).toBe('string');
+    expect(created.codeVerifier.length).toBeGreaterThanOrEqual(43);
+    const challenge = google.buildAuthorizationUrl.mock.calls[0]?.[1];
+    const { createHash } = await import('node:crypto');
+    expect(challenge).toBe(
+      createHash('sha256').update(created.codeVerifier).digest('base64url'),
+    );
+  });
+
+  it('rejects a callback whose state cookie does not match (login CSRF)', async () => {
+    storedState();
+
+    await expect(
+      service.handleCallback('GOOGLE', 'code', 'state', 'other-state'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.handleCallback('GOOGLE', 'code', 'state', undefined),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(google.exchangeCode).not.toHaveBeenCalled();
+  });
+
+  it('passes the stored PKCE verifier to the code exchange', async () => {
+    storedState();
+    google.exchangeCode.mockResolvedValue(profile);
+    accountFindUnique.mockResolvedValue({
+      user,
+      photoUrl: profile.photoUrl,
+    });
+
+    await service.handleCallback('GOOGLE', 'code', 'state', 'state');
+
+    expect(google.exchangeCode).toHaveBeenCalledWith('code', 'verifier-123');
   });
 
   it('rejects a state that belongs to another provider', async () => {
     storedState('GITHUB');
 
     await expect(
-      service.handleCallback('GOOGLE', 'code', 'state'),
+      service.handleCallback('GOOGLE', 'code', 'state', 'state'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(google.exchangeCode).not.toHaveBeenCalled();
   });
@@ -142,7 +178,7 @@ describe('OAuthService', () => {
     });
 
     await expect(
-      service.handleCallback('GOOGLE', 'code', 'state'),
+      service.handleCallback('GOOGLE', 'code', 'state', 'state'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(google.exchangeCode).not.toHaveBeenCalled();
   });
@@ -155,7 +191,12 @@ describe('OAuthService', () => {
       photoUrl: profile.photoUrl,
     });
 
-    const result = await service.handleCallback('GOOGLE', 'code', 'state');
+    const result = await service.handleCallback(
+      'GOOGLE',
+      'code',
+      'state',
+      'state',
+    );
 
     expect(stateDelete).toHaveBeenCalledWith({ where: { id: 1 } });
     expect(result).toBe(session);
@@ -173,7 +214,7 @@ describe('OAuthService', () => {
     });
     accountUpdate.mockResolvedValue({});
 
-    await service.handleCallback('GOOGLE', 'code', 'state');
+    await service.handleCallback('GOOGLE', 'code', 'state', 'state');
 
     expect(accountUpdate).toHaveBeenCalledWith({
       where: {
@@ -193,7 +234,12 @@ describe('OAuthService', () => {
     userFindUnique.mockResolvedValue(user);
     accountCreate.mockResolvedValue({});
 
-    const result = await service.handleCallback('GOOGLE', 'code', 'state');
+    const result = await service.handleCallback(
+      'GOOGLE',
+      'code',
+      'state',
+      'state',
+    );
 
     expect(accountCreate).toHaveBeenCalledWith({
       data: {
@@ -214,7 +260,12 @@ describe('OAuthService', () => {
     userFindUnique.mockResolvedValue(null);
     userCreate.mockResolvedValue(user);
 
-    const result = await service.handleCallback('GOOGLE', 'code', 'state');
+    const result = await service.handleCallback(
+      'GOOGLE',
+      'code',
+      'state',
+      'state',
+    );
 
     expect(userCreate).toHaveBeenCalledWith({
       data: {
@@ -250,7 +301,7 @@ describe('OAuthService', () => {
     });
 
     await expect(
-      service.handleCallback('GOOGLE', 'code', 'state'),
+      service.handleCallback('GOOGLE', 'code', 'state', 'state'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(userCreate).not.toHaveBeenCalled();
   });

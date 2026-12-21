@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import type { TransformFnParams } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsIn,
   IsInt,
@@ -9,6 +10,7 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -58,19 +60,24 @@ export class ListSeriesQueryDto {
   @Transform(({ value }: TransformFnParams) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @MaxLength(200)
   q?: string;
 
   @IsOptional()
   @Transform(toSlugArray)
   @IsArray()
+  @ArrayMaxSize(20)
   @IsString({ each: true })
+  @MaxLength(100, { each: true })
   @Matches(SLUG_PATTERN, { each: true })
   genre?: string[];
 
   @IsOptional()
   @Transform(toSlugArray)
   @IsArray()
+  @ArrayMaxSize(20)
   @IsString({ each: true })
+  @MaxLength(100, { each: true })
   @Matches(SLUG_PATTERN, { each: true })
   network?: string[];
 
@@ -100,12 +107,14 @@ export class ListSeriesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(10_000_000)
   minVotes?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(10_000_000)
   maxVotes?: number;
 
   @IsOptional()
@@ -116,6 +125,7 @@ export class ListSeriesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(10_000)
   page?: number;
 
   @IsOptional()

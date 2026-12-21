@@ -7,7 +7,7 @@ import {
   Param,
   Res,
 } from '@nestjs/common';
-import { SkipThrottle } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ImagesService, type ServedImage } from './images.service';
 import {
@@ -22,13 +22,17 @@ import {
  * Serves optimized TMDB and YouTube thumbnail images through our API
  * (see ImagesService).
  *
- * @SkipThrottle: a single home-page view legitimately requests dozens
- * of images; counting them against the 300/min API limit would break
- * image loading for real users. Abuse is bounded instead by the preset,
- * file-name, video-id, and quality allowlists, the upstream concurrency
- * cap, and the disk cache.
+ * A single home-page view legitimately requests dozens of images
+ * (hero + rails of posters, then detail banners/cast), and fast
+ * browsing can reach a few hundred in a minute, so images get their
+ * own generous limit instead of the 300/min API limit: 1200/min per
+ * IP is ~20 images/second sustained, far above real browsing, while
+ * still bounding scripted cache/bandwidth abuse. Abuse is further
+ * bounded by the preset, file-name, video-id, and quality
+ * allowlists, the upstream concurrency cap, and the disk cache.
+ * Revisit the number (and put a CDN in front) at deploy time.
  */
-@SkipThrottle()
+@Throttle({ default: { limit: 1200, ttl: 60_000 } })
 @Controller('images')
 export class ImagesController {
   constructor(private readonly imagesService: ImagesService) {}

@@ -9,7 +9,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AccessTokenPayload } from '../auth/auth.types';
 import { AdminGuard } from '../auth/guards/admin.guard';
+import { AuditLogService } from '../common/audit-log.service';
 import { ListAdminSuggestionsQueryDto } from './dto/list-admin-suggestions-query.dto';
 import { SuggestionsService } from './suggestions.service';
 import type { AdminSuggestionsResponse } from './suggestions.types';
@@ -17,7 +20,10 @@ import type { AdminSuggestionsResponse } from './suggestions.types';
 @Controller('admin/suggestions')
 @UseGuards(AdminGuard)
 export class SuggestionsAdminController {
-  constructor(private readonly suggestionsService: SuggestionsService) {}
+  constructor(
+    private readonly suggestionsService: SuggestionsService,
+    private readonly auditLog: AuditLogService,
+  ) {}
 
   @Get()
   list(
@@ -28,17 +34,33 @@ export class SuggestionsAdminController {
 
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
-  approve(
+  async approve(
+    @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseIntPipe) suggestionId: number,
   ): Promise<{ success: true; tmdbId: number }> {
-    return this.suggestionsService.approve(suggestionId);
+    const result = await this.suggestionsService.approve(suggestionId);
+    await this.auditLog.record(
+      user.sub,
+      'suggestion.approve',
+      'suggestion',
+      suggestionId,
+    );
+    return result;
   }
 
   @Post(':id/reject')
   @HttpCode(HttpStatus.OK)
-  reject(
+  async reject(
+    @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseIntPipe) suggestionId: number,
   ): Promise<{ success: true }> {
-    return this.suggestionsService.reject(suggestionId);
+    const result = await this.suggestionsService.reject(suggestionId);
+    await this.auditLog.record(
+      user.sub,
+      'suggestion.reject',
+      'suggestion',
+      suggestionId,
+    );
+    return result;
   }
 }

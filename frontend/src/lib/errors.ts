@@ -6,7 +6,9 @@ export function authErrorMessage(
 ): string {
   if (error instanceof ApiError) {
     if (error.status === 409) {
-      return 'This email is already registered.';
+      // Generic on purpose: the backend does not confirm whether
+      // the email already has an account (enumeration protection).
+      return 'Registration could not be completed. If you already have an account, please sign in.';
     }
 
     if (error.status === 401) {

@@ -36,7 +36,7 @@ export class GoogleOAuthService implements OAuthProviderService {
     this.getConfig();
   }
 
-  buildAuthorizationUrl(state: string): string {
+  buildAuthorizationUrl(state: string, codeChallenge: string): string {
     const config = this.getConfig();
     const params = new URLSearchParams({
       client_id: config.clientId,
@@ -44,12 +44,17 @@ export class GoogleOAuthService implements OAuthProviderService {
       response_type: 'code',
       scope: 'openid email profile',
       state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
     });
 
     return `${AUTHORIZE_URL}?${params.toString()}`;
   }
 
-  async exchangeCode(code: string): Promise<OAuthProfile> {
+  async exchangeCode(
+    code: string,
+    codeVerifier: string,
+  ): Promise<OAuthProfile> {
     const config = this.getConfig();
 
     try {
@@ -64,6 +69,7 @@ export class GoogleOAuthService implements OAuthProviderService {
           client_secret: config.clientSecret,
           redirect_uri: config.redirectUri,
           grant_type: 'authorization_code',
+          code_verifier: codeVerifier,
         }),
       });
 

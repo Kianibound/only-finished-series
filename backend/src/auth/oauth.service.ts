@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { OAuthProvider } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { randomStarterAvatar } from '../users/avatar.constants';
@@ -11,6 +11,32 @@ import { GoogleOAuthService } from './google-oauth.service';
 import type { OAuthProfile, OAuthProviderService } from './oauth.types';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
+
+export interface OAuthAuthorizationStart {
+  url: string;
+  state: string;
+}
+
+function pkceChallenge(codeVerifier: string): string {
+  return createHash('sha256').update(codeVerifier).digest('base64url');
+}
+
+function stateMatchesCookie(
+  state: string,
+  stateCookie: string | undefined,
+): boolean {
+  if (!stateCookie) {
+    return false;
+  }
+
+  const stateBuffer = Buffer.from(state);
+  const cookieBuffer = Buffer.from(stateCookie);
+
+  return (
+    stateBuffer.length === cookieBuffer.length &&
+    timingSafeEqual(stateBuffer, cookieBuffer)
+  );
+}
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -30,11 +56,14 @@ export class OAuthService {
     private readonly gitHubOAuth: GitHubOAuthService,
   ) {}
 
-  async getAuthorizationUrl(provider: OAuthProvider): Promise<string> {
+  async getAuthorizationUrl(
+    provider: OAuthProvider,
+  ): Promise<OAuthAuthorizationStart> {
     const service = this.providerService(provider);
     service.assertConfigured();
 
     const state = randomBytes(32).toString('base64url');
+    const codeVerifier = randomBytes(32).toString('base64url');
     const now = new Date();
 
     await this.prisma.$transaction([
@@ -45,21 +74,32 @@ export class OAuthService {
         data: {
           state,
           provider,
+          codeVerifier,
           expiresAt: new Date(now.getTime() + STATE_TTL_MS),
         },
       }),
     ]);
 
-    return service.buildAuthorizationUrl(state);
+    return {
+      url: service.buildAuthorizationUrl(state, pkceChallenge(codeVerifier)),
+      state,
+    };
   }
 
   async handleCallback(
     provider: OAuthProvider,
     code: string,
     state: string,
+    stateCookie: string | undefined,
   ): Promise<AuthSession> {
     const service = this.providerService(provider);
     service.assertConfigured();
+
+    // The state must match the cookie set in the browser that
+    // started the flow; otherwise this is a login CSRF attempt.
+    if (!stateMatchesCookie(state, stateCookie)) {
+      throw new UnauthorizedException('Invalid or expired OAuth state');
+    }
 
     const storedState = await this.prisma.oAuthState.findUnique({
       where: { state },
@@ -75,7 +115,11 @@ export class OAuthService {
 
     await this.prisma.oAuthState.delete({ where: { id: storedState.id } });
 
-    const profile = await service.exchangeCode(code);
+    if (!storedState.codeVerifier) {
+      throw new UnauthorizedException('Invalid or expired OAuth state');
+    }
+
+    const profile = await service.exchangeCode(code, storedState.codeVerifier);
 
     if (!profile.email || !profile.emailVerified) {
       throw new UnauthorizedException('Provider account has no verified email');

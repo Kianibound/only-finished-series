@@ -1,5 +1,9 @@
 import type { CookieOptions, Response } from 'express';
-import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from './auth.constants';
+import {
+  ACCESS_TOKEN_COOKIE,
+  OAUTH_STATE_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+} from './auth.constants';
 import type { AuthSession } from './auth.types';
 
 interface SetAuthCookieOptions {
@@ -34,6 +38,20 @@ export function setAuthCookies(
           maxAge: session.refreshTokenTtlSeconds * 1000,
         },
   );
+}
+
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+
+/** Binds an OAuth flow to the browser that started it. */
+export function setOAuthStateCookie(response: Response, state: string): void {
+  response.cookie(OAUTH_STATE_COOKIE, state, {
+    ...baseCookieOptions(),
+    maxAge: OAUTH_STATE_TTL_MS,
+  });
+}
+
+export function clearOAuthStateCookie(response: Response): void {
+  response.clearCookie(OAUTH_STATE_COOKIE, baseCookieOptions());
 }
 
 export function clearAuthCookies(response: Response): void {

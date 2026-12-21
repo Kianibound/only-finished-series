@@ -3,7 +3,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { JWT_ALGORITHM, JWT_AUDIENCE, JWT_ISSUER } from './auth/auth.constants';
 import { AuthModule } from './auth/auth.module';
+import { AuditLogModule } from './common/audit-log.module';
 import { BadgesModule } from './badges/badges.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
@@ -33,9 +35,17 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('ACCESS_TOKEN_SECRET'),
         signOptions: {
+          algorithm: JWT_ALGORITHM,
+          issuer: JWT_ISSUER,
+          audience: JWT_AUDIENCE,
           expiresIn: Number(
             configService.get<string>('ACCESS_TOKEN_TTL') ?? 900,
           ),
+        },
+        verifyOptions: {
+          algorithms: [JWT_ALGORITHM],
+          issuer: JWT_ISSUER,
+          audience: JWT_AUDIENCE,
         },
       }),
     }),
@@ -46,6 +56,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       },
     ]),
     DatabaseModule,
+    AuditLogModule,
     BadgesModule,
     HealthModule,
     ImagesModule,

@@ -7,7 +7,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AccessTokenPayload } from '../auth/auth.types';
 import { AdminGuard } from '../auth/guards/admin.guard';
+import { AuditLogService } from '../common/audit-log.service';
 import {
   ImportJobService,
   type ImportJobStatusResponse,
@@ -22,7 +25,10 @@ import {
 @Controller('admin/import')
 @UseGuards(AdminGuard)
 export class ImportAdminController {
-  constructor(private readonly importJobService: ImportJobService) {}
+  constructor(
+    private readonly importJobService: ImportJobService,
+    private readonly auditLog: AuditLogService,
+  ) {}
 
   @Get('status')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
@@ -34,16 +40,24 @@ export class ImportAdminController {
   @Post('weekly')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
-  startWeekly(): Promise<ImportJobStatusResponse> {
-    return this.importJobService.start('weekly');
+  async startWeekly(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.start('weekly');
+    await this.auditLog.record(user.sub, 'import.weekly', 'import_job');
+    return result;
   }
 
   /** Deeper search: 180-day window, capped per run (see job service). */
   @Post('deeper')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
-  startDeeper(): Promise<ImportJobStatusResponse> {
-    return this.importJobService.start('deeper');
+  async startDeeper(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.start('deeper');
+    await this.auditLog.record(user.sub, 'import.deeper', 'import_job');
+    return result;
   }
 
   /**
@@ -53,15 +67,23 @@ export class ImportAdminController {
   @Post('pause')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 30, ttl: 10 * 60_000 } })
-  pause(): Promise<ImportJobStatusResponse> {
-    return this.importJobService.pause();
+  async pause(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.pause();
+    await this.auditLog.record(user.sub, 'import.pause', 'import_job');
+    return result;
   }
 
   /** Resume the checkpoint's remaining ids. */
   @Post('resume')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
-  startResume(): Promise<ImportJobStatusResponse> {
-    return this.importJobService.start('resume');
+  async startResume(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.start('resume');
+    await this.auditLog.record(user.sub, 'import.resume', 'import_job');
+    return result;
   }
 }

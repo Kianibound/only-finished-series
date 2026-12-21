@@ -19,6 +19,7 @@ export class ListAdminReportsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(10_000)
   page?: number;
 
   @IsOptional()

@@ -20,7 +20,9 @@ describe('GitHubOAuthService', () => {
 
   it('builds the authorization URL with the state and scopes', () => {
     const service = new GitHubOAuthService(configured);
-    const url = new URL(service.buildAuthorizationUrl('state-456'));
+    const url = new URL(
+      service.buildAuthorizationUrl('state-456', 'challenge-abc'),
+    );
 
     expect(url.origin + url.pathname).toBe(
       'https://github.com/login/oauth/authorize',
@@ -68,7 +70,7 @@ describe('GitHubOAuthService', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const service = new GitHubOAuthService(configured);
-    const profile = await service.exchangeCode('code-123');
+    const profile = await service.exchangeCode('code-123', 'verifier-xyz');
 
     expect(profile).toEqual({
       providerAccountId: '42',
@@ -103,7 +105,9 @@ describe('GitHubOAuthService', () => {
 
     const service = new GitHubOAuthService(configured);
 
-    await expect(service.exchangeCode('code-123')).resolves.toMatchObject({
+    await expect(
+      service.exchangeCode('code-123', 'verifier-xyz'),
+    ).resolves.toMatchObject({
       email: null,
       emailVerified: false,
     });
@@ -117,9 +121,9 @@ describe('GitHubOAuthService', () => {
 
     const service = new GitHubOAuthService(configured);
 
-    await expect(service.exchangeCode('bad-code')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    await expect(
+      service.exchangeCode('bad-code', 'verifier-xyz'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('maps provider network failures to 502', async () => {
@@ -130,9 +134,9 @@ describe('GitHubOAuthService', () => {
 
     const service = new GitHubOAuthService(configured);
 
-    await expect(service.exchangeCode('code')).rejects.toBeInstanceOf(
-      BadGatewayException,
-    );
+    await expect(
+      service.exchangeCode('code', 'verifier-xyz'),
+    ).rejects.toBeInstanceOf(BadGatewayException);
   });
 
   it('throws 503 when the provider is not configured', () => {

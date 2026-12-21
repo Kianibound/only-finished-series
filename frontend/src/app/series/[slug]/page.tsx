@@ -211,7 +211,11 @@ export default async function SeriesDetailPage({
     <div className="relative min-h-screen overflow-x-clip">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          // Escape '<' so a title containing '</script>' cannot
+          // break out of the JSON-LD script tag.
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
       {backdropUrl ? (
         <div

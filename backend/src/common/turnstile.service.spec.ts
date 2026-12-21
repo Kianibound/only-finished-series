@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TurnstileService } from './turnstile.service';
+import {
+  assertTurnstileConfiguredForProduction,
+  TurnstileService,
+} from './turnstile.service';
 
 const enabled = new TurnstileService(
   new ConfigService({ TURNSTILE_SECRET_KEY: 'secret-key' }),
@@ -16,6 +19,25 @@ describe('TurnstileService', () => {
   it('bypasses verification when no secret is configured', async () => {
     await expect(disabled.assertValid(undefined)).resolves.toBeUndefined();
     expect(disabled.isEnabled()).toBe(false);
+  });
+
+  it('fails startup in production when the secret is missing', () => {
+    expect(() =>
+      assertTurnstileConfiguredForProduction({
+        NODE_ENV: 'production',
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/TURNSTILE_SECRET_KEY/);
+    expect(() =>
+      assertTurnstileConfiguredForProduction({
+        NODE_ENV: 'production',
+        TURNSTILE_SECRET_KEY: 'secret-key',
+      } as NodeJS.ProcessEnv),
+    ).not.toThrow();
+    expect(() =>
+      assertTurnstileConfiguredForProduction({
+        NODE_ENV: 'development',
+      } as NodeJS.ProcessEnv),
+    ).not.toThrow();
   });
 
   it('requires a token when enabled', async () => {

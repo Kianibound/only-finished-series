@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { readFile, writeFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import sharp from 'sharp';
 import type { PrismaService } from '../database/prisma.service';
 import { UsersService } from './users.service';
 
@@ -110,35 +111,99 @@ describe('UsersService', () => {
     });
   });
 
-  it('rejects uploads with an unsupported type', async () => {
+  it('rejects uploads whose bytes are not a real image', async () => {
     await expect(
       service.uploadAvatar(7, {
-        buffer: Buffer.from('x'),
+        buffer: Buffer.from('not an image at all'),
+        mimetype: 'image/png',
+        size: 19,
+        originalname: 'avatar.png',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('rejects real images outside the allowlist (gif)', async () => {
+    const gif = await sharp({
+      create: {
+        width: 4,
+        height: 4,
+        channels: 3,
+        background: { r: 255, g: 0, b: 0 },
+      },
+    })
+      .gif()
+      .toBuffer();
+
+    await expect(
+      service.uploadAvatar(7, {
+        buffer: gif,
         mimetype: 'image/gif',
-        size: 10,
+        size: gif.length,
         originalname: 'a.gif',
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(writeFile).not.toHaveBeenCalled();
   });
 
-  it('stores a valid upload and marks the source', async () => {
+  it('stores a valid upload re-encoded, trusting bytes over mimetype', async () => {
+    const png = await sharp({
+      create: {
+        width: 8,
+        height: 8,
+        channels: 3,
+        background: { r: 0, g: 128, b: 255 },
+      },
+    })
+      .png()
+      .toBuffer();
+
     const result = await service.uploadAvatar(7, {
-      buffer: Buffer.from('x'),
-      mimetype: 'image/png',
-      size: 1024,
-      originalname: 'avatar.png',
+      buffer: png,
+      // Declared type lies; the real format wins.
+      mimetype: 'image/jpeg',
+      size: png.length,
+      originalname: 'avatar.jpg',
     });
 
     expect(writeFile).toHaveBeenCalledWith(
       expect.stringContaining('avatars'),
       expect.any(Buffer),
     );
+    const stored = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
+    expect((await sharp(stored).metadata()).format).toBe('png');
     expect(userUpdate).toHaveBeenCalledWith({
       where: { id: 7 },
       data: { avatarSource: 'upload', avatarUploadMime: 'image/png' },
     });
     expect(result.avatar.source).toBe('starter');
+  });
+
+  it('strips EXIF metadata from uploaded jpeg avatars', async () => {
+    const jpegWithExif = await sharp({
+      create: {
+        width: 8,
+        height: 8,
+        channels: 3,
+        background: { r: 10, g: 20, b: 30 },
+      },
+    })
+      .jpeg()
+      .withMetadata({ exif: { IFD0: { Copyright: 'secret-location' } } })
+      .toBuffer();
+    expect((await sharp(jpegWithExif).metadata()).exif).toBeDefined();
+
+    await service.uploadAvatar(7, {
+      buffer: jpegWithExif,
+      mimetype: 'image/jpeg',
+      size: jpegWithExif.length,
+      originalname: 'avatar.jpg',
+    });
+
+    const stored = vi.mocked(writeFile).mock.calls[0]?.[1] as Buffer;
+    const metadata = await sharp(stored).metadata();
+    expect(metadata.format).toBe('jpeg');
+    expect(metadata.exif).toBeUndefined();
   });
 
   it('redirects starter avatars to the web avatar file', async () => {

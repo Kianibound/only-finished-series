@@ -14,6 +14,6 @@ export interface OAuthProviderConfig {
 
 export interface OAuthProviderService {
   assertConfigured(): void;
-  buildAuthorizationUrl(state: string): string;
-  exchangeCode(code: string): Promise<OAuthProfile>;
+  buildAuthorizationUrl(state: string, codeChallenge: string): string;
+  exchangeCode(code: string, codeVerifier: string): Promise<OAuthProfile>;
 }
