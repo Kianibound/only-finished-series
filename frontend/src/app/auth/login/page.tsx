@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { apiFetch } from '@/lib/api-client';
+import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
-import { authErrorMessage } from '@/lib/errors';
+import { authErrorMessage, inlineErrorMessage } from '@/lib/errors';
+import { getGuestToken } from '@/lib/guest-token';
 import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
+import { InlineStatus } from '@/components/inline-status';
 import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
 
 function LoginFallback() {
@@ -29,6 +31,12 @@ function LoginContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendStatus, setResendStatus] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const next = searchParams.get('next');
@@ -40,20 +48,46 @@ function LoginContent() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setNeedsVerification(false);
+    setResendStatus(null);
     setLoading(true);
 
     try {
       await apiFetch<{ user: UserProfile }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, guestToken: getGuestToken() }),
       });
       invalidateAuthCache();
       router.push(safeNext);
       router.refresh();
     } catch (error) {
       setError(authErrorMessage(error, 'login'));
+      setNeedsVerification(
+        error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED',
+      );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    setResendStatus(null);
+    setResending(true);
+
+    try {
+      await apiFetch<{ success: true }>('/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      setResendStatus({
+        kind: 'success',
+        message:
+          'If this account still needs verification, a new link is on its way. Please check your inbox.',
+      });
+    } catch (error) {
+      setResendStatus({ kind: 'error', message: inlineErrorMessage(error) });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -100,13 +134,23 @@ function LoginContent() {
             />
           </div>
 
-          {error ? (
-            <p
-              className="rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
-              role="alert"
+          {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+          {needsVerification ? (
+            <Button
+              variant="ghost"
+              size="md"
+              type="button"
+              disabled={resending}
+              onClick={() => void handleResend()}
+              className="w-full"
             >
-              {error}
-            </p>
+              {resending ? 'Sending…' : 'Resend verification email'}
+            </Button>
+          ) : null}
+          {resendStatus ? (
+            <InlineStatus kind={resendStatus.kind}>
+              {resendStatus.message}
+            </InlineStatus>
           ) : null}
           <Button
             variant="primary"
@@ -118,6 +162,15 @@ function LoginContent() {
             {loading ? 'Logging in…' : 'Log in'}
           </Button>
         </form>
+
+        <MutedText className="mt-4 text-center">
+          <Link
+            className="text-emerald-400 hover:text-emerald-300"
+            href="/forgot-password"
+          >
+            Forgot your password?
+          </Link>
+        </MutedText>
 
         <OAuthButtons next={next} />
         <MutedText className="mt-6 text-center">

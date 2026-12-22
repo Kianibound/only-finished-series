@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MailModule } from '../mail/mail.module';
 import { UsersModule } from '../users/users.module';
 import { PuzzlesModule } from '../puzzles/puzzles.module';
 import { TurnstileService } from '../common/turnstile.service';
@@ -10,7 +11,7 @@ import { GoogleOAuthService } from './google-oauth.service';
 import { OAuthService } from './oauth.service';
 
 @Module({
-  imports: [UsersModule, PuzzlesModule],
+  imports: [UsersModule, PuzzlesModule, MailModule],
   controllers: [AuthController],
   providers: [
     AuthService,

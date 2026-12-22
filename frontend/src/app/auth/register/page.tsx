@@ -1,25 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
-import type { UserProfile } from '@/lib/api-client';
 import { authErrorMessage } from '@/lib/errors';
-import { getGuestToken } from '@/lib/guest-token';
-import { invalidateAuthCache } from '@/lib/use-current-user';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
+import { InlineStatus } from '@/components/inline-status';
 import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [registered, setRegistered] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,18 +25,11 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await apiFetch<{ user: UserProfile }>('/auth/register', {
+      await apiFetch<{ emailVerificationRequired: true }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({
-          name,
-          email,
-          password,
-          guestToken: getGuestToken(),
-        }),
+        body: JSON.stringify({ name, email, password }),
       });
-      invalidateAuthCache();
-      router.push('/');
-      router.refresh();
+      setRegistered(true);
     } catch (error) {
       setError(authErrorMessage(error, 'register'));
     } finally {
@@ -103,23 +93,23 @@ export default function RegisterPage() {
             </MutedText>
           </div>
 
-          {error ? (
-            <p
-              className="rounded-lg bg-red-950/50 px-3 py-2 text-sm text-red-300"
-              role="alert"
+          {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+          {registered ? (
+            <InlineStatus kind="success">
+              Account created. Please check your inbox and open the verification
+              link, then log in. The link works once and expires in 24 hours.
+            </InlineStatus>
+          ) : (
+            <Button
+              variant="primary"
+              size="lg"
+              type="submit"
+              disabled={loading}
+              className="w-full"
             >
-              {error}
-            </p>
-          ) : null}
-          <Button
-            variant="primary"
-            size="lg"
-            type="submit"
-            disabled={loading}
-            className="w-full"
-          >
-            {loading ? 'Creating account…' : 'Create account'}
-          </Button>
+              {loading ? 'Creating account…' : 'Create account'}
+            </Button>
+          )}
         </form>
 
         <OAuthButtons />

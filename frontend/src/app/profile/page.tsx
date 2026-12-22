@@ -18,6 +18,7 @@ import { AvatarUpdatedToast } from '@/components/avatar-updated-toast';
 import { Toast } from '@/components/toast';
 import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
+import { ChangePasswordForm } from '@/components/change-password-form';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { ContributorBadges } from '@/components/contributor-badges';
 import { DailyPickCard } from '@/components/daily-pick-card';
@@ -1174,6 +1175,8 @@ function ProfileContent() {
                     </p>
                   ) : null}
                 </section>
+
+                <ChangePasswordForm />
               </div>
             ) : null}
 

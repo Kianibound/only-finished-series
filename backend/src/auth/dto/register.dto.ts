@@ -11,6 +11,7 @@ import {
 
 export class RegisterDto {
   @IsEmail({}, { message: 'email must be a valid email address' })
+  @MaxLength(254)
   email!: string;
 
   @IsString()

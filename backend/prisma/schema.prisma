@@ -39,6 +39,11 @@ enum OAuthProvider {
   GITHUB
 }
 
+enum AuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
 enum SuggestionStatus {
   PENDING
   APPROVED
@@ -156,7 +161,8 @@ model User {
   avatarSource   String          @default("starter")
   avatarStarter  String?
   avatarUploadMime String?
-  createdAt      DateTime        @default(now())
+  emailVerifiedAt  DateTime?
+  createdAt        DateTime        @default(now())
   updatedAt      DateTime        @default(now()) @updatedAt
   watchlist      WatchlistItem[]
   watchedSeries  WatchedSeries[]
@@ -174,6 +180,20 @@ model User {
   watchGoals     WatchGoal[]
   userBadges     UserBadge[]
   auditLogs      AuditLog[]
+  authTokens     AuthToken[]
+}
+
+model AuthToken {
+  id        Int              @id @default(autoincrement())
+  tokenHash String           @unique
+  purpose   AuthTokenPurpose
+  userId    Int
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, purpose])
 }
 
 model OAuthAccount {

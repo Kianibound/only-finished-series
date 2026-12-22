@@ -22,7 +22,7 @@ export class AdminService {
     if (existing) {
       await this.prisma.user.update({
         where: { id: existing.id },
-        data: { passwordHash, role: 'ADMIN' },
+        data: { passwordHash, role: 'ADMIN', emailVerifiedAt: new Date() },
       });
 
       return 'promoted';
@@ -34,6 +34,7 @@ export class AdminService {
         passwordHash,
         role: 'ADMIN',
         name: 'Admin',
+        emailVerifiedAt: new Date(),
       },
     });
 

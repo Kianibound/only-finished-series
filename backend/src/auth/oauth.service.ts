@@ -127,6 +127,13 @@ export class OAuthService {
 
     const user = await this.findOrCreateUser(provider, profile);
 
+    // Signing in through a provider with a verified email also
+    // verifies a pre-existing password account with the same email.
+    await this.prisma.user.updateMany({
+      where: { id: user.id, emailVerifiedAt: null },
+      data: { emailVerifiedAt: new Date() },
+    });
+
     return this.authService.createSessionForUser(user);
   }
 
@@ -193,6 +200,8 @@ export class OAuthService {
           email,
           passwordHash: null,
           name: profile.name ?? 'Reader',
+          // Provider email is verified (checked in handleCallback).
+          emailVerifiedAt: new Date(),
           avatarSource: 'starter',
           avatarStarter: randomStarterAvatar(),
           oauthAccounts: {

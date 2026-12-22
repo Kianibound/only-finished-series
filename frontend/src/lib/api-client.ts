@@ -19,6 +19,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -79,11 +80,24 @@ function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
+function readErrorCode(data: unknown): string | undefined {
+  if (typeof data === 'object' && data !== null && 'code' in data) {
+    const code = (data as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+
+  return undefined;
+}
+
 async function parseResponse<T>(response: Response): Promise<T> {
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(response.status, readErrorMessage(data));
+    throw new ApiError(
+      response.status,
+      readErrorMessage(data),
+      readErrorCode(data),
+    );
   }
 
   return data as T;

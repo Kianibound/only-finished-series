@@ -45,6 +45,7 @@ describe('OAuthService', () => {
   const accountUpdate = vi.fn();
   const userFindUnique = vi.fn();
   const userCreate = vi.fn();
+  const userUpdateMany = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
   );
@@ -80,6 +81,7 @@ describe('OAuthService', () => {
     user: {
       findUnique: userFindUnique,
       create: userCreate,
+      updateMany: userUpdateMany,
     },
   } as unknown as PrismaService;
 
@@ -100,6 +102,7 @@ describe('OAuthService', () => {
     stateDeleteMany.mockResolvedValue({ count: 0 });
     stateDelete.mockResolvedValue({});
     createSessionForUser.mockResolvedValue(session);
+    userUpdateMany.mockResolvedValue({ count: 0 });
   });
 
   function storedState(provider: 'GOOGLE' | 'GITHUB' = 'GOOGLE') {
@@ -272,6 +275,7 @@ describe('OAuthService', () => {
         email: 'reader@example.com',
         passwordHash: null,
         name: 'Reader',
+        emailVerifiedAt: expect.any(Date),
         avatarSource: 'starter',
         avatarStarter: expect.any(String),
         oauthAccounts: {

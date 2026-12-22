@@ -36,6 +36,7 @@ describe('AdminService', () => {
         email: 'new@example.com',
         role: 'ADMIN',
         name: 'Admin',
+        emailVerifiedAt: expect.any(Date),
         passwordHash: expect.any(String),
       }),
     });
@@ -59,6 +60,7 @@ describe('AdminService', () => {
       data: {
         passwordHash: expect.any(String),
         role: 'ADMIN',
+        emailVerifiedAt: expect.any(Date),
       },
     });
     expect(userCreate).not.toHaveBeenCalled();
