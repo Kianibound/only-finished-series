@@ -9,7 +9,14 @@ import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
 import { InlineStatus } from '@/components/inline-status';
-import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Label,
+  MutedText,
+  PageTitle,
+  PasswordInput,
+} from '@/components/ui';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -78,9 +85,8 @@ export default function RegisterPage() {
 
           <div>
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={8}

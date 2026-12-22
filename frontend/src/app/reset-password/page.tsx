@@ -8,7 +8,7 @@ import { apiFetch } from '@/lib/api-client';
 import { inlineErrorMessage } from '@/lib/errors';
 import { AuthPageFallback, AuthPageShell } from '@/components/auth-page-shell';
 import { InlineStatus } from '@/components/inline-status';
-import { Button, Input, Label, MutedText } from '@/components/ui';
+import { Button, Label, MutedText, PasswordInput } from '@/components/ui';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -77,9 +77,8 @@ function ResetPasswordContent() {
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
         <div>
           <Label htmlFor="password">New password</Label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={8}
@@ -94,9 +93,8 @@ function ResetPasswordContent() {
 
         <div>
           <Label htmlFor="confirm-password">Confirm new password</Label>
-          <Input
+          <PasswordInput
             id="confirm-password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={8}

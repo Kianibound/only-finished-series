@@ -1,15 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { inlineErrorMessage } from '@/lib/errors';
 import { InlineStatus } from '@/components/inline-status';
-import { Button, Input, MutedText, SectionTitle } from '@/components/ui';
+import { Toast } from '@/components/toast';
+import {
+  Button,
+  MutedText,
+  PasswordInput,
+  SectionTitle,
+} from '@/components/ui';
 
 /**
- * Change-password form for profile settings. The result is shown
- * inline under the form; other sessions are signed out by the
+ * Change-password form for profile settings. Success shows a
+ * bottom-of-page toast plus the inline result under the form;
+ * errors stay inline. Other sessions are signed out by the
  * backend, this browser gets a fresh session cookie.
  */
 export function ChangePasswordForm() {
@@ -21,6 +28,8 @@ export function ChangePasswordForm() {
     message: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [toastVisible, setToastVisible] = useState(false);
+  const dismissToast = useCallback(() => setToastVisible(false), []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,8 +53,9 @@ export function ChangePasswordForm() {
       setStatus({
         kind: 'success',
         message:
-          'Password changed. Other sessions were signed out; this browser stays logged in.',
+          'Password changed successfully. Other sessions were signed out; this browser stays logged in.',
       });
+      setToastVisible(true);
     } catch (error) {
       setStatus({ kind: 'error', message: inlineErrorMessage(error) });
     } finally {
@@ -68,9 +78,8 @@ export function ChangePasswordForm() {
           >
             Current password
           </label>
-          <Input
+          <PasswordInput
             id="current-password"
-            type="password"
             autoComplete="current-password"
             required
             maxLength={128}
@@ -83,9 +92,8 @@ export function ChangePasswordForm() {
           <label className="block text-sm text-zinc-300" htmlFor="new-password">
             New password
           </label>
-          <Input
+          <PasswordInput
             id="new-password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={8}
@@ -105,9 +113,8 @@ export function ChangePasswordForm() {
           >
             Confirm new password
           </label>
-          <Input
+          <PasswordInput
             id="confirm-new-password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={8}
@@ -131,6 +138,12 @@ export function ChangePasswordForm() {
           {saving ? 'Changing…' : 'Change password'}
         </Button>
       </form>
+
+      <Toast
+        open={toastVisible}
+        message="Password changed successfully."
+        onDismiss={dismissToast}
+      />
     </section>
   );
 }

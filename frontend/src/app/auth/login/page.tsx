@@ -13,7 +13,14 @@ import { OAuthButtons } from '@/components/oauth-buttons';
 import { AuthBackground } from '@/components/auth-background';
 import { BackToHome } from '@/components/back-to-home';
 import { InlineStatus } from '@/components/inline-status';
-import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Label,
+  MutedText,
+  PageTitle,
+  PasswordInput,
+} from '@/components/ui';
 
 function LoginFallback() {
   return (
@@ -124,9 +131,8 @@ function LoginContent() {
 
           <div>
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               required
               value={password}

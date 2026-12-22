@@ -5,7 +5,14 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { TurnstileWidget } from '@/components/admin/turnstile-widget';
-import { Button, Input, Label, MutedText, PageTitle } from '@/components/ui';
+import {
+  Button,
+  Input,
+  Label,
+  MutedText,
+  PageTitle,
+  PasswordInput,
+} from '@/components/ui';
 
 interface AdminLoginProps {
   adminPath: string;
@@ -97,9 +104,8 @@ export function AdminLogin({ adminPath }: AdminLoginProps) {
 
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 autoComplete="current-password"
                 required
                 value={password}

@@ -7,7 +7,8 @@ import { apiFetch } from '@/lib/api-client';
 import { inlineErrorMessage } from '@/lib/errors';
 import { AuthPageFallback, AuthPageShell } from '@/components/auth-page-shell';
 import { InlineStatus } from '@/components/inline-status';
-import { MutedText } from '@/components/ui';
+import { AuthBackground } from '@/components/auth-background';
+import { MutedText, buttonClasses } from '@/components/ui';
 
 type VerifyState =
   | { kind: 'working' }
@@ -51,6 +52,25 @@ function VerifyEmailContent() {
       );
   }, [token]);
 
+  if (state.kind === 'success') {
+    return (
+      <main className="relative flex min-h-screen items-center justify-center px-6 py-12">
+        <AuthBackground />
+        <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center shadow-xl">
+          <h1 className="text-4xl font-bold leading-tight text-emerald-300">
+            Email verified successfully
+          </h1>
+          <Link
+            href="/auth/login"
+            className={`${buttonClasses('primary', 'lg')} mt-8 w-full`}
+          >
+            Back to login
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <AuthPageShell
       title="Verify your email"
@@ -59,10 +79,6 @@ function VerifyEmailContent() {
       <div className="mt-6 space-y-4">
         {state.kind === 'working' ? (
           <MutedText>Verifying…</MutedText>
-        ) : state.kind === 'success' ? (
-          <InlineStatus kind="success">
-            Your email is verified. You can log in now.
-          </InlineStatus>
         ) : (
           <InlineStatus kind="error">{state.message}</InlineStatus>
         )}
@@ -79,7 +95,6 @@ function VerifyEmailContent() {
     </AuthPageShell>
   );
 }
-
 export default function VerifyEmailPage() {
   return (
     <Suspense fallback={<AuthPageFallback />}>

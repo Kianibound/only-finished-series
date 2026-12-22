@@ -14,6 +14,8 @@ export type { ModalCloseButtonProps } from './modal-close-button';
 export { Dropdown } from './dropdown';
 export type { DropdownOption, DropdownProps } from './dropdown';
 export { FieldError, Input, Label, Select, Textarea } from './input';
+export { PasswordInput } from './password-input';
+export type { PasswordInputProps } from './password-input';
 export type {
   FieldSize,
   FieldTone,
