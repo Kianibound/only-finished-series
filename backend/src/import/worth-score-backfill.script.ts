@@ -10,8 +10,10 @@ import {
 /**
  * Worth-score backfill. Run from backend/ (after prisma:migrate):
  *   npm run backfill:worth-score -- --dry-run   plan + current coverage, no writes
- *   npm run backfill:worth-score                match up to 400 series, apply IMDb
- *                                               ratings/episodes, recompute scores
+ *   npm run backfill:worth-score                match ALL remaining series in one
+ *                                               run (~45-60 min for ~7,400 at TMDB
+ *                                               pacing), apply IMDb ratings/
+ *                                               episodes, recompute scores
  *   npm run backfill:worth-score -- --limit 100 smaller bounded run
  *   npm run backfill:worth-score -- --refresh   retry unmatched, re-download IMDb
  *                                               datasets, refresh TMDB votes + IMDb data

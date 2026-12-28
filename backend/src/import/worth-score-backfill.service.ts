@@ -13,7 +13,10 @@ import { isTmdbStopError, TmdbClient } from './tmdb.client';
  * phases (see the script header for the exact commands):
  *   A. Match: series without an IMDb id get one from TMDB
  *      external_ids (exact id, never title/year guessing). TMDB calls
- *      go through TmdbClient pacing; at most `limit` series per run.
+ *      go through TmdbClient pacing (250ms between requests). By
+ *      default one run matches ALL remaining series — the catalogue
+ *      is ~7,400 series, so a small per-run cap would mean many
+ *      manual re-runs; --limit N bounds a run when wanted.
  *      Confirmed-unmatched and (in --refresh) already-refreshed ids
  *      are checkpointed in data/worth-score-backfill-checkpoint.json
  *      so an interrupted run resumes instead of restarting.
@@ -25,11 +28,18 @@ import { isTmdbStopError, TmdbClient } from './tmdb.client';
  * matched/rated/episode percentages only exist after this runs on
  * the machine that holds the DB and the dataset files.
  */
-export const WORTH_SCORE_BACKFILL_DEFAULT_LIMIT = 400;
-export const WORTH_SCORE_BACKFILL_MAX_LIMIT = 2000;
+/**
+ * Sanity guard for an explicit --limit only. The default (no --limit)
+ * matches every remaining series in one run; this cap just rejects
+ * absurd values and sits far above the ~7,400-series catalogue.
+ */
+export const WORTH_SCORE_BACKFILL_MAX_LIMIT = 100_000;
 const MATCH_BATCH_SIZE = 5;
 const MATCH_BATCH_DELAY_MS = 500;
-const PROGRESS_EVERY = 50;
+/** TmdbClient default pacing; used only for the time estimate. */
+const TMDB_PACING_MS_PER_REQUEST = 250;
+const MATCH_PROGRESS_EVERY = 100;
+const PROGRESS_EVERY = 250;
 
 export interface WorthScoreBackfillOptions {
   dryRun?: boolean;
@@ -113,15 +123,28 @@ export function formatCoverageReport(coverage: WorthScoreCoverage): string[] {
 }
 
 /**
+ * Rough match-phase duration: one TMDB request per series at 250ms
+ * pacing, plus the 500ms pause after each batch of 5. Network
+ * latency adds a little on top, so this is a floor, not a promise.
+ */
+export function estimateMatchMinutes(candidates: number): number {
+  const perSeriesMs =
+    TMDB_PACING_MS_PER_REQUEST + MATCH_BATCH_DELAY_MS / MATCH_BATCH_SIZE;
+
+  return Math.max(1, Math.ceil((candidates * perSeriesMs) / 60_000));
+}
+
+/**
  * Phase A candidates: unmatched series first (exact IMDb id lookup),
  * then — only in --refresh — already-matched series whose TMDB vote
- * numbers this refresh cycle has not updated yet. Bounded by limit;
- * the rest stay for the next run (resume).
+ * numbers this refresh cycle has not updated yet. Without a limit
+ * every remaining series is selected (one run finishes the job);
+ * with --limit the rest stay for the next run (resume).
  */
 export function selectMatchCandidates(
   series: SeriesRow[],
   checkpoint: BackfillCheckpoint,
-  options: { limit: number; refresh: boolean },
+  options: { limit?: number; refresh: boolean },
 ): { candidates: SeriesRow[]; remaining: number } {
   const unmatchedKnown = new Set(checkpoint.unmatchedTmdbIds);
   const refreshed = new Set(checkpoint.refreshedSeriesIds);
@@ -134,6 +157,10 @@ export function selectMatchCandidates(
     ? series.filter((item) => item.imdbId !== null && !refreshed.has(item.id))
     : [];
   const all = [...needsMatch, ...needsRefresh];
+
+  if (options.limit === undefined) {
+    return { candidates: all, remaining: 0 };
+  }
 
   return {
     candidates: all.slice(0, options.limit),
@@ -167,13 +194,14 @@ export class WorthScoreBackfillService {
   ): Promise<WorthScoreBackfillSummary> {
     const dryRun = options.dryRun ?? false;
     const refresh = options.refresh ?? false;
-    const limit = Math.min(
-      Math.max(
-        1,
-        Math.floor(options.limit ?? WORTH_SCORE_BACKFILL_DEFAULT_LIMIT),
-      ),
-      WORTH_SCORE_BACKFILL_MAX_LIMIT,
-    );
+    // No --limit = match all remaining in this one run.
+    const limit =
+      options.limit === undefined
+        ? undefined
+        : Math.min(
+            Math.max(1, Math.floor(options.limit)),
+            WORTH_SCORE_BACKFILL_MAX_LIMIT,
+          );
     const checkpoint = await this.readCheckpoint();
     const series = await this.prisma.series.findMany({
       select: {
@@ -211,8 +239,10 @@ export class WorthScoreBackfillService {
       const episodeCached = await this.imdbDatasets.hasCachedDataset('episode');
       this.logger.log(
         `DRY RUN — nothing will be written, downloaded or fetched. ` +
-          `Plan: match up to ${candidates.length} series via TMDB ` +
-          `(${remaining} more would remain for later runs), then apply ` +
+          `Plan: match ${candidates.length} series via TMDB in one run ` +
+          `(estimated ${estimateMatchMinutes(candidates.length)} min at ` +
+          `TMDB pacing; ${remaining} more would remain for later runs), ` +
+          `then apply ` +
           `IMDb ratings/episodes (title.ratings cached: ${ratingsCached}, ` +
           `title.episode cached: ${episodeCached}; missing files would ` +
           `be downloaded), then recompute all ${series.length} scores.`,
@@ -270,9 +300,14 @@ export class WorthScoreBackfillService {
       return;
     }
 
+    const startedAt = Date.now();
     this.logger.log(
       `[match] ${candidates.length} series this run ` +
-        `(${summary.matchRemaining} remain for later runs)`,
+        `(${summary.matchRemaining} remain for later runs); ` +
+        `estimated ~${estimateMatchMinutes(candidates.length)} min ` +
+        '(TMDB pacing 250ms/request + batch delay; progress every ' +
+        `${MATCH_PROGRESS_EVERY} series, checkpointed per batch — ` +
+        'safe to stop and re-run to resume)',
     );
     const unmatchedKnown = new Set(checkpoint.unmatchedTmdbIds);
     const refreshed = new Set(checkpoint.refreshedSeriesIds);
@@ -368,11 +403,26 @@ export class WorthScoreBackfillService {
       checkpoint.unmatchedTmdbIds = [...unmatchedKnown];
       checkpoint.refreshedSeriesIds = [...refreshed];
       await this.writeCheckpoint(checkpoint);
-      this.logger.log(
-        `[match] ${Math.min(offset + MATCH_BATCH_SIZE, candidates.length)}/` +
-          `${candidates.length} done — matched ${summary.matched}, ` +
-          `unmatched ${summary.unmatched}, failed ${summary.matchFailed}`,
-      );
+
+      const done = Math.min(offset + MATCH_BATCH_SIZE, candidates.length);
+      const crossedProgressMark =
+        Math.floor(done / MATCH_PROGRESS_EVERY) >
+        Math.floor(offset / MATCH_PROGRESS_EVERY);
+
+      if (crossedProgressMark || done === candidates.length || stopError) {
+        const elapsedMinutes = (Date.now() - startedAt) / 60_000;
+        const etaMinutes =
+          done > 0
+            ? Math.ceil((elapsedMinutes / done) * (candidates.length - done))
+            : 0;
+        this.logger.log(
+          `[match] ${done}/${candidates.length} done — matched ` +
+            `${summary.matched}, unmatched ${summary.unmatched}, ` +
+            `failed ${summary.matchFailed} ` +
+            `(${elapsedMinutes.toFixed(1)} min elapsed, ` +
+            `~${etaMinutes} min left)`,
+        );
+      }
 
       if (stopError) {
         summary.stoppedReason =
@@ -580,8 +630,8 @@ export function parseBackfillArgs(args: string[]): WorthScoreBackfillOptions {
 
     if (!Number.isInteger(value) || value < 1) {
       throw new Error(
-        `--limit needs a positive integer (default ` +
-          `${WORTH_SCORE_BACKFILL_DEFAULT_LIMIT}, max ` +
+        '--limit needs a positive integer (omit --limit to match ' +
+          `all remaining series in one run; max ` +
           `${WORTH_SCORE_BACKFILL_MAX_LIMIT})`,
       );
     }

@@ -43,6 +43,8 @@ describe('parseBackfillArgs', () => {
       dryRun: false,
       refresh: false,
     });
+    // No --limit = no cap: one run matches all remaining.
+    expect(parseBackfillArgs([]).limit).toBeUndefined();
   });
 
   it('rejects bad limits and unknown options', () => {
@@ -71,6 +73,18 @@ describe('selectMatchCandidates', () => {
 
     expect(candidates.map((item) => item.id)).toEqual([1]);
     expect(remaining).toBe(1);
+  });
+
+  it('without a limit selects all remaining in one run', () => {
+    const { candidates, remaining } = selectMatchCandidates(
+      series,
+      checkpoint,
+      { refresh: false },
+    );
+
+    // Series 3 is confirmed-unmatched (checkpoint), 2 already matched.
+    expect(candidates.map((item) => item.id)).toEqual([1, 4]);
+    expect(remaining).toBe(0);
   });
 
   it('refresh retries unmatched and refreshes matched series', () => {
