@@ -35,6 +35,32 @@ function pathRequiresLogin(pathname: string): boolean {
 const NAV_ITEM =
   'nav-item relative z-[1] inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-sm sm:px-3.5 font-semibold text-zinc-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
 
+/**
+ * Top 100 is auth-independent, so it renders in every state (guest,
+ * user, admin) and its space is reserved in the loading skeleton —
+ * the nav never changes width or jumps when auth resolves. On mobile
+ * it sits beside the search bar (second row) instead of squeezing the
+ * logo + auth buttons row; from sm up it lives in the nav.
+ */
+function Top100NavLink({
+  pathname,
+  className = '',
+}: {
+  pathname: string;
+  className?: string;
+}) {
+  return (
+    <Link
+      href="/top-100"
+      data-nav-item
+      aria-current={pathname === '/top-100' ? 'page' : undefined}
+      className={`${NAV_ITEM} ${className}`}
+    >
+      <span className="nav-lbl">Top 100</span>
+    </Link>
+  );
+}
+
 function NavWithPill({ children }: { children: ReactNode }) {
   return (
     <nav className="relative col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 justify-self-end sm:col-start-3">
@@ -54,6 +80,7 @@ function NavSkeleton() {
       aria-hidden="true"
       className="col-start-2 row-start-1 flex h-11 items-center justify-end gap-1 justify-self-end sm:col-start-3"
     >
+      <span className="hidden h-9 w-[4.5rem] rounded-full bg-white/[0.06] motion-safe:animate-pulse sm:block" />
       <span className="h-9 w-[4.75rem] rounded-full bg-white/[0.06] motion-safe:animate-pulse" />
       <span className="h-9 w-[5.5rem] rounded-full border border-emerald-300/25 bg-emerald-300/[0.05] motion-safe:animate-pulse" />
     </nav>
@@ -88,7 +115,10 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.94)]">
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)]">
+      {/* Center column 26rem (was 28rem): with Top 100 in the nav, the
+          side columns need the extra room so guest/user navs fit one
+          row from lg up instead of wrapping. Search stays centered. */}
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)]">
         <Link
           href="/"
           className="group col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 justify-self-start"
@@ -110,19 +140,25 @@ export function SiteHeader({
           </span>
         </Link>
 
-        <SearchBox
-          key={searchQuery ?? ''}
-          initialQuery={searchQuery}
-          onSearch={(query) => {
-            router.push(query ? `/search?q=${encodeURIComponent(query)}` : '/');
-          }}
-          className="col-span-2 row-start-2 w-full sm:col-span-1 sm:col-start-2 sm:row-start-1"
-        />
+        <div className="col-span-2 row-start-2 flex w-full min-w-0 items-center gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+          <Top100NavLink pathname={pathname} className="shrink-0 sm:hidden" />
+          <SearchBox
+            key={searchQuery ?? ''}
+            initialQuery={searchQuery}
+            onSearch={(query) => {
+              router.push(
+                query ? `/search?q=${encodeURIComponent(query)}` : '/',
+              );
+            }}
+            className="min-w-0 flex-1"
+          />
+        </div>
 
         {loading ? (
           <NavSkeleton />
         ) : user ? (
           <NavWithPill>
+            <Top100NavLink pathname={pathname} className="max-sm:hidden" />
             {user.role === 'ADMIN' && user.adminPanelPath ? (
               <Link
                 href={user.adminPanelPath}
@@ -166,6 +202,7 @@ export function SiteHeader({
           </NavWithPill>
         ) : (
           <NavWithPill>
+            <Top100NavLink pathname={pathname} className="max-sm:hidden" />
             <Link href="/auth/register" data-nav-item className={NAV_ITEM}>
               <span className="nav-lbl">Register</span>
             </Link>

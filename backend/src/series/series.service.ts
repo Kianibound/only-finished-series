@@ -11,7 +11,17 @@ import type {
   RandomSeriesResponse,
   SeriesDetail,
   SeriesListItem,
+  Top100Response,
 } from './series.types';
+import {
+  buildTop100Where,
+  mapTop100Rows,
+  TOP_100_LIMIT,
+  TOP_100_MIN_IMDB_VOTES,
+  TOP_100_MIN_TMDB_VOTES,
+  TOP_100_ORDER_BY,
+  TOP_100_SELECT,
+} from './top-100';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
@@ -331,6 +341,35 @@ export class SeriesService {
           genres: genres.map(({ name, slug }) => ({ name, slug })),
         };
       });
+  }
+
+  /**
+   * Both Top 100 lists in one response (one indexed query per tab).
+   * Ranking/eligibility rules live in ./top-100.
+   */
+  async top100(): Promise<Top100Response> {
+    const [series, miniseries] = await Promise.all([
+      this.prisma.series.findMany({
+        where: buildTop100Where('SERIES'),
+        orderBy: TOP_100_ORDER_BY,
+        take: TOP_100_LIMIT,
+        select: TOP_100_SELECT,
+      }),
+      this.prisma.series.findMany({
+        where: buildTop100Where('MINISERIES'),
+        orderBy: TOP_100_ORDER_BY,
+        take: TOP_100_LIMIT,
+        select: TOP_100_SELECT,
+      }),
+    ]);
+
+    return {
+      limit: TOP_100_LIMIT,
+      minTmdbVotes: TOP_100_MIN_TMDB_VOTES,
+      minImdbVotes: TOP_100_MIN_IMDB_VOTES,
+      series: mapTop100Rows(series),
+      miniseries: mapTop100Rows(miniseries),
+    };
   }
 
   async listGenres(): Promise<GenreListItem[]> {

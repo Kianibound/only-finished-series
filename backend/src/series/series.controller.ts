@@ -9,6 +9,7 @@ import type {
   RandomSeriesResponse,
   SeriesDetail,
   SeriesListItem,
+  Top100Response,
 } from './series.types';
 
 @Controller('series')
@@ -23,6 +24,11 @@ export class SeriesController {
   @Get('networks')
   listNetworks(): Promise<NetworkListItem[]> {
     return this.seriesService.listNetworks();
+  }
+
+  @Get('top-100')
+  top100(): Promise<Top100Response> {
+    return this.seriesService.top100();
   }
 
   @Get('random')

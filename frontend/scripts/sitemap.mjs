@@ -11,7 +11,7 @@ const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3001'
 ).replace(/\/+$/, '');
 const PAGE_SIZE = 50;
-const STATIC_PATHS = ['/', '/watchlist', '/auth/login'];
+const STATIC_PATHS = ['/', '/top-100', '/watchlist', '/auth/login'];
 
 function slugifyTitle(value) {
   return value

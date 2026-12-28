@@ -81,6 +81,38 @@ export interface PaginatedSeriesResponse {
   totalPages: number;
 }
 
+export interface TopRankedSeriesItem {
+  rank: number;
+  tmdbId: number;
+  title: string;
+  originalTitle: string;
+  type: SeriesType;
+  firstAirYear: number | null;
+  lastAirYear: number | null;
+  seasonCount: number;
+  episodeCount: number;
+  /** Blended worth-watching score the ranking is sorted by. */
+  worthScore: number;
+  /** External sources behind the score; empty = site scores only. */
+  sources: Array<'imdb' | 'tmdb'>;
+  /** Site (SeriesVerdict) scores blended into worthScore. */
+  siteScoreCount: number;
+  /** TMDB votes + IMDb votes, for display/tie-break transparency. */
+  combinedVotes: number;
+  posterPath: string | null;
+  backdropPath: string | null;
+  genres: GenreDetail[];
+}
+
+export interface Top100Response {
+  limit: number;
+  /** Eligibility thresholds, echoed so the UI can state them honestly. */
+  minTmdbVotes: number;
+  minImdbVotes: number;
+  series: TopRankedSeriesItem[];
+  miniseries: TopRankedSeriesItem[];
+}
+
 export interface GenreListItem {
   id: number;
   name: string;
