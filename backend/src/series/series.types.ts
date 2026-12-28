@@ -1,6 +1,11 @@
 import type { CreditRole, SeriesType } from '../generated/prisma/client';
 import type { SeriesRegion, SeriesSort } from './dto/list-series-query.dto';
 
+export interface GenreDetail {
+  name: string;
+  slug: string;
+}
+
 export interface SeriesListItem {
   id: number;
   tmdbId: number;
@@ -19,11 +24,7 @@ export interface SeriesListItem {
   voteCount: number;
   posterPath: string | null;
   backdropPath: string | null;
-}
-
-export interface GenreDetail {
-  name: string;
-  slug: string;
+  genres: GenreDetail[];
 }
 
 export interface NetworkDetail {
@@ -53,7 +54,6 @@ export interface SeasonDetail {
 }
 
 export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
-  genres: GenreDetail[];
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
   credits: CreditDetail[];

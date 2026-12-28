@@ -36,6 +36,15 @@ const WATCHLIST_SERIES_SELECT = {
   voteCount: true,
   posterPath: true,
   backdropPath: true,
+  genres: {
+    select: {
+      name: true,
+      slug: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
 } satisfies Prisma.SeriesSelect;
 
 function buildOrderBy(

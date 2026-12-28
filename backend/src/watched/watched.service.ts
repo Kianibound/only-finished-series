@@ -4,9 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { BadgesService } from '../badges/badges.service';
-import type { SeriesListItem } from '../series/series.types';
 import { activityWindow, tehranDayKey } from './activity-time';
 import type { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
 import type { MarkWatchedDto } from './dto/mark-watched.dto';
@@ -50,7 +50,16 @@ const WATCHED_SERIES_SELECT = {
   voteCount: true,
   posterPath: true,
   backdropPath: true,
-} satisfies Record<keyof Omit<SeriesListItem, 'id'>, true>;
+  genres: {
+    select: {
+      name: true,
+      slug: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
+} satisfies Prisma.SeriesSelect;
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (

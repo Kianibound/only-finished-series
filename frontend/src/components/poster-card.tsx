@@ -1,6 +1,10 @@
 import { BookmarkButton } from '@/components/bookmark-button';
 import { imageUrl } from '@/lib/images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
+import {
+  SeriesGenreLine,
+  SeriesGenreOverlay,
+} from '@/components/series-genres';
 import { WatchedButton } from '@/components/watched-button';
 import { type SeriesSummary } from '@/lib/series-api';
 import { MutedText } from '@/components/ui';
@@ -21,7 +25,7 @@ export function PosterCard({
     : null;
 
   return (
-    <article className="v1-card relative h-full overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.035]">
+    <article className="v1-card group relative h-full overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.035]">
       <div className="v1-poster relative aspect-[2/3] overflow-hidden bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
@@ -52,6 +56,7 @@ export function PosterCard({
 
         {showBookmark ? <BookmarkButton tmdbId={series.tmdbId} /> : null}
         <WatchedButton tmdbId={series.tmdbId} />
+        <SeriesGenreOverlay genres={series.genres ?? []} className="pr-12" />
 
         {series.voteAverage > 0 ? (
           <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
@@ -76,6 +81,7 @@ export function PosterCard({
             </>
           ) : null}
         </p>
+        <SeriesGenreLine genres={series.genres ?? []} />
       </div>
     </article>
   );

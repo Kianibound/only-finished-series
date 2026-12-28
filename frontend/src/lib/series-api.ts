@@ -30,6 +30,7 @@ export interface SeriesSummary {
   voteCount: number;
   posterPath: string | null;
   backdropPath: string | null;
+  genres: GenreDetail[];
 }
 
 export interface GenreDetail {

@@ -11,7 +11,6 @@ import {
 import { BackToTop } from '@/components/back-to-top';
 import { Filters } from '@/components/filters';
 import { Hero } from '@/components/hero';
-import { HomePuzzleCard } from '@/components/home-puzzle-card';
 import { HomeWatchGoalWidget } from '@/components/home-watch-goal-widget';
 import { HomeRails } from '@/components/home-rails';
 import { SectionToneWrap } from '@/components/section-wash';
@@ -475,29 +474,29 @@ export function HomeClient() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-8">
+        {/* Weekly puzzle intentionally not on home (profile + /puzzles keep
+            it). Section tones below flip so wash/plain alternation stays
+            strict with or without the watch-goal widget. */}
         <SectionToneWrap
           tone="wash"
           backdropPath={featured[0]?.backdropPath ?? null}
+          className={goalVisible ? '' : 'hidden'}
         >
-          <HomePuzzleCard />
-        </SectionToneWrap>
-
-        <SectionToneWrap tone="plain" className="mt-6 empty:hidden">
           <HomeWatchGoalWidget onVisibilityChange={setGoalVisible} />
         </SectionToneWrap>
 
         <SectionToneWrap
-          tone={goalVisible ? 'wash' : 'plain'}
+          tone={goalVisible ? 'plain' : 'wash'}
           backdropPath={featured[1]?.backdropPath ?? null}
-          className="mt-6"
+          className={goalVisible ? 'mt-6' : ''}
         >
           {renderFilters(true)}
         </SectionToneWrap>
 
-        <HomeRails toneOffset={goalVisible ? 0 : 1} />
+        <HomeRails toneOffset={goalVisible ? 1 : 0} />
 
         <SectionToneWrap
-          tone={goalVisible ? 'wash' : 'plain'}
+          tone={goalVisible ? 'plain' : 'wash'}
           backdropPath={featured[2]?.backdropPath ?? null}
           className="mt-6"
         >
@@ -505,7 +504,7 @@ export function HomeClient() {
         </SectionToneWrap>
 
         <SectionToneWrap
-          tone={goalVisible ? 'plain' : 'wash'}
+          tone={goalVisible ? 'wash' : 'plain'}
           backdropPath={featured[4]?.backdropPath ?? null}
           className="mt-6"
         >
@@ -592,7 +591,7 @@ export function HomeClient() {
 
       <div className="mx-auto max-w-7xl px-4 pb-24 sm:pb-8">
         <SectionToneWrap
-          tone={goalVisible ? 'wash' : 'plain'}
+          tone={goalVisible ? 'plain' : 'wash'}
           backdropPath={featured[3]?.backdropPath ?? null}
           className="mt-6"
         >

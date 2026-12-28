@@ -307,36 +307,45 @@ describe('SeriesService', () => {
     it('orders by genre overlap, then rating, then vote count', async () => {
       findUnique.mockResolvedValue({
         id: 10,
-        genres: [{ id: 1 }, { id: 2 }],
+        genres: [
+          { id: 1, name: 'Drama', slug: 'drama' },
+          { id: 2, name: 'Crime', slug: 'crime' },
+        ],
       });
       findMany.mockResolvedValue([
         {
           tmdbId: 101,
-          genres: [{ id: 1 }],
+          genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
           voteAverage: 9.5,
           voteCount: 100,
         },
         {
           tmdbId: 102,
-          genres: [{ id: 1 }, { id: 2 }],
+          genres: [
+            { id: 1, name: 'Drama', slug: 'drama' },
+            { id: 2, name: 'Crime', slug: 'crime' },
+          ],
           voteAverage: 7,
           voteCount: 50,
         },
         {
           tmdbId: 103,
-          genres: [{ id: 1 }, { id: 2 }],
+          genres: [
+            { id: 1, name: 'Drama', slug: 'drama' },
+            { id: 2, name: 'Crime', slug: 'crime' },
+          ],
           voteAverage: 8,
           voteCount: 10,
         },
         {
           tmdbId: 104,
-          genres: [{ id: 2 }],
+          genres: [{ id: 2, name: 'Crime', slug: 'crime' }],
           voteAverage: 8.5,
           voteCount: 10,
         },
         {
           tmdbId: 105,
-          genres: [{ id: 2 }],
+          genres: [{ id: 2, name: 'Crime', slug: 'crime' }],
           voteAverage: 8.5,
           voteCount: 30,
         },
@@ -347,13 +356,16 @@ describe('SeriesService', () => {
       expect(result.map((series) => series.tmdbId)).toEqual([
         103, 102, 101, 105, 104,
       ]);
-      expect(result[0]).not.toHaveProperty('genres');
+      expect(result[0].genres).toEqual([
+        { name: 'Drama', slug: 'drama' },
+        { name: 'Crime', slug: 'crime' },
+      ]);
     });
 
     it('excludes the series itself from the candidate query', async () => {
       findUnique.mockResolvedValue({
         id: 10,
-        genres: [{ id: 1 }],
+        genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
       });
       findMany.mockResolvedValue([]);
 
@@ -370,7 +382,10 @@ describe('SeriesService', () => {
           },
         },
         select: expect.objectContaining({
-          genres: { select: { id: true } },
+          genres: {
+            select: { id: true, name: true, slug: true },
+            orderBy: { name: 'asc' },
+          },
         }),
       });
     });
@@ -378,12 +393,12 @@ describe('SeriesService', () => {
     it('caps the result at 10 series', async () => {
       findUnique.mockResolvedValue({
         id: 10,
-        genres: [{ id: 1 }],
+        genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
       });
       findMany.mockResolvedValue(
         Array.from({ length: 12 }, (_, index) => ({
           tmdbId: 200 + index,
-          genres: [{ id: 1 }],
+          genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
           voteAverage: 9 - index * 0.1,
           voteCount: 100 - index,
         })),

@@ -33,12 +33,29 @@ function pathRequiresLogin(pathname: string): boolean {
 // Nav items keep the h-11 touch target; C1a underline draws on hover and
 // stays for the current page (see .nav-item in globals.css). No glow.
 const NAV_ITEM =
-  'nav-item relative z-[1] inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold text-zinc-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+  'nav-item relative z-[1] inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-sm sm:px-3.5 font-semibold text-zinc-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
 
 function NavWithPill({ children }: { children: ReactNode }) {
   return (
-    <nav className="relative order-2 flex flex-wrap items-center gap-1 sm:order-3">
+    <nav className="relative col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 justify-self-end sm:col-start-3">
       {children}
+    </nav>
+  );
+}
+
+/**
+ * Auth state is unknown on first paint (client fetch). Reserve the nav
+ * buttons' space with same-height placeholders so the search bar — in its
+ * own fixed center grid column — never moves when the real buttons swap in.
+ */
+function NavSkeleton() {
+  return (
+    <nav
+      aria-hidden="true"
+      className="col-start-2 row-start-1 flex h-11 items-center justify-end gap-1 justify-self-end sm:col-start-3"
+    >
+      <span className="h-9 w-[4.75rem] rounded-full bg-white/[0.06] motion-safe:animate-pulse" />
+      <span className="h-9 w-[5.5rem] rounded-full border border-emerald-300/25 bg-emerald-300/[0.05] motion-safe:animate-pulse" />
     </nav>
   );
 }
@@ -71,8 +88,11 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.94)]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="group flex items-center gap-2.5">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)]">
+        <Link
+          href="/"
+          className="group col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 justify-self-start"
+        >
           <Image
             decoding="async"
             src="/logo.svg"
@@ -84,7 +104,7 @@ export function SiteHeader({
             className="h-[34px] w-[34px] transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"
           />
           <span
-            className={`${sora.className} text-xl font-extrabold tracking-tight sm:text-2xl`}
+            className={`${sora.className} truncate text-lg font-extrabold tracking-tight sm:text-2xl`}
           >
             Finished Series
           </span>
@@ -96,21 +116,13 @@ export function SiteHeader({
           onSearch={(query) => {
             router.push(query ? `/search?q=${encodeURIComponent(query)}` : '/');
           }}
-          className="order-3 w-full max-w-md sm:order-2 sm:w-auto sm:flex-1"
+          className="col-span-2 row-start-2 w-full sm:col-span-1 sm:col-start-2 sm:row-start-1"
         />
 
         {loading ? (
-          <nav aria-hidden="true" className="flex items-center gap-3 text-sm" />
+          <NavSkeleton />
         ) : user ? (
           <NavWithPill>
-            <Link
-              href="/suggest"
-              data-nav-item
-              aria-current={pathname === '/suggest' ? 'page' : undefined}
-              className={NAV_ITEM}
-            >
-              <span className="nav-lbl relative z-[1]">Suggest a series</span>
-            </Link>
             {user.role === 'ADMIN' && user.adminPanelPath ? (
               <Link
                 href={user.adminPanelPath}
@@ -154,14 +166,6 @@ export function SiteHeader({
           </NavWithPill>
         ) : (
           <NavWithPill>
-            <Link
-              href="/suggest"
-              data-nav-item
-              aria-current={pathname === '/suggest' ? 'page' : undefined}
-              className={NAV_ITEM}
-            >
-              <span className="nav-lbl relative z-[1]">Suggest a series</span>
-            </Link>
             <Link href="/auth/register" data-nav-item className={NAV_ITEM}>
               <span className="nav-lbl">Register</span>
             </Link>

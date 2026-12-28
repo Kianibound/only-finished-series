@@ -36,6 +36,15 @@ const SERIES_LIST_SELECT = {
   voteCount: true,
   posterPath: true,
   backdropPath: true,
+  genres: {
+    select: {
+      name: true,
+      slug: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
 } satisfies Prisma.SeriesSelect;
 
 const SERIES_RANDOM_SELECT = {
@@ -55,6 +64,15 @@ const SERIES_RANDOM_SELECT = {
   voteCount: true,
   posterPath: true,
   backdropPath: true,
+  genres: {
+    select: {
+      name: true,
+      slug: true,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  },
 } satisfies Prisma.SeriesSelect;
 
 const SERIES_DETAIL_SELECT = {
@@ -270,6 +288,11 @@ export class SeriesService {
         genres: {
           select: {
             id: true,
+            name: true,
+            slug: true,
+          },
+          orderBy: {
+            name: 'asc',
           },
         },
       },
@@ -290,9 +313,11 @@ export class SeriesService {
       .slice(0, SIMILAR_LIMIT)
       .map(({ candidate }) => {
         const { genres, ...item } = candidate;
-        void genres;
 
-        return item;
+        return {
+          ...item,
+          genres: genres.map(({ name, slug }) => ({ name, slug })),
+        };
       });
   }
 

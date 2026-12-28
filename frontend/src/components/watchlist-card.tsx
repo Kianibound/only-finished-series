@@ -3,6 +3,10 @@
 import { BookmarkButton } from '@/components/bookmark-button';
 import { imageUrl } from '@/lib/images';
 import { ImageWithFallback } from '@/components/image-with-fallback';
+import {
+  SeriesGenreLine,
+  SeriesGenreOverlay,
+} from '@/components/series-genres';
 import { WatchedButton } from '@/components/watched-button';
 import { type SeriesSummary } from '@/lib/series-api';
 import { Button, Card, MutedText } from '@/components/ui';
@@ -29,7 +33,7 @@ export function WatchlistCard({
     <Card
       as="article"
       padding="none"
-      className="flex h-full flex-col overflow-hidden"
+      className="group flex h-full flex-col overflow-hidden"
     >
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
@@ -64,6 +68,7 @@ export function WatchlistCard({
 
         <BookmarkButton tmdbId={series.tmdbId} />
         <WatchedButton tmdbId={series.tmdbId} />
+        <SeriesGenreOverlay genres={series.genres ?? []} className="px-12" />
 
         {series.voteAverage > 0 ? (
           <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
@@ -83,6 +88,7 @@ export function WatchlistCard({
           {' · '}
           <span className="font-semibold text-amber-300">★ {score}</span>
         </p>
+        <SeriesGenreLine genres={series.genres ?? []} />
 
         <div className="mt-auto grid grid-cols-2 items-stretch gap-2 pt-3">
           <WatchedButton
