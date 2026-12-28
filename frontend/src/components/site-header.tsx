@@ -42,6 +42,28 @@ const NAV_ITEM =
  * it sits beside the search bar (second row) instead of squeezing the
  * logo + auth buttons row; from sm up it lives in the nav.
  */
+function TrophyIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-[15px] w-[15px] shrink-0 text-amber-300 transition-transform duration-200 group-hover:-rotate-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  );
+}
+
 function Top100NavLink({
   pathname,
   className = '',
@@ -49,13 +71,19 @@ function Top100NavLink({
   pathname: string;
   className?: string;
 }) {
+  const active = pathname === '/top-100';
   return (
     <Link
       href="/top-100"
       data-nav-item
-      aria-current={pathname === '/top-100' ? 'page' : undefined}
-      className={`${NAV_ITEM} ${className}`}
+      aria-current={active ? 'page' : undefined}
+      className={`${NAV_ITEM} nav-item-primary group gap-1.5 border px-3 transition-[border-color,background-color,color] duration-200 ease-out sm:px-3 ${
+        active
+          ? 'border-emerald-300/70 bg-emerald-300/[0.16] text-emerald-50'
+          : 'border-emerald-300/40 bg-emerald-300/[0.07] text-emerald-100 hover:border-emerald-300/70 hover:bg-emerald-300/[0.13] hover:text-emerald-50'
+      } ${className}`}
     >
+      <TrophyIcon />
       <span className="nav-lbl">Top 100</span>
     </Link>
   );
@@ -80,7 +108,8 @@ function NavSkeleton() {
       aria-hidden="true"
       className="col-start-2 row-start-1 flex h-11 items-center justify-end gap-1 justify-self-end sm:col-start-3"
     >
-      <span className="hidden h-9 w-[4.5rem] rounded-full bg-white/[0.06] motion-safe:animate-pulse sm:block" />
+      {/* First pill = boxed Top 100 link (icon + label), same width. */}
+      <span className="hidden h-9 w-[6.25rem] rounded-full border border-emerald-300/25 bg-emerald-300/[0.07] motion-safe:animate-pulse sm:block" />
       <span className="h-9 w-[4.75rem] rounded-full bg-white/[0.06] motion-safe:animate-pulse" />
       <span className="h-9 w-[5.5rem] rounded-full border border-emerald-300/25 bg-emerald-300/[0.05] motion-safe:animate-pulse" />
     </nav>
@@ -117,8 +146,11 @@ export function SiteHeader({
     <header className="sticky top-0 z-[60] border-b border-white/10 bg-[rgba(14,17,16,0.94)]">
       {/* Center column 26rem (was 28rem): with Top 100 in the nav, the
           side columns need the extra room so guest/user navs fit one
-          row from lg up instead of wrapping. Search stays centered. */}
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)]">
+          row from lg up instead of wrapping. The boxed Top 100 button
+          (icon + border) is wider, so at lg the center narrows to
+          23.5rem to compensate; xl restores 26rem. Search stays
+          centered in its column at every width. */}
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,23.5rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)]">
         <Link
           href="/"
           className="group col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 justify-self-start"
