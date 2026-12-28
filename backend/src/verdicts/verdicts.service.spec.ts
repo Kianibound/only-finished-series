@@ -10,10 +10,12 @@ describe('VerdictsService', () => {
   const verdictFindUnique = vi.fn();
   const verdictDeleteMany = vi.fn();
   const verdictAggregate = vi.fn();
+  const seriesUpdate = vi.fn();
 
   const prisma = {
     series: {
       findUnique: seriesFindUnique,
+      update: seriesUpdate,
     },
     watchedSeries: {
       findUnique: watchedFindUnique,
@@ -30,6 +32,12 @@ describe('VerdictsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Worth-score recompute after save/remove reads these.
+    seriesUpdate.mockResolvedValue({});
+    verdictAggregate.mockResolvedValue({
+      _avg: { score: null },
+      _count: { _all: 0 },
+    });
   });
 
   it('saves a score for a watched series', async () => {
@@ -97,30 +105,71 @@ describe('VerdictsService', () => {
     );
   });
 
-  it('hides the average below 10 scores but still reports the count', async () => {
-    seriesFindUnique.mockResolvedValue({ id: 42 });
+  it('blends external data with site votes from the first vote', async () => {
+    seriesFindUnique.mockResolvedValue({
+      id: 42,
+      imdbRating: 9.5,
+      imdbVotes: 2000000,
+      voteAverage: 8.9,
+      voteCount: 14000,
+    });
     verdictAggregate.mockResolvedValue({
-      _avg: { score: 7.84 },
-      _count: { _all: 9 },
+      _avg: { score: 9 },
+      _count: { _all: 3 },
     });
 
     await expect(service.stats(1396)).resolves.toEqual({
-      average: null,
-      count: 9,
+      score: 9.3,
+      externalScore: 9.4,
+      sources: ['imdb', 'tmdb'],
+      imdbRating: 9.5,
+      imdbVotes: 2000000,
+      tmdbRating: 8.9,
+      tmdbVotes: 14000,
+      average: 9,
+      count: 3,
     });
   });
 
-  it('shows the rounded average with the count at 10 scores', async () => {
-    seriesFindUnique.mockResolvedValue({ id: 42 });
+  it('scores from TMDB alone before the IMDb backfill runs', async () => {
+    seriesFindUnique.mockResolvedValue({
+      id: 42,
+      imdbRating: null,
+      imdbVotes: null,
+      voteAverage: 8.6,
+      voteCount: 5000,
+    });
     verdictAggregate.mockResolvedValue({
-      _avg: { score: 7.84 },
-      _count: { _all: 10 },
+      _avg: { score: null },
+      _count: { _all: 0 },
     });
 
-    await expect(service.stats(1396)).resolves.toEqual({
-      average: 7.8,
-      count: 10,
+    const stats = await service.stats(1396);
+
+    expect(stats.sources).toEqual(['tmdb']);
+    expect(stats.score).toBe(8.5);
+    expect(stats.average).toBeNull();
+    expect(stats.count).toBe(0);
+  });
+
+  it('reports no score when there is no rating data at all', async () => {
+    seriesFindUnique.mockResolvedValue({
+      id: 42,
+      imdbRating: null,
+      imdbVotes: null,
+      voteAverage: 0,
+      voteCount: 0,
     });
+    verdictAggregate.mockResolvedValue({
+      _avg: { score: null },
+      _count: { _all: 0 },
+    });
+
+    const stats = await service.stats(1396);
+
+    expect(stats.score).toBeNull();
+    expect(stats.externalScore).toBeNull();
+    expect(stats.sources).toEqual([]);
   });
 
   it('returns 404 for community stats of an unknown series', async () => {

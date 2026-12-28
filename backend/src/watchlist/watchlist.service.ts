@@ -34,6 +34,7 @@ const WATCHLIST_SERIES_SELECT = {
   episodeCount: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -53,20 +54,20 @@ function buildOrderBy(
   switch (sort) {
     case 'rating':
       return [
-        { series: { voteAverage: 'desc' } },
+        { series: { worthScore: { sort: 'desc', nulls: 'last' } } },
         { series: { voteCount: 'desc' } },
         { id: 'asc' },
       ];
     case 'rating-asc':
       return [
-        { series: { voteAverage: 'asc' } },
+        { series: { worthScore: { sort: 'asc', nulls: 'last' } } },
         { series: { voteCount: 'desc' } },
         { id: 'asc' },
       ];
     case 'popular':
       return [
         { series: { voteCount: 'desc' } },
-        { series: { voteAverage: 'desc' } },
+        { series: { worthScore: { sort: 'desc', nulls: 'last' } } },
         { id: 'asc' },
       ];
     case 'newest':

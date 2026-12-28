@@ -41,7 +41,8 @@
     "import:trailers": "nest build && node dist/import/trailer-backfill.script.js",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "backfill:worth-score": "nest build && node dist/import/worth-score-backfill.script.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

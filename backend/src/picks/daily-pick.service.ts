@@ -21,6 +21,7 @@ const DAILY_PICK_SERIES_SELECT = {
   episodeRuntime: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {

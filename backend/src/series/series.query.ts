@@ -75,7 +75,9 @@ export function buildSeriesWhere(
   }
 
   if (query.minRating !== undefined) {
-    where.voteAverage = { gte: query.minRating };
+    // Rating filter = worth-watching score (the number cards show),
+    // not the raw TMDB average. Null scores never pass a minimum.
+    where.worthScore = { gte: query.minRating };
   }
 
   if (query.minVotes !== undefined || query.maxVotes !== undefined) {
@@ -157,9 +159,17 @@ export function buildSeriesOrderBy(
 ): Prisma.SeriesOrderByWithRelationInput[] {
   switch (sort) {
     case 'rating':
-      return [{ voteAverage: 'desc' }, { voteCount: 'desc' }, { id: 'asc' }];
+      return [
+        { worthScore: { sort: 'desc', nulls: 'last' } },
+        { voteCount: 'desc' },
+        { id: 'asc' },
+      ];
     case 'rating-asc':
-      return [{ voteAverage: 'asc' }, { voteCount: 'desc' }, { id: 'asc' }];
+      return [
+        { worthScore: { sort: 'asc', nulls: 'last' } },
+        { voteCount: 'desc' },
+        { id: 'asc' },
+      ];
     case 'newest':
       return [
         { firstAirYear: { sort: 'desc', nulls: 'last' } },
@@ -172,6 +182,10 @@ export function buildSeriesOrderBy(
       ];
     case 'popular':
     default:
-      return [{ voteCount: 'desc' }, { voteAverage: 'desc' }, { id: 'asc' }];
+      return [
+        { voteCount: 'desc' },
+        { worthScore: { sort: 'desc', nulls: 'last' } },
+        { id: 'asc' },
+      ];
   }
 }

@@ -13,6 +13,7 @@ import {
 } from '@/lib/verdict-api';
 import { useWatchedState } from '@/lib/watched-state';
 import { LoginModal } from '@/components/login-modal';
+import { spectrumColor } from '@/components/worth-score-badge';
 
 interface VerdictSectionProps {
   tmdbId: number;
@@ -21,18 +22,13 @@ interface VerdictSectionProps {
 }
 
 const SCORES = Array.from({ length: 10 }, (_, index) => index + 1);
-const COMMUNITY_MIN_SCORES = 10;
 
 /**
- * Red to green spectrum by score value: 1 deep red, 5 amber/yellow,
- * 10 green. Selected buttons are filled with the spectrum colour;
- * unselected ones keep a subtle tint + outline so the number stays
- * readable at all times.
+ * Score buttons use the shared red-to-green spectrum (see
+ * worth-score-badge). Selected buttons are filled with the spectrum
+ * colour; unselected ones keep a subtle tint + outline so the number
+ * stays readable at all times.
  */
-function spectrumColor(score: number): string {
-  const hue = ((score - 1) / 9) * 130;
-  return `hsl(${hue} 72% 46%)`;
-}
 
 function spectrumStyle(score: number, selected: boolean): CSSProperties {
   const hue = ((score - 1) / 9) * 130;
@@ -101,8 +97,8 @@ function ScoreRing({ average }: { average: number | null }) {
       role="img"
       aria-label={
         average === null
-          ? 'No community average yet'
-          : `Community average ${average.toFixed(1)} out of 10`
+          ? 'No rating data yet'
+          : `Worth-watching score ${average.toFixed(1)} out of 10`
       }
     >
       <svg
@@ -260,19 +256,41 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
     }
   }
 
-  const showAverage =
-    stats !== null &&
-    stats.count >= COMMUNITY_MIN_SCORES &&
-    stats.average !== null;
-
+  // The ring shows the blended worth-watching score: external
+  // IMDb/TMDB data from day one, site votes blending in gradually.
+  // The label always says where the number comes from.
+  const sourceLabel =
+    stats === null || stats.sources.length === 0
+      ? null
+      : stats.sources
+          .map((source) => (source === 'imdb' ? 'IMDb' : 'TMDB'))
+          .join(' + ');
   const communityText =
     stats === null
-      ? 'Loading community verdict…'
-      : showAverage
-        ? `${stats.count.toLocaleString('en-US')} finished viewers scored the complete run & finale.`
-        : `Not enough scores yet · ${stats.count.toLocaleString('en-US')} ${
-            stats.count === 1 ? 'score' : 'scores'
-          } so far.`;
+      ? 'Loading score…'
+      : stats.score === null
+        ? 'No rating data yet — be the first finished viewer to score the complete run.'
+        : [
+            sourceLabel ? `Based on ${sourceLabel}` : 'Based on site scores',
+            stats.count > 0
+              ? `${stats.count.toLocaleString('en-US')} site ${
+                  stats.count === 1 ? 'score' : 'scores'
+                }${stats.average !== null ? ` (avg ${stats.average.toFixed(1)})` : ''} blended in`
+              : 'no site scores yet — yours will blend in',
+          ].join(' · ') + '.';
+  const breakdownText =
+    stats === null
+      ? null
+      : [
+          stats.imdbRating !== null && stats.imdbVotes !== null
+            ? `IMDb ${stats.imdbRating.toFixed(1)} (${stats.imdbVotes.toLocaleString('en-US')} votes)`
+            : null,
+          stats.tmdbVotes > 0
+            ? `TMDB ${stats.tmdbRating.toFixed(1)} (${stats.tmdbVotes.toLocaleString('en-US')} votes)`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null;
 
   return (
     <section
@@ -281,7 +299,7 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
       className="mt-6 grid items-center gap-6 border-t border-white/10 pt-6 lg:grid-cols-[minmax(400px,0.92fr)_minmax(0,1.35fr)] lg:gap-10"
     >
       <div className="flex min-w-0 items-center gap-6">
-        <ScoreRing average={showAverage ? stats.average : null} />
+        <ScoreRing average={stats?.score ?? null} />
         <div className="min-w-0">
           <h2
             id="verdict-heading"
@@ -292,6 +310,11 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
           <p className="mt-2.5 max-w-[34ch] text-[15.5px] leading-[1.55] text-zinc-400">
             {communityText}
           </p>
+          {breakdownText ? (
+            <p className="mt-1.5 text-[13px] leading-[1.5] text-zinc-500">
+              {breakdownText}
+            </p>
+          ) : null}
         </div>
       </div>
 

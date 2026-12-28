@@ -22,6 +22,8 @@ export interface SeriesListItem {
   episodeCount: number;
   voteAverage: number;
   voteCount: number;
+  /** Blended worth-watching score; null = no rating data yet. */
+  worthScore: number | null;
   posterPath: string | null;
   backdropPath: string | null;
   genres: GenreDetail[];
@@ -53,11 +55,20 @@ export interface SeasonDetail {
   posterPath: string | null;
 }
 
+export interface EpisodeRatingDetail {
+  seasonNumber: number;
+  episodeNumber: number;
+  rating: number;
+  votes: number;
+}
+
 export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
   credits: CreditDetail[];
   trailer: TrailerDetail | null;
+  /** IMDb per-episode ratings for the chart; empty = no data. */
+  episodeRatings: EpisodeRatingDetail[];
 }
 
 export type RandomSeriesResponse = Omit<SeriesListItem, 'id'>;

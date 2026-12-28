@@ -28,6 +28,8 @@ export interface SeriesSummary {
   episodeCount: number;
   voteAverage: number;
   voteCount: number;
+  /** Blended worth-watching score; null = no rating data yet. */
+  worthScore: number | null;
   posterPath: string | null;
   backdropPath: string | null;
   genres: GenreDetail[];

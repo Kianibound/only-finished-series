@@ -25,6 +25,11 @@ import type {
 import { ImportVerificationService } from './import.verification.service';
 import { ImdbDatasetsService } from './imdb-datasets.service';
 import {
+  applyImdbRatings,
+  type ImdbRatingsTarget,
+} from './imdb-ratings.writer';
+import { computeWorthScore } from '../worth-score/worth-score';
+import {
   dim,
   finishProgress,
   formatWeeklyCheckHeader,
@@ -845,6 +850,12 @@ export class ImportService {
         record.id,
         result.data.credits,
       );
+      await this.applyImdbRatingsSafely([
+        {
+          id: record.id,
+          imdbId: result.data.externalIds?.imdbId ?? null,
+        },
+      ]);
 
       summary.imported = 1;
       (summary.importedSeries ??= []).push({
@@ -938,6 +949,9 @@ export class ImportService {
         record.id,
         series.credits,
       );
+      await this.applyImdbRatingsSafely([
+        { id: record.id, imdbId: series.externalIds?.imdbId ?? null },
+      ]);
 
       return { imported: true, id: record.id };
     } catch (error) {
@@ -1350,49 +1364,87 @@ export class ImportService {
       verified.flatMap((series) => series.networks),
     );
 
-    for (const series of verified) {
-      throwIfPaused(options);
+    const importedRecords: ImdbRatingsTarget[] = [];
 
-      try {
-        const record = await this.upsertSeries(series, genreIds, networkIds);
-        await this.creditsService.upsertCreditsForSeries(
-          record.id,
-          series.credits,
-        );
-        summary.imported += 1;
-        state.completedIds.add(series.tmdbId);
-        this.emitSnapshot(options, summary, state, 'adding');
-        (summary.importedSeries ??= []).push({
-          tmdbId: series.tmdbId,
-          name: series.title,
-        });
-        done += 1;
-        onProgress?.({
-          done,
-          total,
-          name: series.title,
-          outcome: 'imported',
-        });
-      } catch (error) {
-        summary.failed += 1;
-        state.failedIds.push(series.tmdbId);
-        this.emitSnapshot(options, summary, state, 'adding');
-        done += 1;
-        onProgress?.({
-          done,
-          total,
-          name: series.title,
-          outcome: 'failed',
-        });
-        this.logger.error(
-          `Failed to import TMDB series ${series.tmdbId}: ${getErrorMessage(
-            error,
-          )}`,
-        );
+    try {
+      for (const series of verified) {
+        throwIfPaused(options);
+
+        try {
+          const record = await this.upsertSeries(series, genreIds, networkIds);
+          await this.creditsService.upsertCreditsForSeries(
+            record.id,
+            series.credits,
+          );
+          importedRecords.push({
+            id: record.id,
+            imdbId: series.externalIds?.imdbId ?? null,
+          });
+          summary.imported += 1;
+          state.completedIds.add(series.tmdbId);
+          this.emitSnapshot(options, summary, state, 'adding');
+          (summary.importedSeries ??= []).push({
+            tmdbId: series.tmdbId,
+            name: series.title,
+          });
+          done += 1;
+          onProgress?.({
+            done,
+            total,
+            name: series.title,
+            outcome: 'imported',
+          });
+        } catch (error) {
+          summary.failed += 1;
+          state.failedIds.push(series.tmdbId);
+          this.emitSnapshot(options, summary, state, 'adding');
+          done += 1;
+          onProgress?.({
+            done,
+            total,
+            name: series.title,
+            outcome: 'failed',
+          });
+          this.logger.error(
+            `Failed to import TMDB series ${series.tmdbId}: ${getErrorMessage(
+              error,
+            )}`,
+          );
+        }
       }
+    } finally {
+      // IMDb ratings + episode ratings + final worth score for what
+      // this batch imported — also on pause, so completed series are
+      // never left with the provisional TMDB-only score. Datasets are
+      // only read when already cached (never downloaded mid-import);
+      // the worth-score backfill script fills any gaps later.
+      await this.applyImdbRatingsSafely(importedRecords);
     }
 
     return summary;
+  }
+
+  /**
+   * IMDb rating/episode application must never fail an import: the
+   * series is stored with its TMDB-based initial score either way,
+   * and the backfill script can fill IMDb data later.
+   */
+  private async applyImdbRatingsSafely(
+    records: ImdbRatingsTarget[],
+  ): Promise<void> {
+    if (records.length === 0) {
+      return;
+    }
+
+    try {
+      await applyImdbRatings(this.prisma, this.imdbDatasets, records);
+    } catch (error) {
+      this.logger.warn(
+        `IMDb ratings not applied for ${records.length} imported ` +
+          `series: ${getErrorMessage(error)} — run the worth-score ` +
+          'backfill to fill them',
+      );
+    }
   }
 
   /**
@@ -1659,6 +1711,33 @@ export class ImportService {
     }));
     const seasonsCreate = seasons.length > 0 ? { create: seasons } : {};
 
+    // Exact IMDb id from TMDB external_ids. A clash with a different
+    // series (bad TMDB data) drops the id instead of failing the
+    // import on the unique index; the backfill reports unmatched ids.
+    let imdbId = series.externalIds?.imdbId ?? null;
+
+    if (imdbId) {
+      const clash = await this.prisma.series.findUnique({
+        where: { imdbId },
+        select: { tmdbId: true },
+      });
+
+      if (clash && clash.tmdbId !== series.tmdbId) {
+        this.logger.warn(
+          `IMDb id ${imdbId} already belongs to TMDB series ` +
+            `${clash.tmdbId}; not assigning it to ${series.tmdbId}`,
+        );
+        imdbId = null;
+      }
+    }
+
+    // Provisional TMDB-only score so the series is never scoreless;
+    // applyImdbRatingsSafely recomputes with IMDb + site votes right
+    // after the batch upserts.
+    const initialScore = computeWorthScore({
+      tmdb: { rating: series.voteAverage, votes: series.voteCount },
+    });
+
     const data = {
       title: series.title,
       originalTitle: series.originalTitle,
@@ -1676,6 +1755,9 @@ export class ImportService {
       episodeRuntime: series.episodeRuntime,
       voteAverage: series.voteAverage,
       voteCount: series.voteCount,
+      imdbId,
+      externalScore: initialScore.externalScore,
+      worthScore: initialScore.score,
       posterPath: series.posterPath,
       backdropPath: series.backdropPath,
       trailerSite: series.trailer?.site ?? null,

@@ -7,6 +7,7 @@ import {
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { BadgesService } from '../badges/badges.service';
+import { recomputeSeriesWorthScore } from '../worth-score/worth-score';
 import { activityWindow, tehranDayKey } from './activity-time';
 import type { ListWatchedSeriesQueryDto } from './dto/list-watched-series-query.dto';
 import type { MarkWatchedDto } from './dto/mark-watched.dto';
@@ -48,6 +49,7 @@ const WATCHED_SERIES_SELECT = {
   episodeCount: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -252,6 +254,17 @@ export class WatchedService {
 
     if (result.count === 0) {
       throw new NotFoundException('Watched series not found');
+    }
+
+    // Unwatching deletes the verdict too, so the stored worth score
+    // must drop that site vote from its blend.
+    const series = await this.prisma.series.findUnique({
+      where: { tmdbId },
+      select: { id: true },
+    });
+
+    if (series) {
+      await recomputeSeriesWorthScore(this.prisma, series.id);
     }
 
     return { success: true };

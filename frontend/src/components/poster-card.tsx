@@ -8,6 +8,7 @@ import {
 import { WatchedButton } from '@/components/watched-button';
 import { type SeriesSummary } from '@/lib/series-api';
 import { MutedText } from '@/components/ui';
+import { WorthScoreBadge } from '@/components/worth-score-badge';
 
 interface PosterCardProps {
   series: SeriesSummary;
@@ -58,11 +59,10 @@ export function PosterCard({
         <WatchedButton tmdbId={series.tmdbId} />
         <SeriesGenreOverlay genres={series.genres ?? []} className="pr-12" />
 
-        {series.voteAverage > 0 ? (
-          <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
-            {series.voteAverage.toFixed(1)}
-          </span>
-        ) : null}
+        <WorthScoreBadge
+          score={series.worthScore}
+          className="absolute right-2 top-2 z-[2]"
+        />
       </div>
 
       <div className="space-y-1 p-3">

@@ -23,7 +23,7 @@ describe('buildSeriesWhere', () => {
       status: { in: ['ENDED', 'CANCELED'] },
       type: 'SERIES',
       firstAirYear: 2008,
-      voteAverage: { gte: 8.5 },
+      worthScore: { gte: 8.5 },
       genres: { some: { slug: { in: ['drama', 'crime'] } } },
       networks: { some: { slug: { in: ['amc'] } } },
     });
@@ -57,7 +57,7 @@ describe('buildSeriesWhere', () => {
     expect(where.OR).toBeUndefined();
     expect(where.type).toBeUndefined();
     expect(where.firstAirYear).toBeUndefined();
-    expect(where.voteAverage).toBeUndefined();
+    expect(where.worthScore).toBeUndefined();
     expect(where.voteCount).toBeUndefined();
     expect(where.genres).toBeUndefined();
     expect(where.networks).toBeUndefined();
@@ -219,22 +219,22 @@ describe('buildSeriesOrderBy', () => {
   it('sorts by popularity by default', () => {
     expect(buildSeriesOrderBy()).toEqual([
       { voteCount: 'desc' },
-      { voteAverage: 'desc' },
+      { worthScore: { sort: 'desc', nulls: 'last' } },
       { id: 'asc' },
     ]);
   });
 
-  it('sorts by rating', () => {
+  it('sorts by worth score, scoreless series last', () => {
     expect(buildSeriesOrderBy('rating')).toEqual([
-      { voteAverage: 'desc' },
+      { worthScore: { sort: 'desc', nulls: 'last' } },
       { voteCount: 'desc' },
       { id: 'asc' },
     ]);
   });
 
-  it('sorts by rating ascending', () => {
+  it('sorts by worth score ascending, scoreless series last', () => {
     expect(buildSeriesOrderBy('rating-asc')).toEqual([
-      { voteAverage: 'asc' },
+      { worthScore: { sort: 'asc', nulls: 'last' } },
       { voteCount: 'desc' },
       { id: 'asc' },
     ]);

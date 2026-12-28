@@ -51,13 +51,13 @@ describe('SeriesService', () => {
         skip: 100,
         take: 50,
         orderBy: [
-          { voteAverage: 'desc' },
+          { worthScore: { sort: 'desc', nulls: 'last' } },
           { voteCount: 'desc' },
           { id: 'asc' },
         ],
         where: expect.objectContaining({
           status: { in: ['ENDED', 'CANCELED'] },
-          voteAverage: { gte: 8 },
+          worthScore: { gte: 8 },
           genres: { some: { slug: { in: ['drama'] } } },
         }),
       }),
@@ -91,7 +91,7 @@ describe('SeriesService', () => {
         take: 20,
         orderBy: [
           { voteCount: 'desc' },
-          { voteAverage: 'desc' },
+          { worthScore: { sort: 'desc', nulls: 'last' } },
           { id: 'asc' },
         ],
       }),
@@ -120,6 +120,10 @@ describe('SeriesService', () => {
       episodeCount: 62,
       voteAverage: 8.9,
       voteCount: 14000,
+      worthScore: 9.3,
+      episodeRatings: [
+        { seasonNumber: 1, episodeNumber: 1, rating: 8.1, votes: 1000 },
+      ],
       posterPath: '/poster.jpg',
       backdropPath: '/backdrop.jpg',
       genres: [{ name: 'Crime', slug: 'crime' }],
@@ -240,7 +244,7 @@ describe('SeriesService', () => {
       where: expect.objectContaining({
         status: { in: ['ENDED', 'CANCELED'] },
         type: 'SERIES',
-        voteAverage: { gte: 8 },
+        worthScore: { gte: 8 },
         genres: { some: { slug: { in: ['drama'] } } },
       }),
     });
@@ -249,7 +253,7 @@ describe('SeriesService', () => {
         where: expect.objectContaining({
           status: { in: ['ENDED', 'CANCELED'] },
           type: 'SERIES',
-          voteAverage: { gte: 8 },
+          worthScore: { gte: 8 },
           genres: { some: { slug: { in: ['drama'] } } },
         }),
         orderBy: { id: 'asc' },
@@ -317,6 +321,7 @@ describe('SeriesService', () => {
           tmdbId: 101,
           genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
           voteAverage: 9.5,
+          worthScore: 9.5,
           voteCount: 100,
         },
         {
@@ -326,6 +331,7 @@ describe('SeriesService', () => {
             { id: 2, name: 'Crime', slug: 'crime' },
           ],
           voteAverage: 7,
+          worthScore: 7,
           voteCount: 50,
         },
         {
@@ -335,18 +341,21 @@ describe('SeriesService', () => {
             { id: 2, name: 'Crime', slug: 'crime' },
           ],
           voteAverage: 8,
+          worthScore: 8,
           voteCount: 10,
         },
         {
           tmdbId: 104,
           genres: [{ id: 2, name: 'Crime', slug: 'crime' }],
           voteAverage: 8.5,
+          worthScore: 8.5,
           voteCount: 10,
         },
         {
           tmdbId: 105,
           genres: [{ id: 2, name: 'Crime', slug: 'crime' }],
           voteAverage: 8.5,
+          worthScore: 8.5,
           voteCount: 30,
         },
       ]);
@@ -400,6 +409,7 @@ describe('SeriesService', () => {
           tmdbId: 200 + index,
           genres: [{ id: 1, name: 'Drama', slug: 'drama' }],
           voteAverage: 9 - index * 0.1,
+          worthScore: 9 - index * 0.1,
           voteCount: 100 - index,
         })),
       );

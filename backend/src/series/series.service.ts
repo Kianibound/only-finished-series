@@ -34,6 +34,7 @@ const SERIES_LIST_SELECT = {
   episodeCount: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -62,6 +63,7 @@ const SERIES_RANDOM_SELECT = {
   episodeCount: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -90,6 +92,7 @@ const SERIES_DETAIL_SELECT = {
   episodeCount: true,
   voteAverage: true,
   voteCount: true,
+  worthScore: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -133,6 +136,15 @@ const SERIES_DETAIL_SELECT = {
     orderBy: {
       id: 'asc',
     },
+  },
+  episodeRatings: {
+    select: {
+      seasonNumber: true,
+      episodeNumber: true,
+      rating: true,
+      votes: true,
+    },
+    orderBy: [{ seasonNumber: 'asc' }, { episodeNumber: 'asc' }],
   },
   trailerSite: true,
   trailerKey: true,
@@ -307,7 +319,7 @@ export class SeriesService {
       .sort(
         (a, b) =>
           b.overlap - a.overlap ||
-          b.candidate.voteAverage - a.candidate.voteAverage ||
+          (b.candidate.worthScore ?? -1) - (a.candidate.worthScore ?? -1) ||
           b.candidate.voteCount - a.candidate.voteCount,
       )
       .slice(0, SIMILAR_LIMIT)

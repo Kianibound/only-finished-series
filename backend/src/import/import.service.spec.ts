@@ -112,7 +112,21 @@ describe('ImportService verification gate', () => {
       findUnique: networkFindUnique,
       create: networkCreate,
     },
-    series: { upsert: seriesUpsert, findMany: seriesFindMany },
+    series: {
+      upsert: seriesUpsert,
+      findMany: seriesFindMany,
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    seriesVerdict: {
+      aggregate: vi
+        .fn()
+        .mockResolvedValue({ _avg: { score: null }, _count: { _all: 0 } }),
+    },
+    episodeRating: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
   } as unknown as PrismaService;
 
   const verificationService = {
@@ -126,6 +140,8 @@ describe('ImportService verification gate', () => {
   const imdbDatasets = {
     hasCachedDataset,
     loadEndYears,
+    loadRatings: vi.fn().mockResolvedValue(new Map()),
+    loadEpisodeRatings: vi.fn().mockResolvedValue(new Map()),
   } as unknown as ImdbDatasetsService;
 
   const configService = new ConfigService({
@@ -393,6 +409,31 @@ describe('ImportService verification gate', () => {
     );
   });
 
+  it('stores the IMDb id and a TMDB-based initial worth score', async () => {
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, `Show ${id}`),
+        external_ids: { imdb_id: 'tt0903747' },
+      }),
+    );
+
+    await service.run();
+
+    expect(seriesUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          imdbId: 'tt0903747',
+          // TMDB 8.9 / 14,000 votes, Bayesian-shrunk (m=250, C=7).
+          externalScore: expect.closeTo(8.87, 2),
+          worthScore: expect.closeTo(8.87, 2),
+        }),
+        update: expect.objectContaining({ imdbId: 'tt0903747' }),
+      }),
+    );
+  });
+
   it('persists the episode runtime on upsert', async () => {
     verify.mockResolvedValue({ ok: true });
 
@@ -433,7 +474,21 @@ describe('ImportService weekly check', () => {
       findUnique: networkFindUnique,
       create: networkCreate,
     },
-    series: { upsert: seriesUpsert, findMany: seriesFindMany },
+    series: {
+      upsert: seriesUpsert,
+      findMany: seriesFindMany,
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    seriesVerdict: {
+      aggregate: vi
+        .fn()
+        .mockResolvedValue({ _avg: { score: null }, _count: { _all: 0 } }),
+    },
+    episodeRating: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
   } as unknown as PrismaService;
 
   const verificationService = {
@@ -447,6 +502,8 @@ describe('ImportService weekly check', () => {
   const imdbDatasets = {
     hasCachedDataset,
     loadEndYears,
+    loadRatings: vi.fn().mockResolvedValue(new Map()),
+    loadEpisodeRatings: vi.fn().mockResolvedValue(new Map()),
   } as unknown as ImdbDatasetsService;
 
   const service = new ImportService(
@@ -822,7 +879,21 @@ describe('ImportService checkpoint and transient failures', () => {
           findUnique: vi.fn().mockResolvedValue(null),
           create: vi.fn().mockResolvedValue({ id: 1 }),
         },
-        series: { upsert: seriesUpsert, findMany: seriesFindMany },
+        series: {
+          upsert: seriesUpsert,
+          findMany: seriesFindMany,
+          findUnique: vi.fn().mockResolvedValue(null),
+          update: vi.fn().mockResolvedValue({}),
+        },
+        seriesVerdict: {
+          aggregate: vi
+            .fn()
+            .mockResolvedValue({ _avg: { score: null }, _count: { _all: 0 } }),
+        },
+        episodeRating: {
+          deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+          createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
       } as unknown as PrismaService,
       new ConfigService({
         TMDB_IMPORT_LIMIT: 10,
@@ -835,6 +906,8 @@ describe('ImportService checkpoint and transient failures', () => {
       {
         hasCachedDataset: vi.fn().mockResolvedValue(true),
         loadEndYears: vi.fn().mockResolvedValue(new Map()),
+        loadRatings: vi.fn().mockResolvedValue(new Map()),
+        loadEpisodeRatings: vi.fn().mockResolvedValue(new Map()),
       } as unknown as ImdbDatasetsService,
     );
 

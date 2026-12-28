@@ -16,6 +16,8 @@ describe('WatchedService', () => {
   const watchedFindFirst = vi.fn();
   const watchedUpdate = vi.fn();
   const verdictDeleteMany = vi.fn();
+  const verdictAggregate = vi.fn();
+  const seriesUpdate = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
   );
@@ -24,6 +26,7 @@ describe('WatchedService', () => {
     $transaction: transaction,
     series: {
       findUnique: seriesFindUnique,
+      update: seriesUpdate,
     },
     watchedSeries: {
       create: watchedCreate,
@@ -35,6 +38,7 @@ describe('WatchedService', () => {
     },
     seriesVerdict: {
       deleteMany: verdictDeleteMany,
+      aggregate: verdictAggregate,
     },
   } as unknown as PrismaService;
 
@@ -230,6 +234,19 @@ describe('WatchedService', () => {
   it('removes only the caller own mark and its verdict', async () => {
     verdictDeleteMany.mockResolvedValue({ count: 1 });
     watchedDeleteMany.mockResolvedValue({ count: 1 });
+    // Worth-score recompute after the verdict deletion.
+    seriesFindUnique.mockResolvedValue({
+      id: 42,
+      imdbRating: null,
+      imdbVotes: null,
+      voteAverage: 8.6,
+      voteCount: 5000,
+    });
+    verdictAggregate.mockResolvedValue({
+      _avg: { score: null },
+      _count: { _all: 0 },
+    });
+    seriesUpdate.mockResolvedValue({});
 
     const result = await service.remove(7, 1396);
 
@@ -246,6 +263,14 @@ describe('WatchedService', () => {
       },
     });
     expect(result).toEqual({ success: true });
+    // Stored worth score recomputed without the deleted site vote.
+    expect(seriesUpdate).toHaveBeenCalledWith({
+      where: { id: 42 },
+      data: {
+        externalScore: expect.closeTo(8.52, 2),
+        worthScore: expect.closeTo(8.52, 2),
+      },
+    });
   });
 
   it('returns 404 when removing a series not marked as watched', async () => {

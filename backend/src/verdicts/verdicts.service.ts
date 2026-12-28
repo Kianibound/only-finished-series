@@ -10,8 +10,10 @@ import type {
   SaveVerdictResponse,
   VerdictStatsResponse,
 } from './verdicts.types';
-
-const MIN_COMMUNITY_SCORES = 10;
+import {
+  computeWorthScore,
+  recomputeSeriesWorthScore,
+} from '../worth-score/worth-score';
 
 @Injectable()
 export class VerdictsService {
@@ -62,6 +64,10 @@ export class VerdictsService {
       select: { score: true },
     });
 
+    // Site votes blend into the stored worth score (cards + rating
+    // sort read the stored value, so it must move with every vote).
+    await recomputeSeriesWorthScore(this.prisma, seriesId);
+
     try {
       await this.badges?.recheckScores(userId);
     } catch {
@@ -95,25 +101,54 @@ export class VerdictsService {
       throw new NotFoundException('Verdict not found');
     }
 
+    await recomputeSeriesWorthScore(this.prisma, seriesId);
+
     return { success: true };
   }
 
   async stats(tmdbId: number): Promise<VerdictStatsResponse> {
-    const seriesId = await this.findSeriesId(tmdbId);
+    const series = await this.prisma.series.findUnique({
+      where: { tmdbId },
+      select: {
+        id: true,
+        imdbRating: true,
+        imdbVotes: true,
+        voteAverage: true,
+        voteCount: true,
+      },
+    });
+
+    if (!series) {
+      throw new NotFoundException('Series not found');
+    }
 
     const result = await this.prisma.seriesVerdict.aggregate({
-      where: { seriesId },
+      where: { seriesId: series.id },
       _avg: { score: true },
       _count: { _all: true },
     });
 
     const count = result._count._all;
     const rawAverage = result._avg.score;
-    const average =
-      count >= MIN_COMMUNITY_SCORES && rawAverage !== null
-        ? Number(rawAverage.toFixed(1))
-        : null;
+    const worth = computeWorthScore({
+      imdb: { rating: series.imdbRating, votes: series.imdbVotes },
+      tmdb: { rating: series.voteAverage, votes: series.voteCount },
+      userAverage: rawAverage,
+      userCount: count,
+    });
+    const round1 = (value: number | null): number | null =>
+      value === null ? null : Number(value.toFixed(1));
 
-    return { average, count };
+    return {
+      score: round1(worth.score),
+      externalScore: round1(worth.externalScore),
+      sources: worth.sources,
+      imdbRating: series.imdbRating,
+      imdbVotes: series.imdbVotes,
+      tmdbRating: series.voteAverage,
+      tmdbVotes: series.voteCount,
+      average: round1(rawAverage),
+      count,
+    };
   }
 }

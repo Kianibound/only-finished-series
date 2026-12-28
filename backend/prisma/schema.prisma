@@ -89,6 +89,16 @@ model Series {
   episodeRuntime   Int?
   voteAverage      Float
   voteCount        Int
+  // Worth-watching score inputs/outputs (see src/worth-score). imdbId is
+  // the exact IMDb tconst from TMDB external_ids; imdbRating/imdbVotes
+  // come from the local IMDb title.ratings dataset. externalScore is the
+  // IMDb+TMDB Bayesian blend, worthScore additionally blends site votes.
+  // Both null = no rating data at all (never a fake number).
+  imdbId           String?         @unique
+  imdbRating       Float?
+  imdbVotes        Int?
+  externalScore    Float?
+  worthScore       Float?
   posterPath       String?
   backdropPath     String?
   trailerSite      String?
@@ -100,6 +110,7 @@ model Series {
   watchlistItems   WatchlistItem[]
   watchedBy        WatchedSeries[]
   verdicts         SeriesVerdict[]
+  episodeRatings   EpisodeRating[]
   comments         Comment[]
   credits          Credit[]
   puzzles          Puzzle[]
@@ -108,6 +119,25 @@ model Series {
   previousDailyPicks DailyPick[] @relation("DailyPickPreviousSeries")
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
+
+  @@index([worthScore])
+}
+
+// Per-episode IMDb ratings for the detail-page chart. Numbers only, no
+// episode titles (spoiler-safe). Filled from the local IMDb datasets
+// (title.episode joined to title.ratings) by the backfill script and
+// the importer; the detail page only ever reads this table.
+model EpisodeRating {
+  id            Int    @id @default(autoincrement())
+  seriesId      Int
+  series        Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seasonNumber  Int
+  episodeNumber Int
+  rating        Float
+  votes         Int
+
+  @@unique([seriesId, seasonNumber, episodeNumber])
+  @@index([seriesId])
 }
 
 model Credit {

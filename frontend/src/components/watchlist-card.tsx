@@ -10,6 +10,10 @@ import {
 import { WatchedButton } from '@/components/watched-button';
 import { type SeriesSummary } from '@/lib/series-api';
 import { Button, Card, MutedText } from '@/components/ui';
+import {
+  spectrumTextColor,
+  WorthScoreBadge,
+} from '@/components/worth-score-badge';
 
 interface WatchlistCardProps {
   series: SeriesSummary;
@@ -27,7 +31,7 @@ export function WatchlistCard({
   const posterUrl = series.posterPath
     ? imageUrl(series.posterPath, 'poster-card')
     : null;
-  const score = series.voteAverage > 0 ? series.voteAverage.toFixed(1) : '—';
+  const score = series.worthScore !== null ? series.worthScore.toFixed(1) : '—';
 
   return (
     <Card
@@ -70,11 +74,11 @@ export function WatchlistCard({
         <WatchedButton tmdbId={series.tmdbId} />
         <SeriesGenreOverlay genres={series.genres ?? []} className="px-12" />
 
-        {series.voteAverage > 0 ? (
-          <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-amber-300">
-            ★ {score}
-          </span>
-        ) : null}
+        <WorthScoreBadge
+          score={series.worthScore}
+          star
+          className="absolute right-2 top-2"
+        />
       </div>
 
       <div className="flex flex-1 flex-col gap-1 p-3">
@@ -86,7 +90,16 @@ export function WatchlistCard({
           {' · '}
           {series.type === 'MINISERIES' ? 'Miniseries' : 'Series'}
           {' · '}
-          <span className="font-semibold text-amber-300">★ {score}</span>
+          <span
+            className="font-semibold"
+            style={
+              series.worthScore !== null
+                ? { color: spectrumTextColor(series.worthScore) }
+                : undefined
+            }
+          >
+            ★ {score}
+          </span>
         </p>
         <SeriesGenreLine genres={series.genres ?? []} />
 

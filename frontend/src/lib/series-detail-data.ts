@@ -22,7 +22,16 @@ export interface TrailerDetail {
   name?: string | null;
 }
 
+export interface EpisodeRatingDetail {
+  seasonNumber: number;
+  episodeNumber: number;
+  rating: number;
+  votes: number;
+}
+
 export interface SeriesDetail extends SeriesSummary {
+  /** IMDb per-episode ratings for the chart; empty = no data. */
+  episodeRatings: EpisodeRatingDetail[];
   genres: GenreDetail[];
   networks: NetworkDetail[];
   seasons: SeasonDetail[];

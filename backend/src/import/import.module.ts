@@ -16,6 +16,7 @@ import { ReviewSweepService } from './review-sweep.service';
 import { RuntimeBackfillService } from './runtime-backfill.service';
 import { TmdbClient } from './tmdb.client';
 import { TrailerBackfillService } from './trailer-backfill.service';
+import { WorthScoreBackfillService } from './worth-score-backfill.service';
 import { TvmazeClient } from './tvmaze.client';
 
 @Module({
@@ -42,6 +43,7 @@ import { TvmazeClient } from './tvmaze.client';
     ReviewSweepService,
     RuntimeBackfillService,
     TrailerBackfillService,
+    WorthScoreBackfillService,
   ],
   exports: [TmdbClient, ImportVerificationService, ImportService],
 })

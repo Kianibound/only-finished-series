@@ -5,6 +5,15 @@ export interface MyVerdictResponse {
 }
 
 export interface VerdictStatsResponse {
+  /** Blended worth-watching score; null = no rating data at all. */
+  score: number | null;
+  externalScore: number | null;
+  sources: Array<'imdb' | 'tmdb'>;
+  imdbRating: number | null;
+  imdbVotes: number | null;
+  tmdbRating: number;
+  tmdbVotes: number;
+  /** Site votes alone. */
   average: number | null;
   count: number;
 }

@@ -95,7 +95,7 @@ describe('WatchlistService', () => {
     expect(watchlistFindMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
         orderBy: [
-          { series: { voteAverage: 'desc' } },
+          { series: { worthScore: { sort: 'desc', nulls: 'last' } } },
           { series: { voteCount: 'desc' } },
           { id: 'asc' },
         ],
@@ -106,7 +106,7 @@ describe('WatchlistService', () => {
     expect(watchlistFindMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
         orderBy: [
-          { series: { voteAverage: 'asc' } },
+          { series: { worthScore: { sort: 'asc', nulls: 'last' } } },
           { series: { voteCount: 'desc' } },
           { id: 'asc' },
         ],
