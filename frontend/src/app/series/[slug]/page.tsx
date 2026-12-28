@@ -7,7 +7,7 @@ import { BookmarkButton } from '@/components/bookmark-button';
 import { CommentsSection } from '@/components/comments-section';
 import { CreditRail } from '@/components/credit-rail';
 import { EpisodeRatingsChart } from '@/components/episode-ratings-chart';
-import { spectrumColor } from '@/components/worth-score-badge';
+import { isValidScore, spectrumColor } from '@/components/worth-score-badge';
 import { DetailNetworks } from '@/components/detail-networks';
 import { DetailWatchlistTag } from '@/components/detail-watchlist-tag';
 import { Reveal } from '@/components/reveal';
@@ -309,7 +309,7 @@ export default async function SeriesDetailPage({
                 <div
                   className="flex-none text-right leading-[1.15]"
                   aria-label={
-                    series.worthScore !== null
+                    isValidScore(series.worthScore)
                       ? `Worth-watching score ${series.worthScore.toFixed(1)} out of 10`
                       : 'No rating data yet'
                   }
@@ -317,10 +317,9 @@ export default async function SeriesDetailPage({
                   <div
                     className="flex items-center justify-end gap-[7px] text-[22px] font-black tracking-tight sm:text-[27px]"
                     style={{
-                      color:
-                        series.worthScore !== null
-                          ? spectrumColor(series.worthScore)
-                          : '#a1a1aa',
+                      color: isValidScore(series.worthScore)
+                        ? spectrumColor(series.worthScore)
+                        : '#a1a1aa',
                     }}
                   >
                     <svg
@@ -331,13 +330,13 @@ export default async function SeriesDetailPage({
                       <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
                     </svg>
                     <span>
-                      {series.worthScore !== null
+                      {isValidScore(series.worthScore)
                         ? `${series.worthScore.toFixed(1)} / 10`
                         : '— / 10'}
                     </span>
                   </div>
                   <small className="mt-[5px] block text-[12.5px] font-semibold text-zinc-400">
-                    {series.worthScore !== null
+                    {isValidScore(series.worthScore)
                       ? 'Worth-watching score'
                       : 'No rating data yet'}
                   </small>

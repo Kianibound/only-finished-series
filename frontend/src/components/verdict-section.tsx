@@ -13,7 +13,7 @@ import {
 } from '@/lib/verdict-api';
 import { useWatchedState } from '@/lib/watched-state';
 import { LoginModal } from '@/components/login-modal';
-import { spectrumColor } from '@/components/worth-score-badge';
+import { isValidScore, spectrumColor } from '@/components/worth-score-badge';
 
 interface VerdictSectionProps {
   tmdbId: number;
@@ -49,7 +49,8 @@ function spectrumStyle(score: number, selected: boolean): CSSProperties {
 }
 
 /** Average ring with count-up; ring + number take the spectrum colour. */
-function ScoreRing({ average }: { average: number | null }) {
+function ScoreRing({ average: rawAverage }: { average: number | null }) {
+  const average = isValidScore(rawAverage) ? rawAverage : null;
   const [shown, setShown] = useState(0);
   const frameRef = useRef<number | null>(null);
   const circumference = 2 * Math.PI * 56;
@@ -268,21 +269,21 @@ export function VerdictSection({ tmdbId, reportAction }: VerdictSectionProps) {
   const communityText =
     stats === null
       ? 'Loading score…'
-      : stats.score === null
+      : !isValidScore(stats.score)
         ? 'No rating data yet — be the first finished viewer to score the complete run.'
         : [
             sourceLabel ? `Based on ${sourceLabel}` : 'Based on site scores',
             stats.count > 0
               ? `${stats.count.toLocaleString('en-US')} site ${
                   stats.count === 1 ? 'score' : 'scores'
-                }${stats.average !== null ? ` (avg ${stats.average.toFixed(1)})` : ''} blended in`
+                }${isValidScore(stats.average) ? ` (avg ${stats.average.toFixed(1)})` : ''} blended in`
               : 'no site scores yet — yours will blend in',
           ].join(' · ') + '.';
   const breakdownText =
     stats === null
       ? null
       : [
-          stats.imdbRating !== null && stats.imdbVotes !== null
+          isValidScore(stats.imdbRating) && isValidScore(stats.imdbVotes)
             ? `IMDb ${stats.imdbRating.toFixed(1)} (${stats.imdbVotes.toLocaleString('en-US')} votes)`
             : null,
           stats.tmdbVotes > 0

@@ -1,4 +1,4 @@
-import type { SeriesSummary } from './series-api';
+import { normalizeSeriesSummary, type SeriesSummary } from './series-api';
 
 /**
  * Infinite-list restore (ticket 140): when the user leaves a list for a
@@ -85,7 +85,13 @@ export function loadListSnapshot(key: string): ListSnapshot | null {
 
     const parsed: unknown = JSON.parse(raw);
 
-    return isValidSnapshot(parsed) ? parsed : null;
+    if (!isValidSnapshot(parsed)) {
+      return null;
+    }
+
+    // Snapshots saved before a field existed (e.g. worthScore) must
+    // not resurrect objects that break current components.
+    return { ...parsed, items: parsed.items.map(normalizeSeriesSummary) };
   } catch {
     return null;
   }

@@ -1,5 +1,5 @@
 import { apiFetch } from './api-client';
-import type { SeriesSummary } from './series-api';
+import { normalizeSeriesSummary, type SeriesSummary } from './series-api';
 
 export interface WatchedListItem {
   tmdbId: number;
@@ -38,7 +38,10 @@ export function fetchWatchedSeries(
 ): Promise<PaginatedWatchedSeriesResponse> {
   return apiFetch<PaginatedWatchedSeriesResponse>(
     `/watched/series?page=${page}&limit=${limit}`,
-  );
+  ).then((response) => ({
+    ...response,
+    items: response.items.map(normalizeSeriesSummary),
+  }));
 }
 
 export function fetchWatchedStats(): Promise<WatchedStatsResponse> {

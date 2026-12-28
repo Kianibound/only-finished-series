@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { MutedText } from '@/components/ui';
-import { WorthScoreBadge } from '@/components/worth-score-badge';
+import { isValidScore, WorthScoreBadge } from '@/components/worth-score-badge';
 import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import type { TopRankedSeriesItem } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
@@ -73,7 +73,7 @@ function Top100Row({ item }: { item: TopRankedSeriesItem }) {
       <Link
         href={href}
         {...seriesArtworkPreloadProps(item)}
-        aria-label={`Rank ${item.rank}: ${item.title}, worth-watching score ${item.worthScore.toFixed(1)}`}
+        aria-label={`Rank ${item.rank}: ${item.title}${isValidScore(item.worthScore) ? `, worth-watching score ${item.worthScore.toFixed(1)}` : ''}`}
         className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-4 ${
           topThree
             ? 'border-emerald-300/30 bg-emerald-300/[0.05] hover:border-emerald-300/50'

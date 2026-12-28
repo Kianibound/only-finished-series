@@ -1,5 +1,9 @@
 import { apiFetch } from './api-client';
-import type { GenreDetail, SeriesSummary } from './series-api';
+import {
+  normalizeSeriesSummary,
+  type GenreDetail,
+  type SeriesSummary,
+} from './series-api';
 
 export type DailyPickSeries = SeriesSummary & {
   episodeRuntime: number | null;
@@ -23,8 +27,20 @@ export interface DailyPickFilters {
   genre?: string;
 }
 
+function normalizeDailyPick(response: DailyPickResponse): DailyPickResponse {
+  return {
+    ...response,
+    series: response.series ? normalizeSeriesSummary(response.series) : null,
+    previousSeries: response.previousSeries
+      ? normalizeSeriesSummary(response.previousSeries)
+      : null,
+  };
+}
+
 export function fetchDailyPick(): Promise<DailyPickResponse> {
-  return apiFetch<DailyPickResponse>('/users/me/daily-pick');
+  return apiFetch<DailyPickResponse>('/users/me/daily-pick').then(
+    normalizeDailyPick,
+  );
 }
 
 export function drawDailyPick(
@@ -33,7 +49,7 @@ export function drawDailyPick(
   return apiFetch<DailyPickResponse>('/users/me/daily-pick', {
     method: 'POST',
     body: JSON.stringify(filters),
-  });
+  }).then(normalizeDailyPick);
 }
 
 export function rerollDailyPick(
@@ -42,11 +58,11 @@ export function rerollDailyPick(
   return apiFetch<DailyPickResponse>('/users/me/daily-pick/reroll', {
     method: 'POST',
     body: JSON.stringify(filters),
-  });
+  }).then(normalizeDailyPick);
 }
 
 export function acceptDailyPick(): Promise<DailyPickResponse> {
   return apiFetch<DailyPickResponse>('/users/me/daily-pick/accept', {
     method: 'POST',
-  });
+  }).then(normalizeDailyPick);
 }

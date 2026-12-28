@@ -4,20 +4,30 @@
  * verdict ring and score buttons use the same spectrum so a score
  * means the same colour everywhere it appears.
  */
+/** True only for a real, finite score. Guards every score renderer
+ * against null, undefined (stale cache / older API payloads that
+ * predate the field) and NaN — none of them may crash the page. */
+export function isValidScore(score: unknown): score is number {
+  return typeof score === 'number' && Number.isFinite(score);
+}
+
+function spectrumHue(score: number): number {
+  const safe = isValidScore(score) ? Math.min(10, Math.max(0, score)) : 0;
+  return ((safe - 1) / 9) * 130;
+}
+
 export function spectrumColor(score: number): string {
-  const hue = ((score - 1) / 9) * 130;
-  return `hsl(${hue} 72% 46%)`;
+  return `hsl(${spectrumHue(score)} 72% 46%)`;
 }
 
 /** Lighter spectrum tint that stays readable on dark card overlays. */
 export function spectrumTextColor(score: number): string {
-  const hue = ((score - 1) / 9) * 130;
-  return `hsl(${hue} 85% 78%)`;
+  return `hsl(${spectrumHue(score)} 85% 78%)`;
 }
 
 interface WorthScoreBadgeProps {
-  /** Blended worth-watching score; null renders nothing. */
-  score: number | null;
+  /** Blended worth-watching score; null/undefined/NaN render nothing. */
+  score: number | null | undefined;
   className?: string;
   /** Prefix the number with a star (watchlist card style). */
   star?: boolean;
@@ -28,7 +38,7 @@ export function WorthScoreBadge({
   className = '',
   star = false,
 }: WorthScoreBadgeProps) {
-  if (score === null) {
+  if (!isValidScore(score)) {
     return null;
   }
 

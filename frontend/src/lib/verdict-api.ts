@@ -22,10 +22,26 @@ export function fetchMyVerdict(tmdbId: number): Promise<MyVerdictResponse> {
   return apiFetch<MyVerdictResponse>(`/series/${tmdbId}/verdict`);
 }
 
+function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 export function fetchVerdictStats(
   tmdbId: number,
 ): Promise<VerdictStatsResponse> {
-  return apiFetch<VerdictStatsResponse>(`/series/${tmdbId}/verdicts`);
+  return apiFetch<VerdictStatsResponse>(`/series/${tmdbId}/verdicts`).then(
+    (stats) => ({
+      ...stats,
+      // Older API payloads may omit these; never let undefined reach
+      // a toFixed/spectrum renderer.
+      score: nullableNumber(stats.score),
+      externalScore: nullableNumber(stats.externalScore),
+      average: nullableNumber(stats.average),
+      imdbRating: nullableNumber(stats.imdbRating),
+      imdbVotes: nullableNumber(stats.imdbVotes),
+      sources: Array.isArray(stats.sources) ? stats.sources : [],
+    }),
+  );
 }
 
 export function putVerdict(

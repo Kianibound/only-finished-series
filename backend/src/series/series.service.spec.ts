@@ -50,6 +50,9 @@ describe('SeriesService', () => {
       expect.objectContaining({
         skip: 100,
         take: 50,
+        // Card DTOs must always carry worthScore (number|null, never
+        // absent) — the frontend badge crashed when it was undefined.
+        select: expect.objectContaining({ worthScore: true }),
         orderBy: [
           { worthScore: { sort: 'desc', nulls: 'last' } },
           { voteCount: 'desc' },

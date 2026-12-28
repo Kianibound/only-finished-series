@@ -35,6 +35,21 @@ export interface SeriesSummary {
   genres: GenreDetail[];
 }
 
+/** Normalize a series payload at the API boundary: payloads from an
+ * older backend (or a stale cached snapshot) may omit worthScore or
+ * genres entirely. Downstream code may then trust the types —
+ * worthScore is always number|null, genres always an array. */
+export function normalizeSeriesSummary<T extends SeriesSummary>(item: T): T {
+  return {
+    ...item,
+    worthScore:
+      typeof item.worthScore === 'number' && Number.isFinite(item.worthScore)
+        ? item.worthScore
+        : null,
+    genres: Array.isArray(item.genres) ? item.genres : [],
+  };
+}
+
 export interface GenreDetail {
   name: string;
   slug: string;
@@ -123,7 +138,12 @@ export function fetchSeries(
     }
   }
 
-  return apiFetch<PaginatedSeriesResponse>(`/series?${search.toString()}`);
+  return apiFetch<PaginatedSeriesResponse>(`/series?${search.toString()}`).then(
+    (response) => ({
+      ...response,
+      items: response.items.map(normalizeSeriesSummary),
+    }),
+  );
 }
 
 export function fetchRandomSeries(
@@ -143,7 +163,9 @@ export function fetchRandomSeries(
     search.set('minRating', String(params.minRating));
   }
 
-  return apiFetch<SeriesSummary>(`/series/random?${search.toString()}`);
+  return apiFetch<SeriesSummary>(`/series/random?${search.toString()}`).then(
+    normalizeSeriesSummary,
+  );
 }
 
 export function fetchGenres(): Promise<Genre[]> {

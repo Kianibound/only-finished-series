@@ -1,8 +1,9 @@
-import type {
-  GenreDetail,
-  NetworkDetail,
-  SeasonDetail,
-  SeriesSummary,
+import {
+  normalizeSeriesSummary,
+  type GenreDetail,
+  type NetworkDetail,
+  type SeasonDetail,
+  type SeriesSummary,
 } from './series-api';
 import { cacheLife } from 'next/cache';
 
@@ -93,7 +94,7 @@ export async function fetchSeriesDetail(
     throw new Error('Could not load series');
   }
 
-  return (await response.json()) as SeriesDetail;
+  return normalizeSeriesSummary((await response.json()) as SeriesDetail);
 }
 
 export async function fetchSimilarSeries(
@@ -107,7 +108,8 @@ export async function fetchSimilarSeries(
     return [];
   }
 
-  return (await response.json()) as SeriesSummary[];
+  const items = (await response.json()) as SeriesSummary[];
+  return items.map(normalizeSeriesSummary);
 }
 
 export async function fetchInitialComments(

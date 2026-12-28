@@ -11,6 +11,7 @@ import { WatchedButton } from '@/components/watched-button';
 import { type SeriesSummary } from '@/lib/series-api';
 import { Button, Card, MutedText } from '@/components/ui';
 import {
+  isValidScore,
   spectrumTextColor,
   WorthScoreBadge,
 } from '@/components/worth-score-badge';
@@ -31,7 +32,9 @@ export function WatchlistCard({
   const posterUrl = series.posterPath
     ? imageUrl(series.posterPath, 'poster-card')
     : null;
-  const score = series.worthScore !== null ? series.worthScore.toFixed(1) : '—';
+  const score = isValidScore(series.worthScore)
+    ? series.worthScore.toFixed(1)
+    : '—';
 
   return (
     <Card
@@ -93,7 +96,7 @@ export function WatchlistCard({
           <span
             className="font-semibold"
             style={
-              series.worthScore !== null
+              isValidScore(series.worthScore)
                 ? { color: spectrumTextColor(series.worthScore) }
                 : undefined
             }

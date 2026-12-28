@@ -21,7 +21,18 @@ export async function fetchTop100(): Promise<Top100Response | null> {
       return null;
     }
 
-    return (await response.json()) as Top100Response;
+    const data = (await response.json()) as Top100Response;
+    const valid = (items: Top100Response['series']) =>
+      (Array.isArray(items) ? items : []).filter(
+        (item) =>
+          typeof item.worthScore === 'number' &&
+          Number.isFinite(item.worthScore),
+      );
+    return {
+      ...data,
+      series: valid(data.series),
+      miniseries: valid(data.miniseries),
+    };
   } catch {
     return null;
   }
