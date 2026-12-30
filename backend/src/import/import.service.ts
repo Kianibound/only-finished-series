@@ -306,23 +306,48 @@ export class ImportService {
    * 2-of-3 verification (OMDb tiebreaker budget included) before it
    * is upserted with imdbId + initial worthScore + episode ratings.
    *
-   * Dry-run only discovers and reads the DB: it prints the candidate
+   * Dry-run only discovers and reads the DB: it reports the candidate
    * and coverage estimate and writes nothing (no checkpoint, no
-   * review entries). CLI-only, like import:rated; there is no admin
-   * pause because the checkpoint is written up front, so stopping
-   * the process and re-running with --resume continues safely.
+   * review entries).
+   *
+   * Two entry points, one pipeline, one shared checkpoint file:
+   * the CLI (import:good [--dry-run|--resume]) and the admin Import
+   * panel (options.onProgress set: terminal output suppressed,
+   * snapshots reported, cooperative pause honored between discover
+   * pages and series, per-run cap 300). A checkpoint written by one
+   * is resumed by the other — never run both at the same time; the
+   * panel itself runs one job at a time (409 while busy).
    */
   async runGoodRated(
     options: GoodRatedOptions = {},
   ): Promise<GoodRatedSummary> {
     const dryRun = options.dryRun ?? false;
     const limit = clampGoodRatedLimit(options.limit);
+    // Admin-panel runs report snapshots and must not write the CLI's
+    // pretty terminal output into the API server's stdout.
+    const onSnapshot = options.onProgress;
+    const print = (line: string): void => {
+      if (!onSnapshot) {
+        printLine(line);
+      }
+    };
 
     if (options.resume) {
       return this.resumeGoodRated(dryRun, limit);
     }
 
-    printLine(
+    onSnapshot?.({
+      phase: 'finding',
+      found: 0,
+      alreadyKnown: 0,
+      checked: 0,
+      totalToCheck: 0,
+      added: 0,
+      review: 0,
+      failed: 0,
+      remaining: 0,
+    });
+    print(
       `Good finished series sweep${dryRun ? ' (dry run)' : ''}: ` +
         `Ended + Canceled, rating >= ${GOOD_RATED_MIN_VOTE_AVERAGE}, ` +
         `votes >= ${GOOD_RATED_MIN_VOTE_COUNT}, most-voted first, ` +
@@ -330,12 +355,28 @@ export class ImportService {
     );
 
     const byId = new Map<number, TmdbDiscoverItem>();
+    // Per discover page: merge, report progress (discovery is two
+    // full status sweeps, so the counter must move), and honor a
+    // pause request between pages instead of after both sweeps.
     const onDiscoverPage = (items: TmdbDiscoverItem[]): void => {
       for (const item of items) {
         if (!byId.has(item.id)) {
           byId.set(item.id, item);
         }
       }
+
+      onSnapshot?.({
+        phase: 'finding',
+        found: byId.size,
+        alreadyKnown: 0,
+        checked: 0,
+        totalToCheck: 0,
+        added: 0,
+        review: 0,
+        failed: 0,
+        remaining: 0,
+      });
+      throwIfPaused(options);
     };
 
     let endedDiscovered = 0;
@@ -351,7 +392,7 @@ export class ImportService {
       // found, the return value is the complete list on success.
       onDiscoverPage(ended);
       endedDiscovered = ended.length;
-      printLine(
+      print(
         `Found ${endedDiscovered} good Ended series — now checking ` +
           'Canceled…',
       );
@@ -362,13 +403,16 @@ export class ImportService {
       onDiscoverPage(canceled);
       canceledDiscovered = canceled.length;
     } catch (error) {
-      if (!isTmdbStopError(error)) {
+      const paused = error instanceof ImportPauseSignal;
+
+      if (!paused && !isTmdbStopError(error)) {
         throw error;
       }
 
-      // Clean stop during discovery: checkpoint whatever new
+      // Clean stop/pause during discovery: checkpoint whatever new
       // candidates were found so far; a later sweep rediscovers the
-      // rest (known-skip makes that cheap).
+      // rest (known-skip makes that cheap). A paused dry run writes
+      // no checkpoint, like every dry run.
       const discoveredSoFar = [...byId.values()];
       const knownIds = await this.findKnownIds(
         discoveredSoFar.map((item) => item.id),
@@ -378,12 +422,14 @@ export class ImportService {
         ? null
         : await writeCheckpoint(this.checkpointPath, {
             context: 'import:good',
-            reason: error.message,
+            reason: paused
+              ? 'paused during finding — resume to continue'
+              : error.message,
             remainingIds: remaining.map((item) => item.id),
           });
 
-      printLine(
-        `Stopped: ${error.message}` +
+      print(
+        `${paused ? 'Paused' : 'Stopped'}: ${error.message}` +
           (checkpoint
             ? ` ${remaining.length} new candidates checkpointed — ` +
               're-run with --resume to process them.'
@@ -406,7 +452,7 @@ export class ImportService {
         candidatesThisRun: 0,
         deferredRemaining: remaining.length,
         runsNeeded: Math.ceil(remaining.length / limit),
-        stoppedReason: error.message,
+        ...(paused ? { paused: true } : { stoppedReason: error.message }),
         ...(checkpoint && this.checkpointPath
           ? {
               checkpointPath: this.checkpointPath,
@@ -426,7 +472,7 @@ export class ImportService {
     const deferredCandidates = newCandidates.slice(limit);
     const runsNeeded = Math.ceil(newCandidates.length / limit);
 
-    printLine(
+    print(
       `Found ${discovered.length} good finished series ` +
         `(${endedDiscovered} Ended + ${canceledDiscovered} Canceled) — ` +
         `${alreadyKnown} already in your library, ` +
@@ -434,7 +480,7 @@ export class ImportService {
     );
 
     if (dryRun) {
-      printLine(
+      print(
         `Dry run: would check ${candidatesThisRun.length} this run, ` +
           `${deferredCandidates.length} deferred to later runs ` +
           `(${runsNeeded} run(s) of ${limit} to cover all ` +
@@ -444,15 +490,28 @@ export class ImportService {
       );
 
       for (const item of candidatesThisRun.slice(0, 20)) {
-        printLine(
+        print(
           `  ${item.name} — ${item.vote_average.toFixed(1)} ` +
             `(${item.vote_count} votes)`,
         );
       }
 
       if (candidatesThisRun.length > 20) {
-        printLine(`  …and ${candidatesThisRun.length - 20} more this run`);
+        print(`  …and ${candidatesThisRun.length - 20} more this run`);
       }
+
+      onSnapshot?.({
+        phase: 'done',
+        found: discovered.length,
+        alreadyKnown,
+        checked: 0,
+        totalToCheck: candidatesThisRun.length,
+        added: 0,
+        review: 0,
+        failed: 0,
+        remaining: deferredCandidates.length,
+        deferred: deferredCandidates.length,
+      });
 
       return {
         discovered: discovered.length,
@@ -480,12 +539,12 @@ export class ImportService {
     }
 
     if (newCandidates.length === 0) {
-      printLine(
+      print(
         'Nothing new to check — the catalogue already covers ' +
           'every good finished series TMDB returned.',
       );
     } else {
-      printLine(
+      print(
         dim(
           `Checking ${candidatesThisRun.length} new series against ` +
             'the other sources' +
@@ -497,20 +556,41 @@ export class ImportService {
       );
     }
 
+    onSnapshot?.({
+      phase: 'checking',
+      found: discovered.length,
+      alreadyKnown,
+      checked: 0,
+      totalToCheck: candidatesThisRun.length,
+      added: 0,
+      review: 0,
+      failed: 0,
+      remaining: candidatesThisRun.length,
+      fetched: 0,
+      deferred: deferredCandidates.length,
+    });
+
     const importSummary = await this.importDiscovered(candidatesThisRun, {
       context: 'import:good',
       knownPreFiltered: true,
       quiet: true,
       deferredIds: deferredCandidates.map((item) => item.id),
-      onProgress: (event) => {
-        if (event.outcome === 'imported') {
-          printLine(green(`✓ Imported: ${event.name}`));
-        }
+      onSnapshot,
+      progressBase: { found: discovered.length, alreadyKnown },
+      shouldPause: options.shouldPause,
+      onProgress: onSnapshot
+        ? undefined
+        : (event) => {
+            if (event.outcome === 'imported') {
+              print(green(`✓ Imported: ${event.name}`));
+            }
 
-        printProgress(event.done, event.total, event.name);
-      },
+            printProgress(event.done, event.total, event.name);
+          },
     });
-    finishProgress();
+    if (!onSnapshot) {
+      finishProgress();
+    }
 
     return {
       ...importSummary,

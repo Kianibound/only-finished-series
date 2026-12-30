@@ -61,6 +61,38 @@ export class ImportAdminController {
   }
 
   /**
+   * Good finished series sweep (import:good): every Ended and
+   * Canceled series rated 7+ with 100+ TMDB votes, most-voted first,
+   * up to 300 new candidates checked per run; the rest is
+   * checkpointed for Resume. Shares the CLI's checkpoint file.
+   */
+  @Post('good')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
+  async startGood(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.start('good');
+    await this.auditLog.record(user.sub, 'import.good', 'import_job');
+    return result;
+  }
+
+  /**
+   * Dry run of the good-finished sweep: discovery + counts only.
+   * Imports nothing, writes nothing, saves no checkpoint.
+   */
+  @Post('good-dry-run')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
+  async startGoodDryRun(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ImportJobStatusResponse> {
+    const result = await this.importJobService.start('good-dry-run');
+    await this.auditLog.record(user.sub, 'import.good-dry-run', 'import_job');
+    return result;
+  }
+
+  /**
    * Pause the running job at its next safe point. The job lands in
    * `paused` with its unfinished ids checkpointed; Resume continues.
    */

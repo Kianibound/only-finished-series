@@ -26,19 +26,23 @@ import {
  *
  * Button colour = function, always filled (this modal deliberately does
  * not use the site's outline C1a buttons): mint = weekly / added,
- * blue = deeper / checked, violet = resume / review, slate =
+ * blue = deeper / checked, violet = resume / review, amber = good
+ * finished series rated 7+ (muted amber = its dry-run preview), slate =
  * close / cancel, soft red only for stopped / error. Pause is violet
- * (it pairs with Resume). Blue and violet
+ * (it pairs with Resume). Blue, violet and amber
  * use explicit hex values because the site palette remaps the sky scale
  * to violet-silver. No glow anywhere.
  */
 
-type Tone = 'mint' | 'blue' | 'violet' | 'slate' | 'red';
+type Tone =
+  'mint' | 'blue' | 'violet' | 'amber' | 'amberMuted' | 'slate' | 'red';
 
 const TONE_CLASSES: Record<Tone, string> = {
   mint: 'bg-emerald-600 text-emerald-950 hover:bg-emerald-500',
   blue: 'bg-[#7db4d8] text-[#0b1c28] hover:bg-[#93c2e0]',
   violet: 'bg-[#b7a6e8] text-[#1e1533] hover:bg-[#c6b8ee]',
+  amber: 'bg-[#e3c26a] text-[#2e2105] hover:bg-[#ecc97e]',
+  amberMuted: 'bg-[#6b5a2e] text-[#f5ead0] hover:bg-[#7a6836]',
   slate: 'bg-zinc-700 text-zinc-100 hover:bg-zinc-600',
   red: 'bg-[#e5a49c] text-[#331512] hover:bg-[#ecb3ab]',
 };
@@ -47,6 +51,8 @@ const CARD_CLASSES: Record<Tone, string> = {
   mint: 'bg-emerald-900 text-emerald-100',
   blue: 'bg-[#2e4d63] text-[#dceef8]',
   violet: 'bg-[#453a63] text-[#e6defa]',
+  amber: 'bg-[#5c4d26] text-[#f3e5bb]',
+  amberMuted: 'bg-[#4a3f22] text-[#e9dcba]',
   slate: 'bg-zinc-800 text-zinc-200',
   red: 'bg-[#5e3532] text-[#f6dcd8]',
 };
@@ -55,6 +61,8 @@ const BAR_CLASSES: Record<Tone, string> = {
   mint: 'bg-emerald-500',
   blue: 'bg-[#7db4d8]',
   violet: 'bg-[#b7a6e8]',
+  amber: 'bg-[#e3c26a]',
+  amberMuted: 'bg-[#a68c46]',
   slate: 'bg-zinc-500',
   red: 'bg-[#e5a49c]',
 };
@@ -107,12 +115,16 @@ const KIND_LABEL: Record<ImportJobKind, string> = {
   weekly: 'Weekly check',
   deeper: 'Deeper search',
   resume: 'Resume import',
+  good: 'Good finished series (7+)',
+  'good-dry-run': 'Good finished series (7+) — dry run',
 };
 
 const KIND_TONE: Record<ImportJobKind, Tone> = {
   weekly: 'mint',
   deeper: 'blue',
   resume: 'violet',
+  good: 'amber',
+  'good-dry-run': 'amberMuted',
 };
 
 const KIND_DESCRIPTION: Record<ImportJobKind, string> = {
@@ -122,6 +134,9 @@ const KIND_DESCRIPTION: Record<ImportJobKind, string> = {
     'The same check over the last 180 days, to catch finales missed in roughly the last six months. Series already in your library are skipped. Up to 300 new series are checked per run, most popular first — the rest is saved, and Resume (or running Deeper again) continues through it.',
   resume:
     'Continues exactly where the last paused or stopped import left off, using the saved checkpoint — up to 300 series per run. Nothing already added is added twice.',
+  good: 'Finds every finished series rated 7.0 or higher on TMDB with at least 100 votes — ended and canceled, most-voted first, however old it is. Series already in your library are skipped. Up to 300 new series are checked per run; the rest is saved and Resume continues through it. Each series must still be confirmed finished by at least two sources before it is added; anything unsure goes to the review list.',
+  'good-dry-run':
+    'Preview only: finds every finished series rated 7.0 or higher on TMDB with at least 100 votes and reports how many are already in your library, how many are new, how many would be checked in one run of 300, and how many runs covering all of them would take. Imports nothing, writes nothing, and saves no checkpoint.',
 };
 
 const STEPS = [
@@ -327,6 +342,22 @@ function centralMessage(job: ImportJobState | null): {
     };
   }
 
+  if (job.status === 'done' && job.kind === 'good-dry-run') {
+    const runsNeeded =
+      job.newCandidates > 0 ? Math.ceil(job.newCandidates / 300) : 0;
+    return {
+      title: 'Dry run done — nothing imported',
+      subtitle:
+        job.newCandidates === 0
+          ? 'Every good finished series TMDB returned is already in your library. Nothing new to import.'
+          : `${job.newCandidates} new ${job.newCandidates === 1 ? 'candidate' : 'candidates'} found. A real run would check ${job.totalToCheck} first` +
+            (job.deferred > 0
+              ? `, with ${job.deferred} saved for later runs — ${runsNeeded} ${runsNeeded === 1 ? 'run' : 'runs'} of 300 to cover them all.`
+              : '.') +
+            ' Start “Good finished series (7+)” when you are ready; added will be at most the new count, because verification rejects some.',
+    };
+  }
+
   if (job.status === 'done') {
     const backlog =
       job.deferred > 0
@@ -346,11 +377,13 @@ function centralMessage(job: ImportJobState | null): {
 
   if (job.status === 'paused') {
     return {
-      title: 'Import paused',
+      title: job.kind === 'good-dry-run' ? 'Dry run paused' : 'Import paused',
       subtitle:
-        job.remaining > 0
-          ? `${job.remaining} ${job.remaining === 1 ? 'series is' : 'series are'} saved exactly where this stopped. Close this and come back any time — Resume continues from there, nothing is rechecked from scratch.`
-          : 'Paused safely. Resume continues from the saved checkpoint whenever you are ready.',
+        job.kind === 'good-dry-run'
+          ? 'Nothing was imported or saved — a dry run never writes. Run the dry run again for the full preview, or start the real run.'
+          : job.remaining > 0
+            ? `${job.remaining} ${job.remaining === 1 ? 'series is' : 'series are'} saved exactly where this stopped. Close this and come back any time — Resume continues from there, nothing is rechecked from scratch.`
+            : 'Paused safely. Resume continues from the saved checkpoint whenever you are ready.',
     };
   }
 
@@ -364,14 +397,20 @@ function centralMessage(job: ImportJobState | null): {
   }
 
   switch (job.step) {
-    case 'finding':
+    case 'finding': {
+      const good = job.kind === 'good' || job.kind === 'good-dry-run';
       return {
-        title: 'Finding recently finished series…',
+        title: good
+          ? 'Finding good finished series (rated 7+)…'
+          : 'Finding recently finished series…',
         subtitle:
           job.found > 0
             ? `${job.found} found so far. Series already in your library will be skipped.`
-            : 'Asking TMDB what ended or was canceled in the window.',
+            : good
+              ? 'Asking TMDB for every ended and canceled series rated 7.0 or higher.'
+              : 'Asking TMDB what ended or was canceled in the window.',
       };
+    }
     case 'checking': {
       const fetching =
         job.totalToCheck > 0 && (job.fetched ?? 0) < job.totalToCheck;
@@ -641,34 +680,91 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
               />
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              <CountCard tone="slate" label="Found" value={String(job.found)} />
-              <CountCard
-                tone="slate"
-                label="Already known"
-                value={String(job.alreadyKnown)}
-              />
-              <CountCard
-                tone="blue"
-                label="Checked"
-                value={
-                  job.totalToCheck > 0
-                    ? `${job.checked}/${job.totalToCheck}`
-                    : String(job.checked)
-                }
-              />
-              <CountCard tone="mint" label="Added" value={String(job.added)} />
-              <CountCard
-                tone="violet"
-                label="To review"
-                value={String(job.review)}
-              />
-              <CountCard
-                tone={job.failed > 0 || job.remaining > 0 ? 'red' : 'slate'}
-                label={job.remaining > 0 ? 'Remaining' : 'Failed'}
-                value={String(job.remaining > 0 ? job.remaining : job.failed)}
-              />
-            </div>
+            {job.kind === 'good-dry-run' ? (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <CountCard
+                  tone="slate"
+                  label="Found"
+                  value={String(job.found)}
+                />
+                <CountCard
+                  tone="slate"
+                  label="Already known"
+                  value={String(job.alreadyKnown)}
+                />
+                <CountCard
+                  tone="amber"
+                  label="New candidates"
+                  value={String(job.newCandidates)}
+                />
+                <CountCard
+                  tone="blue"
+                  label="Would check this run"
+                  value={String(job.totalToCheck)}
+                />
+                <CountCard
+                  tone="amberMuted"
+                  label="Deferred to later runs"
+                  value={String(job.deferred)}
+                />
+                <CountCard
+                  tone="slate"
+                  label="Runs of 300 needed"
+                  value={String(
+                    job.newCandidates > 0
+                      ? Math.ceil(job.newCandidates / 300)
+                      : 0,
+                  )}
+                />
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <CountCard
+                  tone="slate"
+                  label="Found"
+                  value={String(job.found)}
+                />
+                <CountCard
+                  tone="slate"
+                  label="Already known"
+                  value={String(job.alreadyKnown)}
+                />
+                <CountCard
+                  tone="amber"
+                  label="New candidates"
+                  value={String(job.newCandidates)}
+                />
+                <CountCard
+                  tone="blue"
+                  label="Checked"
+                  value={
+                    job.totalToCheck > 0
+                      ? `${job.checked}/${job.totalToCheck}`
+                      : String(job.checked)
+                  }
+                />
+                <CountCard
+                  tone="mint"
+                  label="Added"
+                  value={String(job.added)}
+                />
+                <CountCard
+                  tone="violet"
+                  label="To review"
+                  value={String(job.review)}
+                />
+                <CountCard
+                  tone="amberMuted"
+                  label="Deferred past 300"
+                  value={String(job.deferred)}
+                />
+                <CountCard
+                  tone={job.failed > 0 || job.remaining > 0 ? 'red' : 'slate'}
+                  label={job.remaining > 0 ? 'Remaining' : 'Failed'}
+                  value={String(job.remaining > 0 ? job.remaining : job.failed)}
+                />
+              </div>
+            )}
           </div>
         ) : null}
 
@@ -747,6 +843,29 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
                   {checkpoint?.exists
                     ? `${checkpoint.remaining} series saved to continue`
                     : 'Nothing saved to resume'}
+                </span>
+              </FilledButton>
+              <FilledButton
+                tone="amber"
+                className="flex-col !items-start px-4 py-3.5 text-left sm:col-span-2"
+                onClick={() => setPendingKind('good')}
+              >
+                <span className="text-base font-extrabold">
+                  Good finished series (7+)
+                </span>
+                <span className="text-xs font-semibold opacity-80">
+                  Every ended/canceled series rated 7.0+ · up to 300 new per
+                  run, rest saved for Resume
+                </span>
+              </FilledButton>
+              <FilledButton
+                tone="amberMuted"
+                className="flex-col !items-start px-4 py-3.5 text-left"
+                onClick={() => setPendingKind('good-dry-run')}
+              >
+                <span className="text-base font-extrabold">Dry run first</span>
+                <span className="text-xs font-semibold opacity-80">
+                  Preview the 7+ sweep — imports nothing
                 </span>
               </FilledButton>
             </div>

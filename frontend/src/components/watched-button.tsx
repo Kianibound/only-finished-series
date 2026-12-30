@@ -9,7 +9,15 @@ import { useWatchedState } from '@/lib/watched-state';
 import { Button } from '@/components/ui';
 import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 
-type WatchedVariant = 'card' | 'detail' | 'chip' | 'compact';
+/**
+ * card = overlay on the poster (rail cards, celebrate + bottom prompt
+ * over the poster); detail = 44px round button with the choice modal;
+ * chip = labelled pill; compact = 28px round button; inline = 40px
+ * round button in a card info column beside the score (Top 100) —
+ * anchored popover prompt like chip, no poster overlay, above the
+ * card's stretched link so it never navigates.
+ */
+type WatchedVariant = 'card' | 'detail' | 'chip' | 'compact' | 'inline';
 
 interface WatchedButtonProps {
   tmdbId: number;
@@ -95,7 +103,8 @@ export function WatchedButton({
   // overflow can cover it.
   const { menuRef: popoverRef, style: popoverStyle } =
     useAnchoredMenu<HTMLDivElement>(
-      promptOpen && (variant === 'detail' || variant === 'chip'),
+      promptOpen &&
+        (variant === 'detail' || variant === 'chip' || variant === 'inline'),
       popoverAnchorRef,
       { width: 224, maxHeight: 240 },
     );
@@ -105,7 +114,10 @@ export function WatchedButton({
     () => false,
   );
   useEffect(() => {
-    if (!promptOpen || (variant !== 'detail' && variant !== 'chip')) {
+    if (
+      !promptOpen ||
+      (variant !== 'detail' && variant !== 'chip' && variant !== 'inline')
+    ) {
       return undefined;
     }
 
@@ -144,23 +156,19 @@ export function WatchedButton({
     variant === 'card'
       ? 'btn-icon-c1a absolute bottom-2 right-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full'
       : variant === 'detail'
-        ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full'
-        : variant === 'chip'
-          ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
-          : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
+        ? 'btn-icon-c1a relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
+        : variant === 'inline'
+          ? 'btn-icon-c1a relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full'
+          : variant === 'chip'
+            ? 'inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition'
+            : 'relative inline-flex h-7 w-7 items-center justify-center rounded-full border transition';
 
   const tone =
-    variant === 'card' || variant === 'compact'
-      ? watched
+    variant === 'chip' && !watched
+      ? 'border-zinc-700 text-zinc-300 hover:border-emerald-300 hover:text-white'
+      : watched
         ? 'btn-icon-c1a-on'
-        : ''
-      : variant === 'detail'
-        ? watched
-          ? 'btn-icon-c1a-on'
-          : ''
-        : watched
-          ? 'btn-icon-c1a-on'
-          : 'border-zinc-700 text-zinc-300 hover:border-emerald-300 hover:text-white';
+        : '';
 
   const label = watched ? 'Remove from watched' : 'Mark as watched';
   const showsText = variant === 'chip';
@@ -287,7 +295,7 @@ export function WatchedButton({
       title={label}
       className={`${position} ${tone} ${fullWidth ? 'w-full' : ''} disabled:cursor-wait`}
     >
-      {pop && (variant === 'card' || variant === 'compact') ? (
+      {pop && variant !== 'detail' && variant !== 'chip' ? (
         <span
           aria-hidden="true"
           className="icon-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-300/80"
@@ -300,7 +308,10 @@ export function WatchedButton({
             : 'relative inline-flex'
         }
       >
-        <EyeIcon active={watched} large={variant === 'detail'} />
+        <EyeIcon
+          active={watched}
+          large={variant === 'detail' || variant === 'inline'}
+        />
       </span>
       {showsText ? <span>Watched</span> : null}
     </button>
@@ -378,18 +389,19 @@ export function WatchedButton({
 
   return (
     <>
-      {variant === 'detail' || variant === 'chip' ? (
+      {variant === 'detail' || variant === 'chip' || variant === 'inline' ? (
         <>
           <div
             ref={popoverAnchorRef}
-            className={`relative inline-flex ${fullWidth ? 'flex-1' : ''}`}
+            className={`relative inline-flex shrink-0 ${fullWidth ? 'flex-1' : ''}`}
           >
             {button}
             {promptOpen && isClient
               ? createPortal(popover, document.body)
               : null}
           </div>
-          {showFlag ? flagChip : null}
+          {/* Inline is icon-only in a tight info row: no flag chip. */}
+          {showFlag && variant !== 'inline' ? flagChip : null}
         </>
       ) : (
         button

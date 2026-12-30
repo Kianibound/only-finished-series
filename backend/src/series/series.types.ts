@@ -91,6 +91,12 @@ export interface TopRankedSeriesItem {
   lastAirYear: number | null;
   seasonCount: number;
   episodeCount: number;
+  /**
+   * Overview excerpt for the card info column, truncated server-side
+   * (see top-100.ts) so the cached both-tabs payload stays bounded;
+   * empty string when the series has no overview.
+   */
+  overview: string;
   /** Blended worth-watching score the ranking is sorted by. */
   worthScore: number;
   /** External sources behind the score; empty = site scores only. */

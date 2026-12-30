@@ -52,7 +52,7 @@ function Top100Fallback() {
         {Array.from({ length: 6 }, (_, index) => (
           <Skeleton
             key={index}
-            className="h-[225px] w-full rounded-xl bg-white/[0.06] sm:h-[324px]"
+            className="h-[300px] w-full rounded-xl bg-white/[0.06] sm:h-[324px]"
           />
         ))}
       </div>

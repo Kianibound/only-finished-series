@@ -86,6 +86,8 @@ export interface TopRankedSeriesItem {
   lastAirYear: number | null;
   seasonCount: number;
   episodeCount: number;
+  /** Server-truncated overview excerpt; empty when none exists. */
+  overview: string;
   /** Blended worth-watching score the ranking is sorted by. */
   worthScore: number;
   /** External sources behind the score; empty = site scores only. */

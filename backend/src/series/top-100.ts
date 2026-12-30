@@ -24,6 +24,31 @@ export const TOP_100_LIMIT = 100;
 export const TOP_100_MIN_TMDB_VOTES = 100;
 export const TOP_100_MIN_IMDB_VOTES = 1000;
 
+/**
+ * Overview excerpt cap for the card info column. The card visually
+ * clamps to a few lines (roughly 200 characters at desktop width), so
+ * shipping full overviews for 200 ranked items would bloat the cached
+ * both-tabs payload for text nobody sees. 360 characters at a word
+ * boundary covers the widest clamp with room to spare and bounds the
+ * excerpt payload at ~72 KB worst case. Empty/missing overview stays
+ * an empty string so the card renders no gap.
+ */
+export const TOP_100_OVERVIEW_MAX_CHARS = 360;
+
+export function truncateTop100Overview(overview: string): string {
+  const text = overview.replace(/\s+/g, ' ').trim();
+
+  if (text.length <= TOP_100_OVERVIEW_MAX_CHARS) {
+    return text;
+  }
+
+  const cut = text.slice(0, TOP_100_OVERVIEW_MAX_CHARS);
+  const lastSpace = cut.lastIndexOf(' ');
+  const excerpt = (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd();
+
+  return `${excerpt}…`;
+}
+
 export function buildTop100Where(type: SeriesType): Prisma.SeriesWhereInput {
   return {
     type,
@@ -54,6 +79,7 @@ export const TOP_100_SELECT = {
   lastAirYear: true,
   seasonCount: true,
   episodeCount: true,
+  overview: true,
   worthScore: true,
   voteAverage: true,
   voteCount: true,
@@ -86,6 +112,7 @@ export interface Top100Row {
   lastAirYear: number | null;
   seasonCount: number;
   episodeCount: number;
+  overview: string;
   worthScore: number | null;
   voteAverage: number;
   voteCount: number;
@@ -134,6 +161,7 @@ export function mapTop100Rows(rows: Top100Row[]): TopRankedSeriesItem[] {
         lastAirYear: row.lastAirYear,
         seasonCount: row.seasonCount,
         episodeCount: row.episodeCount,
+        overview: truncateTop100Overview(row.overview ?? ''),
         worthScore: row.worthScore,
         sources,
         siteScoreCount: row._count.verdicts,

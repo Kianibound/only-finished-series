@@ -8,6 +8,8 @@ import {
   TOP_100_MIN_IMDB_VOTES,
   TOP_100_MIN_TMDB_VOTES,
   TOP_100_ORDER_BY,
+  TOP_100_OVERVIEW_MAX_CHARS,
+  truncateTop100Overview,
   type Top100Row,
 } from './top-100';
 
@@ -21,6 +23,7 @@ function row(overrides: Partial<Top100Row> = {}): Top100Row {
     lastAirYear: 2013,
     seasonCount: 5,
     episodeCount: 62,
+    overview: 'A great show.',
     worthScore: 9.37,
     voteAverage: 8.9,
     voteCount: 14000,
@@ -84,6 +87,26 @@ describe('Top 100 ranking rules', () => {
     expect(items[1].sources).toEqual(['tmdb']);
     expect(items[1].combinedVotes).toBe(14000);
     expect(items[2].sources).toEqual(['imdb']);
+  });
+
+  it('carries a truncated overview excerpt for the card', () => {
+    const long = Array.from({ length: 120 }, () => 'word').join(' ');
+    const items = mapTop100Rows([
+      row({ tmdbId: 1, overview: long }),
+      row({ tmdbId: 2, overview: '   ' }),
+      row({ tmdbId: 3, overview: 'Short\n\n overview.  ' }),
+    ]);
+
+    expect(items[0].overview.length).toBeLessThanOrEqual(
+      TOP_100_OVERVIEW_MAX_CHARS + 1,
+    );
+    expect(items[0].overview.endsWith('…')).toBe(true);
+    expect(items[0].overview).not.toContain('wor…');
+    expect(items[1].overview).toBe('');
+    expect(items[2].overview).toBe('Short overview.');
+    expect(truncateTop100Overview('x'.repeat(500))).toHaveLength(
+      TOP_100_OVERVIEW_MAX_CHARS + 1,
+    );
   });
 
   it('never ranks a scoreless series', () => {

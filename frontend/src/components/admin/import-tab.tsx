@@ -6,8 +6,9 @@ import { ImportModal } from './import-modal';
 
 /**
  * Import tab: a calm launcher. Everything else — choosing weekly /
- * deeper / resume, confirming, live progress, summary — happens inside
- * the wide Import modal.
+ * deeper / resume / good finished series (7+) / its dry run,
+ * confirming, live progress, summary — happens inside the wide
+ * Import modal.
  */
 export function ImportTab() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -19,10 +20,11 @@ export function ImportTab() {
           Import finished series
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
-          Find series that recently ended or were canceled, check them against
-          the other sources, and add the verified ones to the library. Series
-          already in the library are always skipped, and anything unsure goes to
-          the review list instead of being added.
+          Find series that recently ended or were canceled — or sweep every good
+          finished series rated 7.0 or higher — check them against the other
+          sources, and add the verified ones to the library. Series already in
+          the library are always skipped, and anything unsure goes to the review
+          list instead of being added.
         </p>
 
         <div className="mt-6 grid gap-2.5 text-sm sm:grid-cols-3">
@@ -42,6 +44,19 @@ export function ImportTab() {
             <p className="font-extrabold">Resume</p>
             <p className="mt-1 text-xs font-semibold opacity-80">
               Continue a stopped import from its saved checkpoint.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#5c4d26] px-4 py-3.5 text-[#f3e5bb] sm:col-span-2">
+            <p className="font-extrabold">Good finished series (7+)</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">
+              Every ended/canceled series rated 7.0 or higher on TMDB, however
+              old — up to 300 new per run, the rest saved for Resume.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#4a3f22] px-4 py-3.5 text-[#e9dcba]">
+            <p className="font-extrabold">Dry run first</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">
+              Preview the 7+ sweep — counts only, imports nothing.
             </p>
           </div>
         </div>

@@ -34,6 +34,16 @@ import type {
  *   before any detail fetch, so this safely catches finales missed in
  *   roughly the last six months without re-checking the library.
  * - `resume`: process exactly the checkpoint's remaining ids.
+ * - `good`: the good-finished sweep (import:good) — every Ended and
+ *   Canceled series rated 7+ with 100+ TMDB votes, most-voted first.
+ * - `good-dry-run`: the same sweep as a preview — reports found /
+ *   already known / new / would-check / deferred and imports and
+ *   writes nothing (no checkpoint either).
+ *
+ * `good` and the CLI share one checkpoint file, so a panel run's
+ * deferred backlog is continued by the panel Resume (or the CLI
+ * --resume), and vice versa. One job at a time in the panel; do not
+ * run the CLI importer while a panel job is running.
  *
  * Every admin job checks at most MAX_CANDIDATES_PER_RUN new candidates.
  * A deeper search can find well over a thousand; the remainder is
@@ -48,7 +58,8 @@ import type {
  * keep state in memory only (same convention as the checkpoint path).
  */
 
-export type ImportJobKind = 'weekly' | 'deeper' | 'resume';
+export type ImportJobKind =
+  'weekly' | 'deeper' | 'resume' | 'good' | 'good-dry-run';
 export type ImportJobStatus = 'running' | 'done' | 'stopped' | 'paused';
 export type ImportJobStep = 'finding' | 'checking' | 'adding';
 
@@ -66,6 +77,8 @@ export interface ImportJobState {
   step: ImportJobStep;
   found: number;
   alreadyKnown: number;
+  /** New candidates found (found minus already known, exact at end). */
+  newCandidates: number;
   checked: number;
   totalToCheck: number;
   /** Detail fetches settled so far (moves during early checking). */
@@ -105,7 +118,11 @@ function isJobState(value: unknown): value is ImportJobState {
   const job = value as Partial<ImportJobState>;
   return (
     typeof job.id === 'string' &&
-    (job.kind === 'weekly' || job.kind === 'deeper' || job.kind === 'resume') &&
+    (job.kind === 'weekly' ||
+      job.kind === 'deeper' ||
+      job.kind === 'resume' ||
+      job.kind === 'good' ||
+      job.kind === 'good-dry-run') &&
     (job.status === 'running' ||
       job.status === 'done' ||
       job.status === 'stopped' ||
@@ -178,6 +195,7 @@ export class ImportJobService implements OnModuleInit {
       step: 'finding',
       found: 0,
       alreadyKnown: 0,
+      newCandidates: 0,
       checked: 0,
       totalToCheck: 0,
       fetched: 0,
@@ -243,13 +261,20 @@ export class ImportJobService implements OnModuleInit {
               shouldPause,
               maxCandidates: MAX_CANDIDATES_PER_RUN,
             })
-          : await this.importService.runWeeklyCheck({
-              sinceDays:
-                job.kind === 'deeper' ? DEEPER_JOB_DAYS : WEEKLY_JOB_DAYS,
-              onProgress,
-              shouldPause,
-              maxCandidates: MAX_CANDIDATES_PER_RUN,
-            });
+          : job.kind === 'good' || job.kind === 'good-dry-run'
+            ? await this.importService.runGoodRated({
+                dryRun: job.kind === 'good-dry-run',
+                limit: MAX_CANDIDATES_PER_RUN,
+                onProgress,
+                shouldPause,
+              })
+            : await this.importService.runWeeklyCheck({
+                sinceDays:
+                  job.kind === 'deeper' ? DEEPER_JOB_DAYS : WEEKLY_JOB_DAYS,
+                onProgress,
+                shouldPause,
+                maxCandidates: MAX_CANDIDATES_PER_RUN,
+              });
 
       this.applySummary(job, summary);
     } catch (error) {
@@ -280,6 +305,7 @@ export class ImportJobService implements OnModuleInit {
 
     job.found = snapshot.found;
     job.alreadyKnown = snapshot.alreadyKnown;
+    job.newCandidates = Math.max(0, snapshot.found - snapshot.alreadyKnown);
     job.checked = snapshot.checked;
     job.totalToCheck = snapshot.totalToCheck;
     job.fetched = snapshot.fetched ?? job.fetched;
@@ -324,12 +350,20 @@ export class ImportJobService implements OnModuleInit {
         (summary.mappingSkipped ?? 0) +
         summary.failed,
     );
-    const remaining =
-      summary.checkpointRemaining ?? Math.max(0, totalToCheck - checked);
     const deferred = summary.deferredRemaining ?? 0;
+    // A dry run checks nothing by design: its "remaining" is the
+    // deferred backlog past this run's cap, not unchecked candidates,
+    // and it must never look stopped for having checked 0.
+    const remaining =
+      job.kind === 'good-dry-run'
+        ? deferred
+        : (summary.checkpointRemaining ?? Math.max(0, totalToCheck - checked));
 
     job.found = summary.discovered;
     job.alreadyKnown = alreadyKnown;
+    job.newCandidates =
+      (summary as WeeklyCheckSummary).newCandidates ??
+      Math.max(0, totalToCheck + deferred);
     job.totalToCheck = totalToCheck;
     job.checked = checked;
     job.deferred = deferred;
@@ -387,6 +421,7 @@ export class ImportJobService implements OnModuleInit {
       // State files from before pause/cap lack the newer counters.
       parsed.fetched ??= 0;
       parsed.deferred ??= 0;
+      parsed.newCandidates ??= 0;
       parsed.pauseRequested = false;
       this.job = parsed;
 

@@ -8,7 +8,13 @@ import { useWatchlistState } from '@/lib/watchlist-state';
 
 interface BookmarkButtonProps {
   tmdbId: number;
-  variant?: 'card' | 'detail';
+  /**
+   * card = overlay on the poster (rail cards); detail = 44px round
+   * button in the detail action row; inline = 40px round button in a
+   * card info column beside the score (Top 100), above the card's
+   * stretched link so it never navigates.
+   */
+  variant?: 'card' | 'detail' | 'inline';
 }
 
 function BookmarkIcon({
@@ -48,17 +54,12 @@ export function BookmarkButton({
 
   const position =
     variant === 'detail'
-      ? 'btn-icon-c1a relative inline-flex h-11 w-11 items-center justify-center rounded-full'
-      : 'btn-icon-c1a absolute left-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full';
+      ? 'btn-icon-c1a relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
+      : variant === 'inline'
+        ? 'btn-icon-c1a relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full'
+        : 'btn-icon-c1a absolute left-2 top-2 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full';
 
-  const tone =
-    variant === 'detail'
-      ? saved
-        ? 'btn-icon-c1a-on'
-        : ''
-      : saved
-        ? 'btn-icon-c1a-on'
-        : '';
+  const tone = saved ? 'btn-icon-c1a-on' : '';
 
   async function handleClick(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
@@ -109,7 +110,7 @@ export function BookmarkButton({
             pop ? 'bookmark-pop relative inline-flex' : 'relative inline-flex'
           }
         >
-          <BookmarkIcon filled={saved} large={variant === 'detail'} />
+          <BookmarkIcon filled={saved} large={variant !== 'card'} />
         </span>
       </button>
 

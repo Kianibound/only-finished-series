@@ -64,7 +64,8 @@ export function setAdminCommentHidden(
 
 /* ===== Admin Import modal ===== */
 
-export type ImportJobKind = 'weekly' | 'deeper' | 'resume';
+export type ImportJobKind =
+  'weekly' | 'deeper' | 'resume' | 'good' | 'good-dry-run';
 export type ImportJobStatus = 'running' | 'done' | 'stopped' | 'paused';
 export type ImportPhase =
   'idle' | 'finding' | 'checking' | 'adding' | 'done' | 'stopped' | 'paused';
@@ -78,6 +79,8 @@ export interface ImportJobState {
   step: ImportJobStep;
   found: number;
   alreadyKnown: number;
+  /** New candidates found (found minus already known). */
+  newCandidates: number;
   checked: number;
   totalToCheck: number;
   /** Detail fetches settled so far (moves during early checking). */

@@ -57,14 +57,19 @@ function sourceLabel(item: TopRankedSeriesItem): string {
 
 /**
  * One ranked card: poster at the normal rail-card width (216px
- * desktop, 150px mobile) with the same bookmark/watched actions,
- * hover genre chips, and whisper blur as every other card, beside an
- * info column carrying the rank badge, score, source, genres, years,
- * and seasons/episodes. The title link stretches over the whole
- * card; the action buttons sit above it and stop propagation, so
- * they never navigate. Guest behavior matches other cards (login
- * modal), and bookmark/watched state comes from the shared stores —
- * one deduped fetch for the whole list, never per card.
+ * desktop, 150px mobile) with the hover genre chips and whisper blur
+ * of every other card, beside an info column carrying the rank
+ * badge, score with the bookmark/watched actions beside it (inline
+ * variants of the shared buttons — clearly visible off the poster,
+ * 40px touch targets, filled mint when active), title, years/type/
+ * seasons, genres, a clamped overview excerpt, and the score source
+ * pinned to the bottom. On narrow phones the score+actions cluster
+ * wraps under the rank badge instead of squeezing. The title link
+ * stretches over the whole card; the action buttons sit above it and
+ * stop propagation, so they never navigate. Guest behavior matches
+ * other cards (login modal), and bookmark/watched state comes from
+ * the shared stores — one deduped fetch for the whole list, never
+ * per card.
  */
 function Top100Card({ item }: { item: TopRankedSeriesItem }) {
   const posterUrl = item.posterPath
@@ -84,6 +89,9 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
     .join(' · ');
   const topThree = item.rank <= 3;
   const hasGenres = item.genres.length > 0;
+  // Defensive trim: a stale cached payload without the field, or a
+  // series with no overview, renders no empty gap.
+  const overview = item.overview?.trim() ?? '';
 
   return (
     <li className="h-full">
@@ -121,16 +129,16 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
             </MutedText>
           )}
 
-          <BookmarkButton tmdbId={item.tmdbId} />
-          <WatchedButton tmdbId={item.tmdbId} />
-          <SeriesGenreOverlay genres={item.genres} className="pr-12" />
+          {/* No corner buttons on the poster anymore, so the genre
+              chips get the full poster width. */}
+          <SeriesGenreOverlay genres={item.genres} />
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span
               aria-hidden="true"
-              className={`inline-flex h-9 min-w-11 items-center justify-center rounded-full border px-2.5 text-base font-extrabold tabular-nums ${
+              className={`inline-flex h-9 min-w-11 shrink-0 items-center justify-center rounded-full border px-2.5 text-base font-extrabold tabular-nums ${
                 topThree
                   ? 'border-emerald-300/60 bg-emerald-300/[0.12] text-emerald-200'
                   : 'border-white/15 bg-white/[0.05] text-zinc-300'
@@ -138,7 +146,11 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
             >
               #{item.rank}
             </span>
-            <WorthScoreBadge score={item.worthScore} size="md" />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <WorthScoreBadge score={item.worthScore} size="md" />
+              <BookmarkButton tmdbId={item.tmdbId} variant="inline" />
+              <WatchedButton tmdbId={item.tmdbId} variant="inline" />
+            </div>
           </div>
 
           <h2 className="mt-3 line-clamp-3 break-words text-lg font-semibold leading-6 text-zinc-100 sm:text-xl sm:leading-7">
@@ -156,6 +168,12 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
           <div className="mt-1">
             <SeriesGenreLine genres={item.genres} />
           </div>
+
+          {overview ? (
+            <p className="mt-2.5 line-clamp-2 text-[13px] leading-5 text-zinc-300 sm:line-clamp-3 sm:text-sm sm:leading-6 lg:line-clamp-4">
+              {overview}
+            </p>
+          ) : null}
 
           <p className="mt-auto pt-4 text-xs text-zinc-500 sm:text-[13px]">
             {sourceLabel(item)}

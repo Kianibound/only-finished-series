@@ -9,6 +9,8 @@ import { ImportAdminController } from './import-admin.controller';
 import { ImportJobService } from './import-job.service';
 import type { ImportService } from './import.service';
 import type {
+  GoodRatedOptions,
+  GoodRatedSummary,
   ImportProgressCallback,
   ImportSummary,
   WeeklyCheckOptions,
@@ -33,13 +35,39 @@ function weeklySummary(
   };
 }
 
+function goodSummary(
+  overrides: Partial<GoodRatedSummary> = {},
+): GoodRatedSummary {
+  return {
+    discovered: 3230,
+    mapped: 280,
+    imported: 250,
+    skipped: 50,
+    failed: 0,
+    importedSeries: [],
+    mappingSkipped: 10,
+    reviewListed: 40,
+    alreadyKnown: 2009,
+    newCandidates: 1221,
+    endedDiscovered: 2600,
+    canceledDiscovered: 630,
+    candidatesThisRun: 300,
+    deferredRemaining: 921,
+    runsNeeded: 5,
+    checkpointRemaining: 921,
+    ...overrides,
+  };
+}
+
 describe('ImportJobService', () => {
   const runWeeklyCheck = vi.fn();
+  const runGoodRated = vi.fn();
   const resumeCheckpoint = vi.fn();
   const getCheckpointInfo = vi.fn();
 
   const importService = {
     runWeeklyCheck,
+    runGoodRated,
     resumeCheckpoint,
     getCheckpointInfo,
   } as unknown as ImportService;
@@ -60,6 +88,7 @@ describe('ImportJobService', () => {
       updatedAt: null,
     });
     runWeeklyCheck.mockResolvedValue(weeklySummary());
+    runGoodRated.mockResolvedValue(goodSummary());
     resumeCheckpoint.mockResolvedValue(weeklySummary());
   });
 
@@ -487,6 +516,116 @@ describe('ImportJobService', () => {
 
     expect((await service.getStatus()).job).toBeNull();
   });
+
+  it('runs the good sweep with the 300 cap and maps the full result', async () => {
+    const service = makeService();
+
+    await service.start('good');
+    await service.whenIdle();
+
+    expect(runGoodRated).toHaveBeenCalledWith(
+      expect.objectContaining({ dryRun: false, limit: 300 }),
+    );
+    expect(runGoodRated.mock.calls[0]?.[0].onProgress).toBeTypeOf('function');
+    expect(runGoodRated.mock.calls[0]?.[0].shouldPause).toBeTypeOf('function');
+    expect((await service.getStatus()).job).toMatchObject({
+      kind: 'good',
+      status: 'done',
+      found: 3230,
+      alreadyKnown: 2009,
+      newCandidates: 1221,
+      checked: 300,
+      totalToCheck: 300,
+      added: 250,
+      review: 40,
+      deferred: 921,
+      remaining: 921,
+    });
+  });
+
+  it('maps a good dry run to done with deferred as remaining, never stopped', async () => {
+    runGoodRated.mockResolvedValue(
+      goodSummary({
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        mappingSkipped: 0,
+        reviewListed: 0,
+        checkpointRemaining: undefined,
+      }),
+    );
+    const service = makeService();
+
+    await service.start('good-dry-run');
+    await service.whenIdle();
+
+    expect(runGoodRated).toHaveBeenCalledWith(
+      expect.objectContaining({ dryRun: true, limit: 300 }),
+    );
+    expect((await service.getStatus()).job).toMatchObject({
+      kind: 'good-dry-run',
+      status: 'done',
+      found: 3230,
+      alreadyKnown: 2009,
+      newCandidates: 1221,
+      checked: 0,
+      totalToCheck: 300,
+      added: 0,
+      review: 0,
+      deferred: 921,
+      remaining: 921,
+      stoppedReason: null,
+    });
+  });
+
+  it('pauses a running good sweep and rejects other starts meanwhile', async () => {
+    let release: (summary: GoodRatedSummary) => void = () => undefined;
+    let seenShouldPause: (() => boolean) | undefined;
+    runGoodRated.mockImplementation(
+      (options: GoodRatedOptions) =>
+        new Promise<GoodRatedSummary>((resolve) => {
+          release = resolve;
+          seenShouldPause = options.shouldPause;
+        }),
+    );
+    const service = makeService();
+
+    await service.start('good');
+    await expect(service.start('weekly')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    await expect(service.start('good-dry-run')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    const pausing = await service.pause();
+    expect(pausing.job).toMatchObject({
+      kind: 'good',
+      status: 'running',
+      pauseRequested: true,
+    });
+    expect(seenShouldPause?.()).toBe(true);
+
+    release(
+      goodSummary({
+        imported: 40,
+        reviewListed: 10,
+        mappingSkipped: 5,
+        paused: true,
+        checkpointRemaining: 1166,
+      }),
+    );
+    await service.whenIdle();
+
+    expect((await service.getStatus()).job).toMatchObject({
+      kind: 'good',
+      status: 'paused',
+      phase: 'paused',
+      pauseRequested: false,
+      checked: 55,
+      deferred: 921,
+      remaining: 1166,
+    });
+  });
 });
 
 describe('ImportAdminController', () => {
@@ -497,5 +636,23 @@ describe('ImportAdminController', () => {
     ) as unknown[];
 
     expect(guards).toContain(AdminGuard);
+  });
+
+  it('starts good and good-dry-run jobs and audit-logs both', async () => {
+    const start = vi.fn().mockResolvedValue({ job: null, checkpoint: null });
+    const record = vi.fn().mockResolvedValue(undefined);
+    const controller = new ImportAdminController(
+      { start } as never,
+      { record } as never,
+    );
+    const user = { sub: 7 } as never;
+
+    await controller.startGood(user);
+    await controller.startGoodDryRun(user);
+
+    expect(start).toHaveBeenNthCalledWith(1, 'good');
+    expect(start).toHaveBeenNthCalledWith(2, 'good-dry-run');
+    expect(record).toHaveBeenCalledWith(7, 'import.good', 'import_job');
+    expect(record).toHaveBeenCalledWith(7, 'import.good-dry-run', 'import_job');
   });
 });

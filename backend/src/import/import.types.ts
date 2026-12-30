@@ -245,6 +245,15 @@ export interface GoodRatedOptions {
   limit?: number;
   /** Process the checkpoint's remaining ids instead of discovering. */
   resume?: boolean;
+  /**
+   * Admin-panel progress callback. When set, the pretty terminal
+   * output is suppressed (the run happens inside the API server, not
+   * a CLI) and snapshots are reported instead. CLI scripts never set
+   * this. Same contract as WeeklyCheckOptions.onProgress.
+   */
+  onProgress?: ImportProgressCallback;
+  /** Cooperative pause, polled between discover pages and series. */
+  shouldPause?: () => boolean;
 }
 
 /**

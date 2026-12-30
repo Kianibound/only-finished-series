@@ -962,6 +962,7 @@ describe('ImportService checkpoint and transient failures', () => {
     const fetchEndedSeries = vi.fn();
     const fetchRecentlyEndedSeries = vi.fn().mockResolvedValue([]);
     const fetchRecentlyCanceledSeries = vi.fn().mockResolvedValue([]);
+    const fetchGoodFinishedSeries = vi.fn();
     const fetchSeriesDetailsWithCredits = vi.fn();
     const seriesFindMany = vi.fn().mockResolvedValue([]);
     const seriesUpsert = vi.fn().mockResolvedValue({ id: 1 });
@@ -972,6 +973,7 @@ describe('ImportService checkpoint and transient failures', () => {
         fetchEndedSeries,
         fetchRecentlyEndedSeries,
         fetchRecentlyCanceledSeries,
+        fetchGoodFinishedSeries,
         fetchSeriesDetailsWithCredits,
       } as unknown as TmdbClient,
       {
@@ -1017,7 +1019,9 @@ describe('ImportService checkpoint and transient failures', () => {
       fetchEndedSeries,
       fetchRecentlyEndedSeries,
       fetchRecentlyCanceledSeries,
+      fetchGoodFinishedSeries,
       fetchSeriesDetailsWithCredits,
+      seriesUpsert,
       verify,
     };
   }
@@ -1281,5 +1285,139 @@ describe('ImportService checkpoint and transient failures', () => {
 
     expect(summary.discovered).toBe(0);
     expect(summary.imported).toBe(0);
+  });
+
+  it('admin-panel good dry run reports snapshots and writes nothing', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const {
+      service,
+      fetchGoodFinishedSeries,
+      fetchSeriesDetailsWithCredits,
+      seriesUpsert,
+    } = await makeService(checkpointPath);
+    const ended = [
+      makeDiscoverItem(31, 'Good A'),
+      makeDiscoverItem(32, 'Good B'),
+    ];
+    const canceled = [makeDiscoverItem(33, 'Good C')];
+    fetchGoodFinishedSeries.mockImplementation(
+      (status: number, onPage?: (items: TmdbDiscoverItem[]) => void) => {
+        const items = status === 3 ? ended : canceled;
+        onPage?.(items);
+        return Promise.resolve(items);
+      },
+    );
+    const phases: string[] = [];
+
+    const summary = await service.runGoodRated({
+      dryRun: true,
+      limit: 2,
+      onProgress: (snapshot) => phases.push(snapshot.phase),
+    });
+
+    expect(summary).toMatchObject({
+      discovered: 3,
+      alreadyKnown: 0,
+      newCandidates: 3,
+      candidatesThisRun: 2,
+      deferredRemaining: 1,
+      runsNeeded: 2,
+      imported: 0,
+    });
+    expect(phases[0]).toBe('finding');
+    expect(phases[phases.length - 1]).toBe('done');
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalled();
+    expect(seriesUpsert).not.toHaveBeenCalled();
+    expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('pausing the good sweep during finding checkpoints the exact remainder', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchGoodFinishedSeries, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    fetchGoodFinishedSeries.mockImplementation(
+      (status: number, onPage?: (items: TmdbDiscoverItem[]) => void) => {
+        const items =
+          status === 3
+            ? [makeDiscoverItem(41, 'Good A'), makeDiscoverItem(42, 'Good B')]
+            : [makeDiscoverItem(43, 'Good C')];
+        onPage?.(items);
+        return Promise.resolve(items);
+      },
+    );
+
+    const summary = await service.runGoodRated({
+      limit: 300,
+      onProgress: () => undefined,
+      shouldPause: () => true,
+    });
+
+    expect(summary.paused).toBe(true);
+    expect(summary.imported).toBe(0);
+    // Paused on the first discover page: Canceled was never fetched.
+    expect(fetchGoodFinishedSeries).toHaveBeenCalledTimes(1);
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.context).toBe('import:good');
+    expect(checkpoint?.remainingIds).toEqual([41, 42]);
+    expect(checkpoint?.reason).toContain('paused');
+
+    // The same checkpoint resumes exactly those ids (panel Resume and
+    // CLI --resume share it).
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Good ${id}`)),
+    );
+    const resumed = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 300,
+    });
+    expect(resumed.imported).toBe(2);
+    expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('pausing the good sweep at checking checkpoints candidates plus deferred', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchGoodFinishedSeries, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    fetchGoodFinishedSeries.mockImplementation((status: number) =>
+      Promise.resolve(
+        status === 3
+          ? [
+              makeDiscoverItem(51, 'Good A'),
+              makeDiscoverItem(52, 'Good B'),
+              makeDiscoverItem(53, 'Good C'),
+            ]
+          : [],
+      ),
+    );
+    let pause = false;
+
+    const summary = await service.runGoodRated({
+      limit: 2,
+      onProgress: (snapshot) => {
+        if (snapshot.phase === 'checking') {
+          pause = true;
+        }
+      },
+      shouldPause: () => pause,
+    });
+
+    expect(summary.paused).toBe(true);
+    expect(summary.imported).toBe(0);
+    expect(summary.candidatesThisRun).toBe(2);
+    expect(summary.deferredRemaining).toBe(1);
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalled();
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.context).toBe('import:good');
+    expect([...(checkpoint?.remainingIds ?? [])].sort()).toEqual([51, 52, 53]);
+
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Good ${id}`)),
+    );
+    const resumed = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 2,
+    });
+    expect(resumed.imported).toBe(2);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toHaveLength(
+      1,
+    );
   });
 });
