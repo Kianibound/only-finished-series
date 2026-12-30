@@ -1,5 +1,8 @@
 import type { CreditRole, SeriesType } from '../generated/prisma/client';
+import type { EndingVoteSummary } from '../ending-votes/ending-votes';
 import type { SeriesRegion, SeriesSort } from './dto/list-series-query.dto';
+import type { QualityJourney } from './quality-journey';
+import type { PlanWindow } from './time-planner';
 
 export interface GenreDetail {
   name: string;
@@ -69,6 +72,16 @@ export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
   trailer: TrailerDetail | null;
   /** IMDb per-episode ratings for the chart; empty = no data. */
   episodeRatings: EpisodeRatingDetail[];
+  /**
+   * Spoiler-free season-quality summary from episodeRatings;
+   * null = no episode ratings at all (see quality-journey.ts).
+   */
+  qualityJourney: QualityJourney | null;
+  /**
+   * Ending-vote summary; percentages/sentence stay null below the
+   * 10-vote threshold (see ending-votes.ts).
+   */
+  endingVotes: EndingVoteSummary;
 }
 
 export type RandomSeriesResponse = Omit<SeriesListItem, 'id'>;
@@ -130,6 +143,29 @@ export interface NetworkListItem {
   name: string;
   slug: string;
   logoPath: string | null;
+}
+
+/**
+ * Time-planner item: the list summary fields plus runtime/schedule
+ * math for the chosen window (see time-planner.ts). Watchlist items
+ * stay eligible; the frontend marks them from its own stores.
+ */
+export interface PlanSeriesItem extends SeriesListItem {
+  totalRuntimeMinutes: number;
+  /** True when episodeRuntime is unknown and 45 min/episode assumed. */
+  runtimeEstimated: boolean;
+  finishInDays: number;
+  /** UTC calendar date, YYYY-MM-DD, counting today as day 1. */
+  finishDate: string;
+}
+
+export interface PlanSeriesResponse {
+  window: PlanWindow;
+  days: number;
+  episodesPerDay: number;
+  episodeBudget: number;
+  /** Up to 3 honest fits; fewer or none when nothing fits. */
+  items: PlanSeriesItem[];
 }
 
 export interface SeriesListQuery {

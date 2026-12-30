@@ -16,6 +16,7 @@ import { HomeRails } from '@/components/home-rails';
 import { SectionToneWrap } from '@/components/section-wash';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
+import { TimePlanner } from '@/components/time-planner';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
@@ -472,10 +473,12 @@ export function HomeClient() {
         {/* Weekly puzzle intentionally not on home (profile + /puzzles keep
             it). Section tones below flip so wash/plain alternation stays
             strict with or without the watch-goal widget. */}
+        <TimePlanner genres={genres} />
+
         <SectionToneWrap
           tone="wash"
           backdropPath={featured[0]?.backdropPath ?? null}
-          className={goalVisible ? '' : 'hidden'}
+          className={goalVisible ? 'mt-6' : 'hidden'}
         >
           <HomeWatchGoalWidget onVisibilityChange={setGoalVisible} />
         </SectionToneWrap>
@@ -483,7 +486,7 @@ export function HomeClient() {
         <SectionToneWrap
           tone={goalVisible ? 'plain' : 'wash'}
           backdropPath={featured[1]?.backdropPath ?? null}
-          className={goalVisible ? 'mt-6' : ''}
+          className="mt-6"
         >
           {renderFilters(true)}
         </SectionToneWrap>

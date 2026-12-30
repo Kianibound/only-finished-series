@@ -170,6 +170,58 @@ export function fetchRandomSeries(
   );
 }
 
+export type PlanWindow = 'weekend' | 'week' | 'month';
+
+export interface PlanItem extends SeriesSummary {
+  totalRuntimeMinutes: number;
+  runtimeEstimated: boolean;
+  finishInDays: number;
+  /** ISO date (YYYY-MM-DD) the run finishes at the planned pace. */
+  finishDate: string;
+}
+
+export interface SeriesPlanResponse {
+  window: PlanWindow;
+  days: number;
+  episodesPerDay: number;
+  episodeBudget: number;
+  items: PlanItem[];
+}
+
+export interface SeriesPlanParams {
+  window: PlanWindow;
+  genre?: string;
+  exclude?: number[];
+}
+
+/**
+ * Time-planner picks. Auth is optional: apiFetch sends the session
+ * cookie when logged in, so the backend can hide watched series;
+ * guests simply get the unfiltered plan.
+ */
+export function fetchSeriesPlan(
+  params: SeriesPlanParams,
+): Promise<SeriesPlanResponse> {
+  const search = new URLSearchParams({ window: params.window });
+
+  if (params.genre) {
+    search.set('genre', params.genre);
+  }
+
+  if (params.exclude && params.exclude.length > 0) {
+    search.set('exclude', params.exclude.join(','));
+  }
+
+  return apiFetch<SeriesPlanResponse>(`/series/plan?${search.toString()}`).then(
+    (response) => ({
+      ...response,
+      items: (Array.isArray(response.items) ? response.items : []).map((item) =>
+        normalizeSeriesSummary(item),
+      ),
+    }),
+  );
+}
+
 export function fetchGenres(): Promise<Genre[]> {
   return apiFetch<Genre[]>('/series/genres');
 }

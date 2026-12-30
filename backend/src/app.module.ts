@@ -9,6 +9,7 @@ import { AuditLogModule } from './common/audit-log.module';
 import { BadgesModule } from './badges/badges.module';
 import { CommentsModule } from './comments/comments.module';
 import { DatabaseModule } from './database/database.module';
+import { EndingVotesModule } from './ending-votes/ending-votes.module';
 import { HealthModule } from './health/health.module';
 import { ImportAdminModule } from './import/import-admin.module';
 import { ImagesModule } from './images/images.module';
@@ -67,6 +68,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     WatchedModule,
     WatchGoalModule,
     VerdictsModule,
+    EndingVotesModule,
     CommentsModule,
     PuzzlesModule,
     PicksModule,

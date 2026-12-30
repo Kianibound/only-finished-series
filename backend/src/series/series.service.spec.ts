@@ -12,6 +12,7 @@ describe('SeriesService', () => {
   const transaction = vi.fn();
   const genreFindMany = vi.fn();
   const networkFindMany = vi.fn();
+  const endingVoteGroupBy = vi.fn().mockResolvedValue([]);
 
   const prisma = {
     $transaction: transaction,
@@ -26,6 +27,9 @@ describe('SeriesService', () => {
     },
     network: {
       findMany: networkFindMany,
+    },
+    endingVote: {
+      groupBy: endingVoteGroupBy,
     },
   } as unknown as PrismaService;
 
@@ -127,6 +131,19 @@ describe('SeriesService', () => {
       episodeRatings: [
         { seasonNumber: 1, episodeNumber: 1, rating: 8.1, votes: 1000 },
       ],
+      // One rated episode: thin season, no sentence (quality-journey).
+      qualityJourney: {
+        sentence: null,
+        seasons: [{ season: 1, average: null, ratedEpisodes: 1 }],
+        ratedEpisodes: 1,
+        totalEpisodes: 62,
+      },
+      endingVotes: {
+        count: 0,
+        threshold: 10,
+        percentages: null,
+        sentence: null,
+      },
       posterPath: '/poster.jpg',
       backdropPath: '/backdrop.jpg',
       genres: [{ name: 'Crime', slug: 'crime' }],
@@ -170,8 +187,13 @@ describe('SeriesService', () => {
         },
       ],
     };
+    const { qualityJourney, endingVotes, ...stored } = detail;
+    void qualityJourney;
+    void endingVotes;
     findUnique.mockResolvedValue({
-      ...detail,
+      ...stored,
+      id: 42,
+      hidden: false,
       trailerSite: 'YouTube',
       trailerKey: 'trailer-key',
     });
@@ -203,8 +225,14 @@ describe('SeriesService', () => {
         seasons: expect.any(Object),
       }),
     });
-    const select = findUnique.mock.calls[0]?.[0]?.select;
-    expect(select).not.toHaveProperty('id');
+    // The internal id keys the ending-vote groupBy but is stripped
+    // from the response (asserted by the toEqual above).
+    expect(result).not.toHaveProperty('id');
+    expect(endingVoteGroupBy).toHaveBeenCalledWith({
+      by: ['ending', 'satisfaction', 'worthIt'],
+      where: { seriesId: 42 },
+      _count: { _all: true },
+    });
   });
 
   it('throws 404 when the tmdbId does not exist', async () => {
@@ -217,7 +245,10 @@ describe('SeriesService', () => {
 
   it('returns a null trailer when the series has none', async () => {
     findUnique.mockResolvedValue({
+      id: 42,
       tmdbId: 1396,
+      episodeCount: 10,
+      episodeRatings: [],
       trailerSite: null,
       trailerKey: null,
       credits: [],
@@ -226,6 +257,7 @@ describe('SeriesService', () => {
     const result = await service.findByTmdbId(1396);
 
     expect(result.trailer).toBeNull();
+    expect(result.qualityJourney).toBeNull();
   });
 
   it('returns a random series using the supplied filters', async () => {
@@ -444,6 +476,110 @@ describe('SeriesService', () => {
       await expect(service.findSimilarByTmdbId(999999)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('plan', () => {
+    const candidate = {
+      id: 1,
+      tmdbId: 1396,
+      title: 'Weekend Fit',
+      originalTitle: 'Weekend Fit',
+      persianTitle: null,
+      overview: 'Fits a weekend.',
+      overviewFa: null,
+      type: 'SERIES',
+      status: 'ENDED',
+      firstAirYear: 2020,
+      lastAirYear: 2021,
+      seasonCount: 1,
+      episodeCount: 12,
+      voteAverage: 8.5,
+      voteCount: 1000,
+      worthScore: 8.6,
+      posterPath: null,
+      backdropPath: null,
+      genres: [{ name: 'Drama', slug: 'drama' }],
+      episodeRuntime: 50,
+    };
+
+    it('plans for a guest with budget, runtime and finish date', async () => {
+      findMany.mockResolvedValue([candidate]);
+
+      const result = await service.plan(
+        null,
+        { window: 'weekend' },
+        new Date('2026-12-30T10:00:00.000Z'),
+      );
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            hidden: false,
+            worthScore: { not: null },
+            episodeCount: { gte: 2, lte: 13 },
+          },
+          orderBy: [{ worthScore: 'desc' }, { id: 'asc' }],
+          take: 80,
+        }),
+      );
+      expect(result).toMatchObject({
+        window: 'weekend',
+        days: 2,
+        episodesPerDay: 6,
+        episodeBudget: 12,
+      });
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({
+        tmdbId: 1396,
+        totalRuntimeMinutes: 600,
+        runtimeEstimated: false,
+        finishInDays: 2,
+        finishDate: '2026-12-31',
+      });
+      expect(result.items[0]).not.toHaveProperty('episodeRuntime');
+    });
+
+    it('excludes watched, genre-mismatched and excluded ids for a user', async () => {
+      findMany.mockResolvedValue([]);
+
+      const result = await service.plan(7, {
+        window: 'month',
+        genre: 'drama',
+        exclude: [1396, 66732],
+      });
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            hidden: false,
+            worthScore: { not: null },
+            episodeCount: { gte: 2, lte: 103 },
+            genres: { some: { slug: 'drama' } },
+            tmdbId: { notIn: [1396, 66732] },
+            watchedBy: { none: { userId: 7 } },
+          },
+        }),
+      );
+      // Never pads: no candidates, no items.
+      expect(result.items).toEqual([]);
+    });
+
+    it('flags estimated runtime when episodeRuntime is unknown', async () => {
+      findMany.mockResolvedValue([{ ...candidate, episodeRuntime: null }]);
+
+      const result = await service.plan(
+        null,
+        { window: 'week' },
+        new Date('2026-12-30T10:00:00.000Z'),
+      );
+
+      expect(result.items[0]).toMatchObject({
+        totalRuntimeMinutes: 540,
+        runtimeEstimated: true,
+        finishInDays: 3,
+        finishDate: '2027-01-01',
+      });
     });
   });
 });

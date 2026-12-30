@@ -17,6 +17,7 @@ describe('WatchedService', () => {
   const watchedUpdate = vi.fn();
   const verdictDeleteMany = vi.fn();
   const verdictAggregate = vi.fn();
+  const endingVoteDeleteMany = vi.fn();
   const seriesUpdate = vi.fn();
   const transaction = vi.fn(async (operations: unknown[]) =>
     Promise.all(operations),
@@ -39,6 +40,9 @@ describe('WatchedService', () => {
     seriesVerdict: {
       deleteMany: verdictDeleteMany,
       aggregate: verdictAggregate,
+    },
+    endingVote: {
+      deleteMany: endingVoteDeleteMany,
     },
   } as unknown as PrismaService;
 
@@ -231,8 +235,9 @@ describe('WatchedService', () => {
     });
   });
 
-  it('removes only the caller own mark and its verdict', async () => {
+  it('removes only the caller own mark, its verdict and ending vote', async () => {
     verdictDeleteMany.mockResolvedValue({ count: 1 });
+    endingVoteDeleteMany.mockResolvedValue({ count: 1 });
     watchedDeleteMany.mockResolvedValue({ count: 1 });
     // Worth-score recompute after the verdict deletion.
     seriesFindUnique.mockResolvedValue({
@@ -251,6 +256,12 @@ describe('WatchedService', () => {
     const result = await service.remove(7, 1396);
 
     expect(verdictDeleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        series: { is: { tmdbId: 1396 } },
+      },
+    });
+    expect(endingVoteDeleteMany).toHaveBeenCalledWith({
       where: {
         userId: 7,
         series: { is: { tmdbId: 1396 } },
@@ -275,6 +286,7 @@ describe('WatchedService', () => {
 
   it('returns 404 when removing a series not marked as watched', async () => {
     verdictDeleteMany.mockResolvedValue({ count: 0 });
+    endingVoteDeleteMany.mockResolvedValue({ count: 0 });
     watchedDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(

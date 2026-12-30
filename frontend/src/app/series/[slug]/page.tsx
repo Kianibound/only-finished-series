@@ -20,7 +20,8 @@ import { SiteHeader } from '@/components/site-header';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { TrailerPlayer } from '@/components/trailer-player';
 import { VerdictSection } from '@/components/verdict-section';
-import { WatchedButton } from '@/components/watched-button';
+import { DetailInsightsStrip } from '@/components/detail-insights-strip';
+import { DetailWatchedButton } from '@/components/detail-watched-button';
 import {
   fetchInitialComments,
   fetchSeriesDetail,
@@ -287,11 +288,7 @@ export default async function SeriesDetailPage({
                 </div>
                 <div className="flex flex-none gap-2.5">
                   <BookmarkButton tmdbId={series.tmdbId} variant="detail" />
-                  <WatchedButton
-                    tmdbId={series.tmdbId}
-                    variant="detail"
-                    showFlag={false}
-                  />
+                  <DetailWatchedButton tmdbId={series.tmdbId} />
                 </div>
               </div>
 
@@ -364,6 +361,13 @@ export default async function SeriesDetailPage({
                   {series.overview.trim() || 'No synopsis available.'}
                 </p>
               </section>
+
+              <DetailInsightsStrip
+                tmdbId={series.tmdbId}
+                endingVotes={series.endingVotes}
+                qualityJourney={series.qualityJourney}
+                hasEpisodeChart={(series.episodeRatings?.length ?? 0) > 0}
+              />
 
               <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                 {facts.map((fact) => (

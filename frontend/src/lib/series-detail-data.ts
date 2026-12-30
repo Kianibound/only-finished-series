@@ -5,6 +5,12 @@ import {
   type SeasonDetail,
   type SeriesSummary,
 } from './series-api';
+import {
+  normalizeEndingVotes,
+  normalizeQualityJourney,
+  type EndingVotesSummary,
+  type QualityJourney,
+} from './ending-votes-api';
 import { cacheLife } from 'next/cache';
 
 export type CreditRole = 'CAST' | 'DIRECTOR' | 'WRITER' | 'CREATOR';
@@ -40,6 +46,10 @@ export interface SeriesDetail extends SeriesSummary {
   trailer: TrailerDetail | null;
   /** Up to 3 trailers when the API provides them. */
   trailers?: TrailerDetail[] | null;
+  /** Ending-vote summary; null = absent in this payload (old cache). */
+  endingVotes: EndingVotesSummary | null;
+  /** Per-season quality summary; null = no episode-rating data. */
+  qualityJourney: QualityJourney | null;
 }
 
 export interface CommentAuthor {
@@ -94,7 +104,17 @@ export async function fetchSeriesDetail(
     throw new Error('Could not load series');
   }
 
-  return normalizeSeriesSummary((await response.json()) as SeriesDetail);
+  const detail = (await response.json()) as SeriesDetail;
+  return normalizeSeriesSummary({
+    ...detail,
+    // Tolerate payloads cached before these fields existed: absent
+    // or malformed blocks normalize to null and render nothing.
+    endingVotes: normalizeEndingVotes(detail.endingVotes),
+    qualityJourney: normalizeQualityJourney(detail.qualityJourney),
+    episodeRatings: Array.isArray(detail.episodeRatings)
+      ? detail.episodeRatings
+      : [],
+  });
 }
 
 export async function fetchSimilarSeries(

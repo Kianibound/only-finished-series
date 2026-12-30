@@ -1,18 +1,30 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { CreditRole, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { loadEndingVoteSummary } from '../ending-votes/ending-votes';
 import type { ListSeriesQueryDto } from './dto/list-series-query.dto';
+import type { PlanSeriesQueryDto } from './dto/plan-series-query.dto';
 import type { RandomSeriesQueryDto } from './dto/random-series-query.dto';
+import { computeQualityJourney } from './quality-journey';
 import { buildSeriesOrderBy, buildSeriesWhere } from './series.query';
 import type {
   GenreListItem,
   NetworkListItem,
   PaginatedSeriesResponse,
+  PlanSeriesResponse,
   RandomSeriesResponse,
   SeriesDetail,
   SeriesListItem,
   Top100Response,
 } from './series.types';
+import {
+  maxEpisodeCount,
+  PLAN_BUDGETS,
+  PLAN_CANDIDATE_LIMIT,
+  planRuntime,
+  planSchedule,
+  rankPlanCandidates,
+} from './time-planner';
 import {
   buildTop100Where,
   mapTop100Rows,
@@ -88,6 +100,9 @@ const SERIES_RANDOM_SELECT = {
 } satisfies Prisma.SeriesSelect;
 
 const SERIES_DETAIL_SELECT = {
+  // Internal id keys the ending-vote groupBy; stripped from the
+  // response in findByTmdbId, never exposed.
+  id: true,
   tmdbId: true,
   title: true,
   originalTitle: true,
@@ -257,9 +272,14 @@ export class SeriesService {
       throw new NotFoundException('Series not found');
     }
 
-    const { trailerSite, trailerKey, hidden, ...detail } = series;
+    const { id, trailerSite, trailerKey, hidden, ...detail } = series;
     void hidden;
 
+    // No server-side detail cache exists, so both summaries are
+    // computed fresh per request: qualityJourney from the
+    // episodeRatings already loaded above, endingVotes from one
+    // indexed groupBy. A vote PUT is therefore visible on the next
+    // detail load, never stale.
     return {
       ...detail,
       credits: sortCredits(series.credits),
@@ -267,6 +287,67 @@ export class SeriesService {
         trailerSite && trailerKey
           ? { site: trailerSite, key: trailerKey }
           : null,
+      qualityJourney: computeQualityJourney(
+        series.episodeRatings,
+        series.episodeCount,
+      ),
+      endingVotes: await loadEndingVoteSummary(this.prisma, id),
+    };
+  }
+
+  /**
+   * Time planner (see time-planner.ts for budgets/ranking). Guests
+   * get the full catalogue; a logged-in caller's watched series are
+   * excluded. Watchlist items stay eligible on purpose.
+   */
+  async plan(
+    userId: number | null,
+    query: PlanSeriesQueryDto,
+    today: Date = new Date(),
+  ): Promise<PlanSeriesResponse> {
+    const budget = PLAN_BUDGETS[query.window];
+
+    const candidates = await this.prisma.series.findMany({
+      where: {
+        hidden: false,
+        worthScore: { not: null },
+        episodeCount: {
+          gte: 2,
+          lte: maxEpisodeCount(budget.episodeBudget),
+        },
+        ...(query.genre ? { genres: { some: { slug: query.genre } } } : {}),
+        ...(query.exclude && query.exclude.length > 0
+          ? { tmdbId: { notIn: query.exclude } }
+          : {}),
+        ...(userId !== null ? { watchedBy: { none: { userId } } } : {}),
+      },
+      orderBy: [{ worthScore: 'desc' }, { id: 'asc' }],
+      take: PLAN_CANDIDATE_LIMIT,
+      select: { ...SERIES_LIST_SELECT, episodeRuntime: true },
+    });
+
+    const ranked = rankPlanCandidates(
+      candidates.map((candidate) => ({
+        ...candidate,
+        // Query guarantees worthScore is not null; narrow for ranking.
+        worthScore: candidate.worthScore as number,
+      })),
+      budget.episodeBudget,
+    );
+
+    return {
+      window: query.window,
+      days: budget.days,
+      episodesPerDay: budget.episodesPerDay,
+      episodeBudget: budget.episodeBudget,
+      items: ranked.map((candidate) => {
+        const { episodeRuntime, ...item } = candidate;
+        return {
+          ...item,
+          ...planRuntime(candidate.episodeCount, episodeRuntime),
+          ...planSchedule(candidate.episodeCount, budget.episodesPerDay, today),
+        };
+      }),
     };
   }
 

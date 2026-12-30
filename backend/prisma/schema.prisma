@@ -69,6 +69,24 @@ enum ReportReason {
   OTHER
 }
 
+enum EndingKind {
+  CLOSED
+  OPEN
+  UNFINISHED
+}
+
+enum EndingSatisfaction {
+  SATISFIED
+  MIXED
+  UNSATISFIED
+}
+
+enum JourneyWorth {
+  YES
+  MAYBE
+  NO
+}
+
 model Series {
   id               Int             @id @default(autoincrement())
   tmdbId           Int             @unique
@@ -110,6 +128,7 @@ model Series {
   watchlistItems   WatchlistItem[]
   watchedBy        WatchedSeries[]
   verdicts         SeriesVerdict[]
+  endingVotes      EndingVote[]
   episodeRatings   EpisodeRating[]
   comments         Comment[]
   credits          Credit[]
@@ -197,6 +216,7 @@ model User {
   watchlist      WatchlistItem[]
   watchedSeries  WatchedSeries[]
   verdicts       SeriesVerdict[]
+  endingVotes    EndingVote[]
   comments       Comment[]
   commentVotes   CommentVote[]
   commentReports CommentReport[]
@@ -378,6 +398,29 @@ model SeriesVerdict {
   score     Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([userId, seriesId])
+  @@index([seriesId])
+}
+
+// One ending vote per user per series, only from users who marked the
+// series watched (enforced in EndingVotesService; unwatching deletes
+// the vote). Three independent questions: how the ending lands, how
+// satisfying it was, and whether the journey was worth it. Public
+// percentages/sentence appear only from 10 votes (see
+// src/ending-votes/ending-votes.ts) so a handful of votes cannot fake
+// a consensus.
+model EndingVote {
+  id           Int                @id @default(autoincrement())
+  userId       Int
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seriesId     Int
+  series       Series             @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  ending       EndingKind
+  satisfaction EndingSatisfaction
+  worthIt      JourneyWorth
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@unique([userId, seriesId])
   @@index([seriesId])

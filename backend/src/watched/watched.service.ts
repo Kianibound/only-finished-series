@@ -233,8 +233,18 @@ export class WatchedService {
   }
 
   async remove(userId: number, tmdbId: number): Promise<{ success: true }> {
-    const [, result] = await this.prisma.$transaction([
+    const [, , result] = await this.prisma.$transaction([
       this.prisma.seriesVerdict.deleteMany({
+        where: {
+          userId,
+          series: {
+            is: { tmdbId },
+          },
+        },
+      }),
+      // Ending votes are watched-only too, so unwatching removes the
+      // vote in the same transaction as the verdict.
+      this.prisma.endingVote.deleteMany({
         where: {
           userId,
           series: {
