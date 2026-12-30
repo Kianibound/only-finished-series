@@ -28,9 +28,12 @@ interface SeriesGenreOverlayProps {
 }
 
 /**
- * All genres as light-glass chips over the poster, desktop hover (or
+ * All genres as glass chips over the poster, desktop hover (or
  * keyboard focus inside the card) only. Pure CSS, overlay only — no
- * layout shift, poster stays visible, chips stay readable.
+ * layout shift. Chips are sized to be noticed (13px semibold, roomy
+ * padding) and the poster behind them blurs by a whisper (1px, see
+ * .genre-blur-img in globals.css) so the labels read clearly without
+ * ruining the artwork. Mobile never sees the overlay.
  */
 export function SeriesGenreOverlay({
   genres,
@@ -43,12 +46,12 @@ export function SeriesGenreOverlay({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-2 bottom-2 z-[3] flex flex-wrap gap-1 opacity-0 motion-safe:translate-y-1 motion-safe:transition motion-safe:duration-300 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 ${className}`}
+      className={`pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[3] flex flex-wrap gap-1.5 opacity-0 motion-safe:translate-y-1 motion-safe:transition motion-safe:duration-300 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-y-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 ${className}`}
     >
       {genres.map((genre) => (
         <span
           key={genre.slug}
-          className="rounded-full border border-white/25 bg-zinc-950/45 px-2 py-0.5 text-[11px] font-medium leading-4 text-white backdrop-blur-[3px]"
+          className="rounded-full border border-white/30 bg-zinc-950/55 px-2.5 py-1 text-[13px] font-semibold leading-[18px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] backdrop-blur-[4px]"
         >
           {genre.name}
         </span>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import Link from 'next/link';
 import { ConfirmModal } from '@/components/confirm-modal';
@@ -16,6 +16,7 @@ import {
   type DailyPickSeries,
 } from '@/lib/daily-pick-api';
 import { fetchGenres, type Genre } from '@/lib/series-api';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import {
   Badge,
@@ -23,8 +24,8 @@ import {
   Card,
   Eyebrow,
   MutedText,
+  Dropdown,
   SectionTitle,
-  Select,
   buttonClasses,
   cardClasses,
 } from '@/components/ui';
@@ -65,8 +66,22 @@ export function DailyPickCard({
   const [busy, setBusy] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [type, setType] = useState<'' | 'SERIES' | 'MINISERIES'>('');
-  const [genre, setGenre] = useState('');
+  // Draw filters live in the URL (pickType/pickGenre, distinct from
+  // the profile watchlist filters) so tab switches, Back, and
+  // refresh keep them.
+  const { params, updateParams } = useOptimisticSearchParams();
+  const typeParam = params.get('pickType');
+  const type: '' | 'SERIES' | 'MINISERIES' =
+    typeParam === 'SERIES' || typeParam === 'MINISERIES' ? typeParam : '';
+  const genre = params.get('pickGenre') ?? '';
+
+  function setType(value: '' | 'SERIES' | 'MINISERIES') {
+    updateParams({ pickType: value || undefined });
+  }
+
+  function setGenre(value: string) {
+    updateParams({ pickGenre: value || undefined });
+  }
   const [genres, setGenres] = useState<Genre[]>([]);
   const [confirmRerollOpen, setConfirmRerollOpen] = useState(false);
   const [exhaustedOpen, setExhaustedOpen] = useState(false);
@@ -219,62 +234,65 @@ export function DailyPickCard({
   }
 
   function clearFilters(): void {
-    updateType('');
-    updateGenre('');
+    updateParams({ pickType: undefined, pickGenre: undefined });
+    setNotice(null);
+    setPick((current) => (current ? { ...current, reason: null } : current));
   }
 
   async function clearFiltersAndDraw(): Promise<void> {
-    setType('');
-    setGenre('');
+    updateParams({ pickType: undefined, pickGenre: undefined });
     await draw({});
   }
 
   const filtersDisabled = busy !== null;
+  const genreOptions = [
+    { value: '', label: 'All genres' },
+    ...genres.flatMap((item) =>
+      item.slug === 'animation'
+        ? [
+            { value: 'anime', label: 'Anime' },
+            { value: item.slug, label: item.name },
+          ]
+        : [{ value: item.slug, label: item.name }],
+    ),
+    ...(genres.some((item) => item.slug === 'animation')
+      ? []
+      : [{ value: 'anime', label: 'Anime' }]),
+  ];
+
   const filterRow = (
     <div className="flex flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
+      <div className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
         Type
-        <Select
+        <Dropdown
+          label="Type"
           tone="amber"
           value={type}
-          onChange={(event) =>
-            updateType(event.target.value as '' | 'SERIES' | 'MINISERIES')
+          options={[
+            { value: '', label: 'All types' },
+            { value: 'SERIES', label: 'Series' },
+            { value: 'MINISERIES', label: 'Miniseries' },
+          ]}
+          onChange={(value) =>
+            updateType(value as '' | 'SERIES' | 'MINISERIES')
           }
           disabled={filtersDisabled}
-        >
-          <option value="">All types</option>
-          <option value="SERIES">Series</option>
-          <option value="MINISERIES">Miniseries</option>
-        </Select>
-      </label>
+          className="w-44"
+        />
+      </div>
 
-      <label className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
+      <div className="flex flex-col gap-1 text-xs font-medium text-zinc-400">
         Genre
-        <Select
+        <Dropdown
+          label="Genre"
           tone="amber"
           value={genre}
-          onChange={(event) => updateGenre(event.target.value)}
+          options={genreOptions}
+          onChange={updateGenre}
           disabled={filtersDisabled}
-          className="max-w-48"
-        >
-          <option value="">All genres</option>
-          {genres.map((item) =>
-            item.slug === 'animation' ? (
-              <Fragment key="anime-animation">
-                <option value="anime">Anime</option>
-                <option value={item.slug}>{item.name}</option>
-              </Fragment>
-            ) : (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ),
-          )}
-          {genres.some((item) => item.slug === 'animation') ? null : (
-            <option value="anime">Anime</option>
-          )}
-        </Select>
-      </label>
+          className="w-48"
+        />
+      </div>
     </div>
   );
 

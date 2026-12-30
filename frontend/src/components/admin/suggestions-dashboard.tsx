@@ -13,6 +13,7 @@ import {
   type AdminSuggestionsResponse,
 } from '@/lib/suggestions-api';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import { Badge, Button, Card, MutedText, SectionTitle } from '@/components/ui';
 
 interface SuggestionsTabProps {
@@ -73,7 +74,18 @@ function tmdbHref(item: AdminSuggestionItem): string | null {
 
 export function SuggestionsTab({ adminPath }: SuggestionsTabProps) {
   const router = useRouter();
-  const [filter, setFilter] = useState<AdminSuggestionFilter>('pending');
+  // Filter state lives in the URL so Back/refresh keep it.
+  const { params, updateParams } = useOptimisticSearchParams();
+  const filterParam = params.get('status');
+  const filter: AdminSuggestionFilter = (
+    ['all', 'pending', 'approved', 'rejected'] as const
+  ).includes(filterParam as AdminSuggestionFilter)
+    ? (filterParam as AdminSuggestionFilter)
+    : 'pending';
+
+  function setFilter(value: AdminSuggestionFilter) {
+    updateParams({ status: value === 'pending' ? undefined : value });
+  }
   const [page, setPage] = useState(1);
   const [data, setData] = useState<AdminSuggestionsResponse | null>(null);
   const [loading, setLoading] = useState(true);

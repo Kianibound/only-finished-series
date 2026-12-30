@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -22,6 +21,7 @@ import {
   type SeriesListParams,
   type SeriesSummary,
 } from '@/lib/series-api';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import {
   BROWSE_LIST_KEY,
   buildListFilterKey,
@@ -41,68 +41,103 @@ import {
 
 const PAGE_LIMIT = 20;
 
-interface FilterOverrides {
-  genre?: string;
-  network?: string;
-  type?: string;
-  year?: string;
-  minRating?: string;
-  sort?: string;
+interface EffectiveFilters {
+  genre: string;
+  network: string;
+  type: string;
+  year: string;
+  minRating: string;
+  sort: string;
 }
 
-function textParam(value: string | null): string {
-  return value ?? '';
-}
-
-function categoryParams(
-  category: BrowseCategory,
-  threshold: number,
-): SeriesListParams {
-  return category.ratingChips
-    ? { ...category.params, minRating: threshold }
-    : category.params;
-}
-
+/**
+ * The API query is built from exactly the values the filter controls
+ * display, plus the category's hidden identity params (region /
+ * vote bounds, spelled out in the category description). The old
+ * code merged category defaults UNDER the controls: e.g. Anime
+ * showed "All genres" while the API filtered genre=anime, Top Rated
+ * showed "Most popular" while the API sorted by rating, and picking
+ * the displayed default could never clear the hidden one.
+ */
 function buildParams(
   category: BrowseCategory,
-  threshold: number,
-  overrides: FilterOverrides,
+  filters: EffectiveFilters,
 ): SeriesListParams {
-  const base = categoryParams(category, threshold);
-
   return {
-    ...base,
-    genre: overrides.genre || base.genre,
-    network: overrides.network || base.network,
-    type: overrides.type || base.type,
-    year: overrides.year ? Number(overrides.year) : base.year,
-    minRating: overrides.minRating
-      ? Number(overrides.minRating)
-      : base.minRating,
-    sort: overrides.sort || base.sort,
+    region: category.params.region,
+    minVotes: category.params.minVotes,
+    maxVotes: category.params.maxVotes,
+    genre: filters.genre || undefined,
+    network: filters.network || undefined,
+    type: filters.type || undefined,
+    year: filters.year ? Number(filters.year) : undefined,
+    minRating: filters.minRating ? Number(filters.minRating) : undefined,
+    sort: filters.sort || undefined,
   };
 }
 
 export function BrowseClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  // Optimistic params (see useOptimisticSearchParams): picks display
+  // and fetch immediately, consecutive changes never read stale URL
+  // state, and Back/refresh restore exactly what the URL says.
+  const { params: searchParams, updateParams } = useOptimisticSearchParams();
+  const hasCategory = searchParams.has('category');
   const categoryKey = searchParams.get('category') ?? 'popular';
   const category = getBrowseCategory(categoryKey);
-  const requestedThreshold = Number(searchParams.get('minRating'));
-  const threshold = category.ratingChips?.includes(requestedThreshold)
-    ? requestedThreshold
-    : (category.params.minRating ?? 8);
-  const title = category.ratingChips ? `Rating ${threshold}+` : category.title;
 
-  const genreFilter = textParam(searchParams.get('genre'));
-  const networkFilter = textParam(searchParams.get('network'));
-  const typeFilter = textParam(searchParams.get('type'));
-  const yearFilter = textParam(searchParams.get('year'));
-  const minRatingFilter = textParam(searchParams.get('minRating'));
-  const sortFilter = textParam(searchParams.get('sort'));
+  // Effective filter values = what the controls display = what the
+  // API receives. A missing param falls back to the category default
+  // (Anime -> genre anime, Top Rated -> sort rating, Rating 8+ ->
+  // minRating 8, Best Miniseries -> type MINISERIES); an explicitly
+  // empty param (genre=) means the user cleared it and overrides the
+  // category default. Sort is always explicit for the same reason:
+  // "Most popular" on a rating-sorted category writes sort=popular
+  // instead of deleting the param back into the category default.
+  function effectiveValue(
+    key: string,
+    categoryDefault: string | number | undefined,
+  ): string {
+    const raw = searchParams.get(key);
+
+    if (raw !== null) {
+      return raw;
+    }
+
+    return categoryDefault === undefined ? '' : String(categoryDefault);
+  }
+
+  const genreFilter = effectiveValue('genre', category.params.genre);
+  const networkFilter = effectiveValue('network', category.params.network);
+  const typeFilter = effectiveValue('type', category.params.type);
+  const yearFilter = effectiveValue('year', category.params.year);
+  const minRatingFilter = effectiveValue(
+    'minRating',
+    category.params.minRating,
+  );
+  const sortFilter = effectiveValue('sort', category.params.sort ?? 'popular');
+  const filters: EffectiveFilters = {
+    genre: genreFilter,
+    network: networkFilter,
+    type: typeFilter,
+    year: yearFilter,
+    minRating: minRatingFilter,
+    sort: sortFilter,
+  };
+  const threshold = category.ratingChips?.includes(Number(minRatingFilter))
+    ? Number(minRatingFilter)
+    : null;
+  const title = !hasCategory
+    ? 'Browse series'
+    : category.ratingChips
+      ? minRatingFilter
+        ? `Rating ${minRatingFilter}+`
+        : 'Highest Rated'
+      : category.title;
+  const description = hasCategory
+    ? category.description
+    : 'Finished series matching your filters — every show here has ended.';
   const filterKey = buildListFilterKey({
     category: categoryKey,
-    threshold,
     genre: genreFilter || undefined,
     network: networkFilter || undefined,
     type: typeFilter || undefined,
@@ -256,23 +291,9 @@ export function BrowseClient() {
       setPage(1);
       setTotalPages(0);
 
-      const activeCategory = getBrowseCategory(categoryKey);
-      const activeThreshold = activeCategory.ratingChips?.includes(
-        requestedThreshold,
-      )
-        ? requestedThreshold
-        : (activeCategory.params.minRating ?? 8);
-
       try {
         const result = await fetchSeries({
-          ...buildParams(activeCategory, activeThreshold, {
-            genre: genreFilter,
-            network: networkFilter,
-            type: typeFilter,
-            year: yearFilter,
-            minRating: minRatingFilter,
-            sort: sortFilter,
-          }),
+          ...buildParams(category, filters),
           page: 1,
           limit: PAGE_LIMIT,
         });
@@ -297,17 +318,9 @@ export function BrowseClient() {
     }
 
     void loadInitialPage();
-  }, [
-    categoryKey,
-    requestedThreshold,
-    genreFilter,
-    networkFilter,
-    typeFilter,
-    yearFilter,
-    minRatingFilter,
-    sortFilter,
-    filterKey,
-  ]);
+    // filters/category are derived from the params in filterKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey]);
 
   // A page just finished loading — save the grown list.
   useEffect(() => {
@@ -350,23 +363,9 @@ export function BrowseClient() {
       setLoadingMore(true);
       setError(null);
 
-      const activeCategory = getBrowseCategory(categoryKey);
-      const activeThreshold = activeCategory.ratingChips?.includes(
-        requestedThreshold,
-      )
-        ? requestedThreshold
-        : (activeCategory.params.minRating ?? 8);
-
       try {
         const result = await fetchSeries({
-          ...buildParams(activeCategory, activeThreshold, {
-            genre: genreFilter,
-            network: networkFilter,
-            type: typeFilter,
-            year: yearFilter,
-            minRating: minRatingFilter,
-            sort: sortFilter,
-          }),
+          ...buildParams(category, filters),
           page: page + 1,
           limit: PAGE_LIMIT,
         });
@@ -423,21 +422,9 @@ export function BrowseClient() {
       cancelled = true;
       observer.disconnect();
     };
-  }, [
-    categoryKey,
-    error,
-    loading,
-    page,
-    requestedThreshold,
-    series.length,
-    totalPages,
-    genreFilter,
-    networkFilter,
-    typeFilter,
-    yearFilter,
-    minRatingFilter,
-    sortFilter,
-  ]);
+    // filters/category are derived from the params in filterKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, loading, page, series.length, totalPages, filterKey]);
 
   // After the restored items render, jump back to the saved row before paint.
   useLayoutEffect(() => {
@@ -448,29 +435,15 @@ export function BrowseClient() {
     }
   }, [loading, series]);
 
-  function updateParams(updates: Record<string, string | undefined>) {
-    const params = new URLSearchParams(searchParams.toString());
-
-    for (const [key, value] of Object.entries(updates)) {
-      if (value === undefined || value === '') {
-        params.delete(key);
-      } else {
-        params.set(key, value);
-      }
-    }
-
-    params.delete('page');
-
-    const query = params.toString();
-    router.replace(query ? `/browse?${query}` : '/browse', { scroll: false });
-  }
-
   function selectThreshold(value: number) {
     updateParams({ minRating: String(value) });
   }
 
   function resetFilters() {
     clearListSnapshot(BROWSE_LIST_KEY);
+    // Back to the category defaults, which the controls then display
+    // truthfully (on the no-category results page that is simply
+    // "Most popular" with every other filter cleared).
     updateParams({
       genre: undefined,
       network: undefined,
@@ -495,7 +468,7 @@ export function BrowseClient() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {title}
           </h1>
-          <MutedText className="mt-3">{category.description}</MutedText>
+          <MutedText className="mt-3">{description}</MutedText>
         </section>
 
         {category.ratingChips ? (
@@ -524,22 +497,14 @@ export function BrowseClient() {
             type={typeFilter}
             year={yearFilter}
             minRating={minRatingFilter}
-            sort={sortFilter || 'popular'}
+            sort={sortFilter}
             genres={genres}
-            onGenreChange={(value) =>
-              updateParams({ genre: value || undefined })
-            }
-            onNetworkChange={(value) =>
-              updateParams({ network: value || undefined })
-            }
-            onTypeChange={(value) => updateParams({ type: value || undefined })}
-            onYearChange={(value) => updateParams({ year: value || undefined })}
-            onMinRatingChange={(value) =>
-              updateParams({ minRating: value || undefined })
-            }
-            onSortChange={(value) =>
-              updateParams({ sort: value === 'popular' ? undefined : value })
-            }
+            onGenreChange={(value) => updateParams({ genre: value })}
+            onNetworkChange={(value) => updateParams({ network: value })}
+            onTypeChange={(value) => updateParams({ type: value })}
+            onYearChange={(value) => updateParams({ year: value })}
+            onMinRatingChange={(value) => updateParams({ minRating: value })}
+            onSortChange={(value) => updateParams({ sort: value })}
             onReset={resetFilters}
           />
         </div>

@@ -7,8 +7,15 @@ import {
   seriesArtworkPreloadProps,
 } from '@/lib/images';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/api-client';
@@ -39,6 +46,7 @@ import { fetchGenres, type Genre } from '@/lib/series-api';
 import { logout } from '@/lib/logout';
 import { formatMembershipDuration } from '@/lib/membership';
 import { refreshCurrentUser } from '@/lib/use-current-user';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import {
   fetchWatchedSeries,
   fetchWatchedStats,
@@ -239,7 +247,10 @@ function EmptyState({ title, message }: { title: string; message: string }) {
 
 function ProfileContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  // Tab + watchlist filters live in the URL (optimistically, see
+  // useOptimisticSearchParams) so switching tabs, Back, and refresh
+  // never reset the filters.
+  const { params: searchParams, updateParams } = useOptimisticSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab: ProfileTab = isProfileTab(rawTab) ? rawTab : 'overview';
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -252,21 +263,34 @@ function ProfileContent() {
   const [watchlistTotal, setWatchlistTotal] = useState(0);
   const [watchlistLoading, setWatchlistLoading] = useState(true);
   const [watchlistGenres, setWatchlistGenres] = useState<Genre[]>([]);
-  const [watchlistFilters, setWatchlistFilters] = useState<{
-    genre: string;
-    network: string;
-    type: string;
-    year: string;
-    minRating: string;
-    sort: WatchlistSort;
-  }>({
-    genre: '',
-    network: '',
-    type: '',
-    year: '',
-    minRating: '',
-    sort: 'popular',
-  });
+  const watchlistGenre = searchParams.get('genre') ?? '';
+  const watchlistNetwork = searchParams.get('network') ?? '';
+  const watchlistType = searchParams.get('type') ?? '';
+  const watchlistYear = searchParams.get('year') ?? '';
+  const watchlistMinRating = searchParams.get('minRating') ?? '';
+  const watchlistSortParam = searchParams.get('sort');
+  const watchlistFilters = useMemo(
+    () => ({
+      genre: watchlistGenre,
+      network: watchlistNetwork,
+      type: watchlistType,
+      year: watchlistYear,
+      minRating: watchlistMinRating,
+      sort: (['popular', 'rating', 'rating-asc', 'newest', 'oldest'].includes(
+        watchlistSortParam ?? '',
+      )
+        ? watchlistSortParam
+        : 'popular') as WatchlistSort,
+    }),
+    [
+      watchlistGenre,
+      watchlistNetwork,
+      watchlistType,
+      watchlistYear,
+      watchlistMinRating,
+      watchlistSortParam,
+    ],
+  );
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [watchedSeries, setWatchedSeries] = useState<WatchedSeriesItem[]>([]);
   const [watchedSeriesTotal, setWatchedSeriesTotal] = useState(0);
@@ -301,7 +325,7 @@ function ProfileContent() {
   const { total: watchedTotal } = useWatchedState(user?.id ?? null);
 
   function selectTab(tab: ProfileTab): void {
-    router.push(`/profile?tab=${tab}`, { scroll: false });
+    updateParams({ tab }, { push: true });
   }
 
   useEffect(() => {
@@ -311,12 +335,14 @@ function ProfileContent() {
 
     try {
       if (window.sessionStorage.getItem(PENDING_SHARE_KEY)) {
-        router.replace('/profile?tab=puzzle', { scroll: false });
+        updateParams({ tab: 'puzzle' });
       }
     } catch {
       // Ignore storage failures.
     }
-  }, [activeTab, router, user]);
+    // updateParams reads the optimistic query; tab/user are the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -913,49 +939,33 @@ function ProfileContent() {
                     sort={watchlistFilters.sort}
                     genres={watchlistGenres}
                     onGenreChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        genre: value,
-                      }))
+                      updateParams({ genre: value || undefined })
                     }
                     onNetworkChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        network: value,
-                      }))
+                      updateParams({ network: value || undefined })
                     }
                     onTypeChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        type: value,
-                      }))
+                      updateParams({ type: value || undefined })
                     }
                     onYearChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        year: value,
-                      }))
+                      updateParams({ year: value || undefined })
                     }
                     onMinRatingChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        minRating: value,
-                      }))
+                      updateParams({ minRating: value || undefined })
                     }
                     onSortChange={(value) =>
-                      setWatchlistFilters((current) => ({
-                        ...current,
-                        sort: value as WatchlistSort,
-                      }))
+                      updateParams({
+                        sort: value === 'popular' ? undefined : value,
+                      })
                     }
                     onReset={() =>
-                      setWatchlistFilters({
-                        genre: '',
-                        network: '',
-                        type: '',
-                        year: '',
-                        minRating: '',
-                        sort: 'popular',
+                      updateParams({
+                        genre: undefined,
+                        network: undefined,
+                        type: undefined,
+                        year: undefined,
+                        minRating: undefined,
+                        sort: undefined,
                       })
                     }
                   />

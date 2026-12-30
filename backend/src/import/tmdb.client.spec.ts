@@ -201,3 +201,37 @@ describe('TmdbClient pacing and stop errors', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TmdbClient good finished discover', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([3, 4] as const)(
+    'sweeps status %s at rating >= 7 / votes >= 100, most-voted first',
+    async (status) => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            page: 1,
+            results: [{ id: 1 }],
+            total_pages: 1,
+          }),
+          { status: 200 },
+        ),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const client = new TmdbClient(configService('test-key'));
+      const items = await client.fetchGoodFinishedSeries(status);
+
+      expect(items.map((item) => item.id)).toEqual([1]);
+      const url = new URL(String(fetchMock.mock.calls[0][0]));
+      expect(url.pathname).toBe('/3/discover/tv');
+      expect(url.searchParams.get('with_status')).toBe(String(status));
+      expect(url.searchParams.get('vote_average.gte')).toBe('7');
+      expect(url.searchParams.get('vote_count.gte')).toBe('100');
+      expect(url.searchParams.get('sort_by')).toBe('vote_count.desc');
+    },
+  );
+});

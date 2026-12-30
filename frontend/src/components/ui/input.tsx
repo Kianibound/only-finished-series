@@ -2,7 +2,6 @@ import type {
   HTMLAttributes,
   InputHTMLAttributes,
   LabelHTMLAttributes,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
 
@@ -61,23 +60,6 @@ export function Textarea({
   return (
     <textarea {...props} className={fieldClasses(size, tone, className)} />
   );
-}
-
-export interface SelectProps extends Omit<
-  SelectHTMLAttributes<HTMLSelectElement>,
-  'size'
-> {
-  size?: FieldSize;
-  tone?: FieldTone;
-}
-
-export function Select({
-  size = 'sm',
-  tone = 'emerald',
-  className,
-  ...props
-}: SelectProps) {
-  return <select {...props} className={fieldClasses(size, tone, className)} />;
 }
 
 export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {

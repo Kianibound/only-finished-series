@@ -2,7 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
 import { TmdbAttribution } from '@/components/tmdb-attribution';
@@ -13,6 +20,7 @@ import type { SeriesSummary } from '@/lib/series-api';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
 import { useWatchlistState } from '@/lib/watchlist-state';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import {
   fetchWatchlist,
   removeFromWatchlist,
@@ -35,7 +43,7 @@ const SORT_OPTIONS: Array<{ value: WatchlistSort; label: string }> = [
   { value: 'recent', label: 'Recently added' },
 ];
 
-export default function WatchlistPage() {
+function WatchlistContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useCurrentUser();
   const { ids: watchedIds } = useWatchedState(user?.id ?? null);
@@ -52,7 +60,19 @@ export default function WatchlistPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<WatchlistSort>('recent');
+  // Sort lives in the URL so Back/refresh keep it (optimistically,
+  // see useOptimisticSearchParams).
+  const { params, updateParams } = useOptimisticSearchParams();
+  const sortParam = params.get('sort');
+  const sort: WatchlistSort = SORT_OPTIONS.some(
+    (option) => option.value === sortParam,
+  )
+    ? (sortParam as WatchlistSort)
+    : 'recent';
+
+  function setSort(value: WatchlistSort) {
+    updateParams({ sort: value === 'recent' ? undefined : value });
+  }
   const [removedIds, setRemovedIds] = useState<Set<number>>(
     () => new Set<number>(),
   );
@@ -384,5 +404,19 @@ export default function WatchlistPage() {
       <TmdbAttribution />
       <BackToTop />
     </div>
+  );
+}
+
+export default function WatchlistPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center px-6">
+          <p className="text-zinc-400">Loading your watchlist…</p>
+        </main>
+      }
+    >
+      <WatchlistContent />
+    </Suspense>
   );
 }

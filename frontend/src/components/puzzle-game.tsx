@@ -9,6 +9,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { getGuestToken } from '@/lib/guest-token';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@/lib/puzzle-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { WatchedButton } from '@/components/watched-button';
+import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 import { WatchlistButton } from '@/components/watchlist-button';
 import { PuzzleCelebration } from '@/components/puzzle-celebration';
 import { PENDING_SHARE_KEY, type PendingShare } from '@/lib/puzzle-share';
@@ -109,6 +111,15 @@ export function PuzzleGame({
   const [reopenedShare, setReopenedShare] = useState<PendingShare | null>(null);
   const [watchedHours, setWatchedHours] = useState<number | null>(null);
   const requestToken = useRef(0);
+  const guessAnchorRef = useRef<HTMLDivElement | null>(null);
+  // Suggestions render in a body portal (fixed, clamped, flipped) so
+  // no ancestor stacking context or overflow can cover them.
+  const { menuRef: suggestionMenuRef, style: suggestionMenuStyle } =
+    useAnchoredMenu<HTMLUListElement>(
+      open && suggestions.length > 0 && !selected,
+      guessAnchorRef,
+      { gap: 4 },
+    );
 
   useEffect(() => {
     if (authLoading) {
@@ -485,7 +496,7 @@ export function PuzzleGame({
           >
             Your guess
           </label>
-          <div className="relative mt-1.5">
+          <div ref={guessAnchorRef} className="relative mt-1.5">
             <div className="flex items-center rounded-lg border border-zinc-700 bg-zinc-950 focus-within:border-emerald-500">
               <input
                 id="puzzle-guess"
@@ -544,46 +555,57 @@ export function PuzzleGame({
               </Button>
             </div>
 
-            {open && suggestions.length > 0 && !selected ? (
-              <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
-                {suggestions.map((series, index) => (
-                  <li key={series.tmdbId}>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        setSelected(series);
-                        setOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition ${
-                        index === activeIndex
-                          ? 'bg-zinc-800 text-white'
-                          : 'text-zinc-200 hover:bg-zinc-800'
-                      }`}
-                    >
-                      <span className="relative h-10 w-7 shrink-0 overflow-hidden rounded bg-zinc-800">
-                        {series.posterPath ? (
-                          <Image
-                            decoding="async"
-                            src={imageUrl(series.posterPath, 'poster-lg') ?? ''}
-                            unoptimized
-                            loading="lazy"
-                            alt=""
-                            fill
-                            sizes="28px"
-                            className="object-cover"
-                          />
-                        ) : null}
-                      </span>
-                      <span className="truncate">
-                        {series.title}
-                        {series.firstAirYear ? ` (${series.firstAirYear})` : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {open && suggestions.length > 0 && !selected
+              ? createPortal(
+                  <ul
+                    ref={suggestionMenuRef}
+                    style={suggestionMenuStyle}
+                    className="thin-scroll overflow-auto rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl"
+                  >
+                    {suggestions.map((series, index) => (
+                      <li key={series.tmdbId}>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            setSelected(series);
+                            setOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition ${
+                            index === activeIndex
+                              ? 'bg-zinc-800 text-white'
+                              : 'text-zinc-200 hover:bg-zinc-800'
+                          }`}
+                        >
+                          <span className="relative h-10 w-7 shrink-0 overflow-hidden rounded bg-zinc-800">
+                            {series.posterPath ? (
+                              <Image
+                                decoding="async"
+                                src={
+                                  imageUrl(series.posterPath, 'poster-lg') ?? ''
+                                }
+                                unoptimized
+                                loading="lazy"
+                                alt=""
+                                fill
+                                sizes="28px"
+                                className="object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="truncate">
+                            {series.title}
+                            {series.firstAirYear
+                              ? ` (${series.firstAirYear})`
+                              : ''}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>,
+                  document.body,
+                )
+              : null}
           </div>
           <MutedText size="xs" className="mt-1.5">
             Pick a series from the list or type its exact name — the turn is

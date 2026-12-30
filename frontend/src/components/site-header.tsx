@@ -178,9 +178,38 @@ export function SiteHeader({
             key={searchQuery ?? ''}
             initialQuery={searchQuery}
             onSearch={(query) => {
-              router.push(
-                query ? `/search?q=${encodeURIComponent(query)}` : '/',
-              );
+              // Searching from a filtered list keeps those filters:
+              // carry the known filter params into the results page
+              // (and back home when the search is cleared) instead of
+              // silently resetting them.
+              const filterKeys = [
+                'genre',
+                'network',
+                'type',
+                'year',
+                'minRating',
+                'sort',
+              ];
+              const current = new URLSearchParams(window.location.search);
+              const carried = new URLSearchParams();
+
+              if (['/', '/browse', '/search'].includes(pathname)) {
+                for (const key of filterKeys) {
+                  const value = current.get(key);
+
+                  if (value) {
+                    carried.set(key, value);
+                  }
+                }
+              }
+
+              if (query) {
+                carried.set('q', query);
+                router.push(`/search?${carried.toString()}`);
+              } else {
+                const carriedQuery = carried.toString();
+                router.push(carriedQuery ? `/?${carriedQuery}` : '/');
+              }
             }}
             className="min-w-0 flex-1"
           />

@@ -8,8 +8,16 @@ import {
   writeCheckpoint,
 } from './import-checkpoint';
 import { CreditsService } from './credits.service';
+import {
+  clampGoodRatedLimit,
+  GOOD_RATED_MIN_VOTE_AVERAGE,
+  GOOD_RATED_MIN_VOTE_COUNT,
+  selectGoodRatedCandidates,
+} from './good-rated-import';
 import { mapTmdbSeries } from './import.mapper';
 import type {
+  GoodRatedOptions,
+  GoodRatedSummary,
   ImportDiscoveredOptions,
   ImportGenre,
   ImportPhase,
@@ -281,6 +289,294 @@ export class ImportService {
     return this.runDiscover('import:canceled-rated', () =>
       this.tmdbClient.fetchCanceledSeriesByRating(limit),
     );
+  }
+
+  /**
+   * Good finished series sweep (import:good): every Ended AND Canceled
+   * series at/above the rating/vote thresholds in good-rated-import.ts,
+   * most-voted first. Unlike the old top-1000-by-average rating pass,
+   * nothing here is cut by rank — the only bounds are the thresholds,
+   * TMDB's 500-page discover cap per status (warned about, never
+   * silent), and the per-run candidate cap, whose remainder is
+   * checkpointed as deferred for --resume instead of dropped.
+   *
+   * Safety is the shared pipeline's, unchanged: known ids are skipped
+   * before any detail fetch, TMDB pacing/stop errors checkpoint the
+   * unfinished ids, and each candidate still passes mapping +
+   * 2-of-3 verification (OMDb tiebreaker budget included) before it
+   * is upserted with imdbId + initial worthScore + episode ratings.
+   *
+   * Dry-run only discovers and reads the DB: it prints the candidate
+   * and coverage estimate and writes nothing (no checkpoint, no
+   * review entries). CLI-only, like import:rated; there is no admin
+   * pause because the checkpoint is written up front, so stopping
+   * the process and re-running with --resume continues safely.
+   */
+  async runGoodRated(
+    options: GoodRatedOptions = {},
+  ): Promise<GoodRatedSummary> {
+    const dryRun = options.dryRun ?? false;
+    const limit = clampGoodRatedLimit(options.limit);
+
+    if (options.resume) {
+      return this.resumeGoodRated(dryRun, limit);
+    }
+
+    printLine(
+      `Good finished series sweep${dryRun ? ' (dry run)' : ''}: ` +
+        `Ended + Canceled, rating >= ${GOOD_RATED_MIN_VOTE_AVERAGE}, ` +
+        `votes >= ${GOOD_RATED_MIN_VOTE_COUNT}, most-voted first, ` +
+        `up to ${limit} checked this run`,
+    );
+
+    const byId = new Map<number, TmdbDiscoverItem>();
+    const onDiscoverPage = (items: TmdbDiscoverItem[]): void => {
+      for (const item of items) {
+        if (!byId.has(item.id)) {
+          byId.set(item.id, item);
+        }
+      }
+    };
+
+    let endedDiscovered = 0;
+    let canceledDiscovered = 0;
+
+    try {
+      const ended = await this.tmdbClient.fetchGoodFinishedSeries(
+        3,
+        onDiscoverPage,
+      );
+      // Merge the returned list too, not only the per-page callback:
+      // the callback exists so a mid-discovery stop keeps what was
+      // found, the return value is the complete list on success.
+      onDiscoverPage(ended);
+      endedDiscovered = ended.length;
+      printLine(
+        `Found ${endedDiscovered} good Ended series — now checking ` +
+          'Canceled…',
+      );
+      const canceled = await this.tmdbClient.fetchGoodFinishedSeries(
+        4,
+        onDiscoverPage,
+      );
+      onDiscoverPage(canceled);
+      canceledDiscovered = canceled.length;
+    } catch (error) {
+      if (!isTmdbStopError(error)) {
+        throw error;
+      }
+
+      // Clean stop during discovery: checkpoint whatever new
+      // candidates were found so far; a later sweep rediscovers the
+      // rest (known-skip makes that cheap).
+      const discoveredSoFar = [...byId.values()];
+      const knownIds = await this.findKnownIds(
+        discoveredSoFar.map((item) => item.id),
+      );
+      const remaining = selectGoodRatedCandidates(discoveredSoFar, knownIds);
+      const checkpoint = dryRun
+        ? null
+        : await writeCheckpoint(this.checkpointPath, {
+            context: 'import:good',
+            reason: error.message,
+            remainingIds: remaining.map((item) => item.id),
+          });
+
+      printLine(
+        `Stopped: ${error.message}` +
+          (checkpoint
+            ? ` ${remaining.length} new candidates checkpointed — ` +
+              're-run with --resume to process them.'
+            : ' Re-run the same command later.'),
+      );
+
+      return {
+        discovered: discoveredSoFar.length,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        mappingSkipped: 0,
+        reviewListed: 0,
+        alreadyKnown: knownIds.size,
+        newCandidates: remaining.length,
+        endedDiscovered,
+        canceledDiscovered,
+        candidatesThisRun: 0,
+        deferredRemaining: remaining.length,
+        runsNeeded: Math.ceil(remaining.length / limit),
+        stoppedReason: error.message,
+        ...(checkpoint && this.checkpointPath
+          ? {
+              checkpointPath: this.checkpointPath,
+              checkpointRemaining: checkpoint.remainingIds.length,
+            }
+          : {}),
+      };
+    }
+
+    const discovered = [...byId.values()];
+    const knownIds = await this.findKnownIds(discovered.map((item) => item.id));
+    const newCandidates = selectGoodRatedCandidates(discovered, knownIds);
+    // Not discovered - newCandidates: the selection re-check can also
+    // drop a below-threshold stray, which is not "already known".
+    const alreadyKnown = knownIds.size;
+    const candidatesThisRun = newCandidates.slice(0, limit);
+    const deferredCandidates = newCandidates.slice(limit);
+    const runsNeeded = Math.ceil(newCandidates.length / limit);
+
+    printLine(
+      `Found ${discovered.length} good finished series ` +
+        `(${endedDiscovered} Ended + ${canceledDiscovered} Canceled) — ` +
+        `${alreadyKnown} already in your library, ` +
+        `${newCandidates.length} new to check`,
+    );
+
+    if (dryRun) {
+      printLine(
+        `Dry run: would check ${candidatesThisRun.length} this run, ` +
+          `${deferredCandidates.length} deferred to later runs ` +
+          `(${runsNeeded} run(s) of ${limit} to cover all ` +
+          `${newCandidates.length} new candidates). Imports will be ` +
+          'at most the new-candidate count — verification rejects ' +
+          'some. Nothing was imported or written.',
+      );
+
+      for (const item of candidatesThisRun.slice(0, 20)) {
+        printLine(
+          `  ${item.name} — ${item.vote_average.toFixed(1)} ` +
+            `(${item.vote_count} votes)`,
+        );
+      }
+
+      if (candidatesThisRun.length > 20) {
+        printLine(`  …and ${candidatesThisRun.length - 20} more this run`);
+      }
+
+      return {
+        discovered: discovered.length,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        mappingSkipped: 0,
+        reviewListed: 0,
+        alreadyKnown,
+        newCandidates: newCandidates.length,
+        endedDiscovered,
+        canceledDiscovered,
+        candidatesThisRun: candidatesThisRun.length,
+        deferredRemaining: deferredCandidates.length,
+        runsNeeded,
+        wouldCheck: candidatesThisRun.map((item) => ({
+          tmdbId: item.id,
+          name: item.name,
+          voteAverage: item.vote_average,
+          voteCount: item.vote_count,
+        })),
+      };
+    }
+
+    if (newCandidates.length === 0) {
+      printLine(
+        'Nothing new to check — the catalogue already covers ' +
+          'every good finished series TMDB returned.',
+      );
+    } else {
+      printLine(
+        dim(
+          `Checking ${candidatesThisRun.length} new series against ` +
+            'the other sources' +
+            (deferredCandidates.length > 0
+              ? ` (${deferredCandidates.length} deferred to the ` +
+                'checkpoint for --resume)…'
+              : '…'),
+        ),
+      );
+    }
+
+    const importSummary = await this.importDiscovered(candidatesThisRun, {
+      context: 'import:good',
+      knownPreFiltered: true,
+      quiet: true,
+      deferredIds: deferredCandidates.map((item) => item.id),
+      onProgress: (event) => {
+        if (event.outcome === 'imported') {
+          printLine(green(`✓ Imported: ${event.name}`));
+        }
+
+        printProgress(event.done, event.total, event.name);
+      },
+    });
+    finishProgress();
+
+    return {
+      ...importSummary,
+      discovered: discovered.length,
+      alreadyKnown,
+      newCandidates: newCandidates.length,
+      endedDiscovered,
+      canceledDiscovered,
+      candidatesThisRun: candidatesThisRun.length,
+      deferredRemaining:
+        importSummary.deferredRemaining ?? deferredCandidates.length,
+      runsNeeded,
+      mappingSkipped: importSummary.mappingSkipped ?? 0,
+      reviewListed: importSummary.reviewListed ?? 0,
+    };
+  }
+
+  /** --resume for import:good: drain the checkpoint, same per-run cap. */
+  private async resumeGoodRated(
+    dryRun: boolean,
+    limit: number,
+  ): Promise<GoodRatedSummary> {
+    const info = await this.getCheckpointInfo();
+
+    if (dryRun) {
+      printLine(
+        `Resume dry run — ${info.remaining} checkpointed series ` +
+          `would be checked (up to ${limit} this run). ` +
+          'Nothing was imported or written.',
+      );
+      return {
+        discovered: info.remaining,
+        mapped: 0,
+        imported: 0,
+        skipped: 0,
+        failed: 0,
+        importedSeries: [],
+        mappingSkipped: 0,
+        reviewListed: 0,
+        alreadyKnown: 0,
+        newCandidates: info.remaining,
+        endedDiscovered: 0,
+        canceledDiscovered: 0,
+        candidatesThisRun: Math.min(info.remaining, limit),
+        deferredRemaining: Math.max(0, info.remaining - limit),
+        runsNeeded: Math.ceil(info.remaining / limit),
+      };
+    }
+
+    const summary = await this.resumeCheckpoint(undefined, {
+      maxCandidates: limit,
+    });
+    finishProgress();
+
+    return {
+      ...summary,
+      alreadyKnown: summary.alreadyKnown ?? 0,
+      newCandidates: summary.discovered - (summary.alreadyKnown ?? 0),
+      endedDiscovered: 0,
+      canceledDiscovered: 0,
+      candidatesThisRun: summary.candidatesThisRun ?? summary.discovered,
+      deferredRemaining: summary.deferredRemaining ?? 0,
+      runsNeeded: Math.ceil((summary.checkpointRemaining ?? 0) / limit),
+      mappingSkipped: summary.mappingSkipped ?? 0,
+      reviewListed: summary.reviewListed ?? 0,
+    };
   }
 
   /**

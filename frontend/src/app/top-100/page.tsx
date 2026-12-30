@@ -48,11 +48,11 @@ function Top100Fallback() {
         <Skeleton className="h-11 w-36 rounded-full bg-white/[0.06]" />
         <Skeleton className="h-11 w-48 rounded-full bg-white/[0.06]" />
       </div>
-      <div className="space-y-2 pt-3">
-        {Array.from({ length: 10 }, (_, index) => (
+      <div className="grid grid-cols-1 gap-4 pt-3 lg:grid-cols-2">
+        {Array.from({ length: 6 }, (_, index) => (
           <Skeleton
             key={index}
-            className="h-[76px] w-full rounded-xl bg-white/[0.06]"
+            className="h-[225px] w-full rounded-xl bg-white/[0.06] sm:h-[324px]"
           />
         ))}
       </div>
@@ -168,7 +168,7 @@ export default function Top100Page({ searchParams }: Top100PageProps) {
     <div className="min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="mx-auto max-w-7xl px-4 py-8">
         <BackToHome variant="inline" label="Back to home" />
 
         <section className="mt-6">

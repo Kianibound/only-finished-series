@@ -7,6 +7,7 @@ import {
   seriesArtworkPreloadProps,
 } from '@/lib/images';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ImageWithFallback } from '@/components/image-with-fallback';
 import { fetchSeries, type SeriesSummary } from '@/lib/series-api';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/lib/page-transition';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
 import { MutedText } from '@/components/ui';
+import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 
 interface SearchBoxProps {
   initialQuery?: string;
@@ -95,6 +97,14 @@ export function SearchBox({
   const placeholder =
     placeholderExamples[placeholderIndex % placeholderExamples.length];
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const showSuggestions =
+    open && value.trim().length >= 2 && suggestions.length > 0;
+  // Suggestions render in a body portal (fixed, clamped, flipped) so
+  // no ancestor stacking context or overflow can cover them.
+  const { menuRef, style: menuStyle } = useAnchoredMenu<HTMLUListElement>(
+    showSuggestions,
+    wrapperRef,
+  );
 
   useEffect(() => {
     if (!open) {
@@ -102,7 +112,10 @@ export function SearchBox({
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (wrapperRef.current?.contains(event.target as Node)) {
+      if (
+        wrapperRef.current?.contains(event.target as Node) ||
+        menuRef.current?.contains(event.target as Node)
+      ) {
         return;
       }
 
@@ -116,7 +129,7 @@ export function SearchBox({
     document.addEventListener('pointerdown', handlePointerDown);
 
     return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [open]);
+  }, [open, menuRef]);
 
   useEffect(() => {
     // Suggestions must only appear in response to the user typing. A remount
@@ -156,9 +169,6 @@ export function SearchBox({
 
     return () => clearTimeout(timer);
   }, [value, userTyping]);
-
-  const showSuggestions =
-    open && value.trim().length >= 2 && suggestions.length > 0;
 
   function submit(query = value) {
     setOpen(false);
@@ -281,50 +291,59 @@ export function SearchBox({
         </button>
       </form>
 
-      {showSuggestions ? (
-        <ul className="thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-white/10 bg-[rgba(20,24,23,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)]">
-          {suggestions.map((series, index) => (
-            <li key={series.tmdbId}>
-              <button
-                type="button"
-                onMouseDown={(event) => event.preventDefault()}
-                {...seriesArtworkPreloadProps(series)}
-                onClick={(event) => pickSuggestion(series, event)}
-                style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
-                className={`suggest-item flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-2.5 py-2 text-left text-sm transition ${
-                  index === activeIndex
-                    ? 'bg-white/[0.08] text-white'
-                    : 'text-zinc-200 hover:bg-white/[0.07]'
-                }`}
-              >
-                <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
-                  {series.posterPath ? (
-                    <ImageWithFallback
-                      src={imageUrl(series.posterPath, 'thumb') ?? ''}
-                      alt=""
-                      sizes="40px"
-                      className="object-cover"
-                      fallback={
+      {showSuggestions
+        ? createPortal(
+            <ul
+              ref={menuRef}
+              style={menuStyle}
+              className="thin-scroll overflow-auto rounded-2xl border border-white/10 bg-[rgba(20,24,23,0.96)] p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.5)]"
+            >
+              {suggestions.map((series, index) => (
+                <li key={series.tmdbId}>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    {...seriesArtworkPreloadProps(series)}
+                    onClick={(event) => pickSuggestion(series, event)}
+                    style={{ animationDelay: `${Math.min(index, 7) * 40}ms` }}
+                    className={`suggest-item flex w-full cursor-pointer items-center gap-3 rounded-[11px] px-2.5 py-2 text-left text-sm transition ${
+                      index === activeIndex
+                        ? 'bg-white/[0.08] text-white'
+                        : 'text-zinc-200 hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <span className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded bg-zinc-800">
+                      {series.posterPath ? (
+                        <ImageWithFallback
+                          src={imageUrl(series.posterPath, 'thumb') ?? ''}
+                          alt=""
+                          sizes="40px"
+                          className="object-cover"
+                          fallback={
+                            <span className="flex h-full w-full items-center justify-center text-zinc-600">
+                              <FilmIcon />
+                            </span>
+                          }
+                        />
+                      ) : (
                         <span className="flex h-full w-full items-center justify-center text-zinc-600">
                           <FilmIcon />
                         </span>
-                      }
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-zinc-600">
-                      <FilmIcon />
+                      )}
                     </span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{series.title}</span>
-                <MutedText size="xs" as="span" className="shrink-0">
-                  {series.firstAirYear ?? '—'}
-                </MutedText>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+                    <span className="min-w-0 flex-1 truncate">
+                      {series.title}
+                    </span>
+                    <MutedText size="xs" as="span" className="shrink-0">
+                      {series.firstAirYear ?? '—'}
+                    </MutedText>
+                  </button>
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

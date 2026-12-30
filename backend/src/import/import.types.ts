@@ -238,6 +238,40 @@ export interface WeeklyCheckSummary extends ImportSummary {
   wouldCheck?: ImportedSeriesEntry[];
 }
 
+export interface GoodRatedOptions {
+  /** Print the candidate/coverage estimate; import and write nothing. */
+  dryRun?: boolean;
+  /** Per-run candidate cap (default 300, max 1000); rest is checkpointed. */
+  limit?: number;
+  /** Process the checkpoint's remaining ids instead of discovering. */
+  resume?: boolean;
+}
+
+/**
+ * Good-rated sweep summary: `discovered` is every unique Ended+Canceled
+ * series TMDB returned at/above the thresholds, `alreadyKnown` how many
+ * were already in the DB (skipped before any detail fetch), and
+ * `newCandidates` the rest. `candidatesThisRun`/`deferredRemaining`
+ * split newCandidates by the per-run cap; deferred ids are checkpointed
+ * for --resume, never dropped. Dry-run also fills `wouldCheck` (this
+ * run's slice, most-voted first) and `runsNeeded` at the current cap.
+ */
+export interface GoodRatedSummary extends ImportSummary {
+  alreadyKnown: number;
+  newCandidates: number;
+  endedDiscovered: number;
+  canceledDiscovered: number;
+  candidatesThisRun: number;
+  deferredRemaining: number;
+  runsNeeded: number;
+  wouldCheck?: Array<{
+    tmdbId: number;
+    name: string;
+    voteAverage: number;
+    voteCount: number;
+  }>;
+}
+
 export interface ReviewSweepOptions {
   dryRun?: boolean;
 }

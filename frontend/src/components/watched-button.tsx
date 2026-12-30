@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
 import { ConfirmModal } from '@/components/confirm-modal';
@@ -7,6 +7,7 @@ import { LoginModal } from '@/components/login-modal';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
 import { Button } from '@/components/ui';
+import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 
 type WatchedVariant = 'card' | 'detail' | 'chip' | 'compact';
 
@@ -88,11 +89,54 @@ export function WatchedButton({
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [choice, setChoice] = useState<'just' | 'before'>('just');
+  const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
+  // The "when did you watch it" popover renders in a body portal
+  // (fixed, clamped, flipped) so no ancestor stacking context or
+  // overflow can cover it.
+  const { menuRef: popoverRef, style: popoverStyle } =
+    useAnchoredMenu<HTMLDivElement>(
+      promptOpen && (variant === 'detail' || variant === 'chip'),
+      popoverAnchorRef,
+      { width: 224, maxHeight: 240 },
+    );
   const isClient = useSyncExternalStore(
     subscribeToNothing,
     () => true,
     () => false,
   );
+  useEffect(() => {
+    if (!promptOpen || (variant !== 'detail' && variant !== 'chip')) {
+      return undefined;
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (
+        popoverAnchorRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setPromptOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setPromptOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [promptOpen, variant, popoverRef]);
+
   const watched = user ? isWatched(tmdbId) : false;
   const fresh = user ? isFresh(tmdbId) : null;
 
@@ -264,9 +308,11 @@ export function WatchedButton({
 
   const popover = (
     <div
+      ref={popoverRef}
       role="group"
       aria-label="When did you watch it?"
-      className="absolute left-0 top-full z-30 mt-2 w-56 rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl"
+      style={popoverStyle}
+      className="thin-scroll overflow-auto rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-zinc-300">
@@ -334,9 +380,14 @@ export function WatchedButton({
     <>
       {variant === 'detail' || variant === 'chip' ? (
         <>
-          <div className={`relative inline-flex ${fullWidth ? 'flex-1' : ''}`}>
+          <div
+            ref={popoverAnchorRef}
+            className={`relative inline-flex ${fullWidth ? 'flex-1' : ''}`}
+          >
             {button}
-            {promptOpen ? popover : null}
+            {promptOpen && isClient
+              ? createPortal(popover, document.body)
+              : null}
           </div>
           {showFlag ? flagChip : null}
         </>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAnchoredMenu } from './anchored-menu';
 
 export interface DropdownOption {
   value: string;
@@ -14,16 +16,27 @@ export interface DropdownProps {
   /** Accessible name for the trigger button, e.g. "Genre". */
   label: string;
   className?: string;
+  disabled?: boolean;
+  tone?: 'emerald' | 'amber';
 }
 
 /**
- * One shared dropdown (listbox) for filter selects (ticket 132).
- * A native <select> popup is positioned by the browser and can run past the
- * viewport's right edge; this panel is rendered in the DOM inside the
- * trigger's relative wrapper, so it can never leave the viewport.
+ * One shared dropdown (listbox) for every select-like control: the
+ * filter panels (home, browse, search, profile), the daily-pick type
+ * and genre pickers, and the admin series filter.
+ *
+ * The menu renders in a portal at document.body with fixed positioning
+ * (see useAnchoredMenu): filter panels sit inside section wrappers
+ * that create stacking contexts, so an in-place absolute menu painted
+ * UNDER the following sections and its lower options were invisible
+ * and unclickable. The portal escapes every ancestor stacking
+ * context and overflow clip; the menu flips above the trigger near
+ * the viewport bottom, clamps inside the viewport horizontally, and
+ * scrolls internally when the option list is long.
+ *
  * Keyboard: ArrowDown/ArrowUp move, Enter/Space pick, Escape closes,
- * Home/End jump. Focus stays on the trigger; the active option is exposed
- * through aria-activedescendant.
+ * Home/End jump, Tab closes. Focus stays on the trigger; the active
+ * option is exposed through aria-activedescendant.
  */
 export function Dropdown({
   value,
@@ -31,41 +44,76 @@ export function Dropdown({
   onChange,
   label,
   className,
+  disabled = false,
+  tone = 'emerald',
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listboxId = useId();
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : null;
+  const { menuRef, style, placement } = useAnchoredMenu<HTMLUListElement>(
+    open,
+    triggerRef,
+    {
+      minWidth: 176,
+    },
+  );
 
   useEffect(() => {
     if (!open) {
       return undefined;
     }
 
-    function handlePointerDown(event: MouseEvent) {
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
       if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(event.target as Node)
+        wrapperRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
       ) {
-        setOpen(false);
-        setActiveIndex(-1);
+        return;
       }
+
+      setOpen(false);
+      setActiveIndex(-1);
     }
 
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [open]);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [open, menuRef]);
 
+  // Keep the active option visible inside the menu's own scroll area
+  // without scrolling the page (scrollIntoView would move both).
   useEffect(() => {
-    if (open && activeIndex >= 0) {
-      optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
+    if (!open || activeIndex < 0) {
+      return;
     }
-  }, [open, activeIndex]);
+
+    const menu = menuRef.current;
+    const option = optionRefs.current[activeIndex];
+
+    if (!menu || !option) {
+      return;
+    }
+
+    const optionTop = option.offsetTop;
+    const optionBottom = optionTop + option.offsetHeight;
+
+    if (optionTop < menu.scrollTop) {
+      menu.scrollTop = optionTop;
+    } else if (optionBottom > menu.scrollTop + menu.clientHeight) {
+      menu.scrollTop = optionBottom - menu.clientHeight;
+    }
+  }, [open, activeIndex, menuRef]);
 
   function openList() {
+    if (disabled) {
+      return;
+    }
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setOpen(true);
   }
@@ -81,23 +129,30 @@ export function Dropdown({
       return;
     }
     closeList();
+    triggerRef.current?.focus();
     if (option.value !== value) {
       onChange(option.value);
     }
   }
 
+  const toneClasses =
+    tone === 'amber'
+      ? open
+        ? 'border-amber-400/70 shadow-[0_0_0_3px_rgba(245,181,68,0.16)]'
+        : 'border-white/10 hover:border-amber-400/50 focus:border-amber-400'
+      : open
+        ? 'border-emerald-400/60 shadow-[0_0_0_3px_rgba(135,169,149,0.18)]'
+        : 'border-white/10 hover:border-white/25 focus:border-emerald-400';
+
   return (
     <div
       ref={wrapperRef}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
-          closeList();
-        }
-      }}
-      className={`relative ${open ? 'z-50' : ''}${className ? ` ${className}` : ''}`}
+      className={`relative${className ? ` ${className}` : ''}`}
     >
       <button
+        ref={triggerRef}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
@@ -132,6 +187,10 @@ export function Dropdown({
               event.preventDefault();
               closeList();
             }
+          } else if (event.key === 'Tab') {
+            if (open) {
+              closeList();
+            }
           } else if (event.key === 'Home') {
             if (open) {
               event.preventDefault();
@@ -144,7 +203,7 @@ export function Dropdown({
             }
           }
         }}
-        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white/[0.06] px-3 py-2 text-left text-sm text-zinc-100 outline-none transition focus:border-emerald-400 ${open ? 'border-emerald-400/60 shadow-[0_0_0_3px_rgba(135,169,149,0.18)]' : 'border-white/10 hover:border-white/25'}`}
+        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white/[0.06] px-3 py-2 text-left text-sm text-zinc-100 outline-none transition disabled:cursor-not-allowed disabled:opacity-50 ${toneClasses}`}
       >
         <span className="min-w-0 flex-1 truncate">
           {selected ? selected.label : ''}
@@ -163,65 +222,73 @@ export function Dropdown({
         </svg>
       </button>
 
-      {open ? (
-        <ul
-          id={listboxId}
-          role="listbox"
-          aria-label={label}
-          className="dd-menu thin-scroll absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-auto rounded-2xl border border-emerald-300/25 bg-[rgba(20,24,23,0.97)] p-1.5 shadow-[0_28px_56px_rgba(0,0,0,0.55)]"
-        >
-          {options.map((option, index) => {
-            const isSelected = option.value === value;
-            const isActive = index === activeIndex;
-            return (
-              <li
-                key={option.value}
-                id={`${listboxId}-option-${index}`}
-                role="option"
-                aria-selected={isSelected}
-              >
-                <button
-                  ref={(element) => {
-                    optionRefs.current[index] = element;
-                  }}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => pick(index)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
-                  className={`dd-opt flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2.5 text-left text-sm break-words transition-colors ${
-                    isActive
-                      ? 'bg-emerald-400/15 text-white'
-                      : isSelected
-                        ? 'text-emerald-200'
-                        : 'text-zinc-200'
-                  }`}
-                >
-                  {isSelected ? (
-                    <svg
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                      className="h-4 w-4 shrink-0 text-emerald-400"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+      {open
+        ? createPortal(
+            <ul
+              ref={menuRef}
+              id={listboxId}
+              role="listbox"
+              aria-label={label}
+              style={style}
+              className={`dd-menu thin-scroll overflow-auto rounded-2xl border border-emerald-300/25 bg-[rgba(20,24,23,0.97)] p-1.5 shadow-[0_28px_56px_rgba(0,0,0,0.55)] ${
+                placement === 'above' ? 'dd-menu-up' : ''
+              }`}
+            >
+              {options.map((option, index) => {
+                const isSelected = option.value === value;
+                const isActive = index === activeIndex;
+                return (
+                  <li
+                    key={option.value}
+                    id={`${listboxId}-option-${index}`}
+                    role="option"
+                    aria-selected={isSelected}
+                  >
+                    <button
+                      ref={(element) => {
+                        optionRefs.current[index] = element;
+                      }}
+                      type="button"
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => pick(index)}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
+                      className={`dd-opt flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-3 py-2.5 text-left text-sm break-words transition-colors ${
+                        isActive
+                          ? 'bg-emerald-400/15 text-white'
+                          : isSelected
+                            ? 'text-emerald-200'
+                            : 'text-zinc-200'
+                      }`}
                     >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  ) : (
-                    <span className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span className="min-w-0 flex-1 break-words">
-                    {option.label}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+                      {isSelected ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-emerald-400"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      ) : (
+                        <span className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1 break-words">
+                        {option.label}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

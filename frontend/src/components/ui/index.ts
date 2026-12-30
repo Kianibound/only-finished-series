@@ -13,7 +13,7 @@ export { ModalCloseButton } from './modal-close-button';
 export type { ModalCloseButtonProps } from './modal-close-button';
 export { Dropdown } from './dropdown';
 export type { DropdownOption, DropdownProps } from './dropdown';
-export { FieldError, Input, Label, Select, Textarea } from './input';
+export { FieldError, Input, Label, Textarea } from './input';
 export { PasswordInput } from './password-input';
 export type { PasswordInputProps } from './password-input';
 export type {
@@ -21,7 +21,6 @@ export type {
   FieldTone,
   InputProps,
   LabelProps,
-  SelectProps,
   TextareaProps,
 } from './input';
 export { Skeleton } from './skeleton';

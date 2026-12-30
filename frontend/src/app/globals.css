@@ -484,7 +484,37 @@ button > svg {
 }
 
 .v1-card .v1-poster-img {
-  transition: transform 0.95s var(--ease-soft);
+  transition:
+    transform 0.95s var(--ease-soft),
+    filter 0.45s var(--ease-soft),
+    opacity 0.3s ease;
+}
+
+/* Hover genre chips: the poster blurs by a whisper (1px) so the
+   bigger chips read clearly; the artwork stays recognizable. Only
+   on hover-capable pointers or keyboard focus inside the card, and
+   only when the card actually has genres to show. */
+.genre-blur-img {
+  transition:
+    filter 0.45s var(--ease-soft),
+    opacity 0.3s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group.has-genres:hover .genre-blur-img {
+    filter: blur(1px);
+  }
+}
+
+.group.has-genres:focus-within .genre-blur-img {
+  filter: blur(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genre-blur-img,
+  .v1-card .v1-poster-img {
+    transition: none;
+  }
 }
 
 .v1-poster::after {
@@ -563,6 +593,25 @@ button > svg {
   animation: dd-unfold 0.3s var(--ease-soft);
 }
 
+/* Flipped above the trigger near the viewport bottom: unfold upward. */
+@keyframes dd-unfold-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+    clip-path: inset(100% 0 0 0 round 16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
+.dd-menu-up {
+  transform-origin: bottom center;
+  animation: dd-unfold-up 0.3s var(--ease-soft);
+}
+
 @keyframes dd-opt-in {
   from {
     opacity: 0;
@@ -580,6 +629,7 @@ button > svg {
 
 @media (prefers-reduced-motion: reduce) {
   .dd-menu,
+  .dd-menu-up,
   .dd-opt {
     animation: none;
   }

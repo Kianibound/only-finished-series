@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -23,6 +23,7 @@ import {
   type Genre,
   type SeriesSummary,
 } from '@/lib/series-api';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import {
   buildListFilterKey,
   clearListSnapshot,
@@ -56,7 +57,16 @@ function textParam(value: string | null): string {
 
 export function HomeClient() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  // Optimistic params: a filter pick shows and fetches immediately,
+  // and "Find series" reads the latest intended filters even before
+  // the URL replace commits (the old code read stale params there,
+  // so results opened unfiltered).
+  const {
+    params: searchParams,
+    updateParams,
+    replaceParams,
+    latestParams,
+  } = useOptimisticSearchParams();
   const urlQ = textParam(searchParams.get('q'));
   const filterKey = buildListFilterKey({
     genre: searchParams.get('genre') ?? undefined,
@@ -213,8 +223,13 @@ export function HomeClient() {
     const query = urlQ.trim();
 
     if (query) {
-      router.replace(`/search?q=${encodeURIComponent(query)}`);
+      const params = latestParams();
+      params.set('q', query);
+      params.delete('page');
+      router.replace(`/search?${params.toString()}`);
     }
+    // latestParams reads the optimistic query; urlQ changing is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQ, router]);
 
   useEffect(() => {
@@ -400,33 +415,13 @@ export function HomeClient() {
     }
   }, [loading, series]);
 
-  const updateParams = useCallback(
-    (updates: Record<string, string | undefined>) => {
-      const params = new URLSearchParams(searchParams.toString());
-
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === undefined || value === '') {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
-      }
-
-      params.delete('page');
-
-      const query = params.toString();
-      router.replace(query ? `/?${query}` : '/', { scroll: false });
-    },
-    [router, searchParams],
-  );
-
   function handleReset() {
     clearListSnapshot(HOME_LIST_KEY);
-    router.replace('/', { scroll: false });
+    replaceParams('');
   }
 
   function handleFind() {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = latestParams();
     params.delete('q');
     params.delete('page');
     const query = params.toString();

@@ -1,9 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { BookmarkButton } from '@/components/bookmark-button';
 import { ImageWithFallback } from '@/components/image-with-fallback';
+import {
+  SeriesGenreLine,
+  SeriesGenreOverlay,
+} from '@/components/series-genres';
 import { MutedText } from '@/components/ui';
 import { isValidScore, WorthScoreBadge } from '@/components/worth-score-badge';
+import { WatchedButton } from '@/components/watched-button';
 import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import type { TopRankedSeriesItem } from '@/lib/series-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
@@ -49,8 +55,21 @@ function sourceLabel(item: TopRankedSeriesItem): string {
   return parts.join(' · ');
 }
 
-function Top100Row({ item }: { item: TopRankedSeriesItem }) {
-  const posterUrl = item.posterPath ? imageUrl(item.posterPath, 'thumb') : null;
+/**
+ * One ranked card: poster at the normal rail-card width (216px
+ * desktop, 150px mobile) with the same bookmark/watched actions,
+ * hover genre chips, and whisper blur as every other card, beside an
+ * info column carrying the rank badge, score, source, genres, years,
+ * and seasons/episodes. The title link stretches over the whole
+ * card; the action buttons sit above it and stop propagation, so
+ * they never navigate. Guest behavior matches other cards (login
+ * modal), and bookmark/watched state comes from the shared stores —
+ * one deduped fetch for the whole list, never per card.
+ */
+function Top100Card({ item }: { item: TopRankedSeriesItem }) {
+  const posterUrl = item.posterPath
+    ? imageUrl(item.posterPath, 'poster-card')
+    : null;
   const href = `/series/${buildSeriesSlugFromSeries(
     item.originalTitle,
     item.title,
@@ -58,92 +77,105 @@ function Top100Row({ item }: { item: TopRankedSeriesItem }) {
   )}`;
   const meta = [
     yearLabel(item),
-    item.genres
-      .slice(0, 2)
-      .map((genre) => genre.name)
-      .join(' · ') || null,
+    item.type === 'MINISERIES' ? 'Miniseries' : 'Series',
     seasonsEpisodesLabel(item),
   ]
     .filter(Boolean)
     .join(' · ');
   const topThree = item.rank <= 3;
+  const hasGenres = item.genres.length > 0;
 
   return (
-    <li>
-      <Link
-        href={href}
-        {...seriesArtworkPreloadProps(item)}
-        aria-label={`Rank ${item.rank}: ${item.title}${isValidScore(item.worthScore) ? `, worth-watching score ${item.worthScore.toFixed(1)}` : ''}`}
-        className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-4 ${
+    <li className="h-full">
+      <article
+        className={`v1-card group relative flex h-full overflow-hidden rounded-xl border bg-white/[0.035] ${
           topThree
-            ? 'border-emerald-300/30 bg-emerald-300/[0.05] hover:border-emerald-300/50'
-            : 'border-white/[0.07] bg-white/[0.035] hover:border-white/20'
-        }`}
+            ? 'border-emerald-300/30 hover:border-emerald-300/50'
+            : 'border-white/[0.07]'
+        }${hasGenres ? ' has-genres' : ''}`}
       >
-        <span
-          aria-hidden="true"
-          className={`w-9 shrink-0 text-center text-lg font-extrabold tabular-nums sm:w-11 sm:text-xl ${
-            topThree ? 'text-emerald-300' : 'text-zinc-500'
-          }`}
-        >
-          {item.rank}
-        </span>
-
-        <span className="relative aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-md bg-zinc-900 sm:w-[52px]">
+        <div className="v1-poster relative aspect-[2/3] w-[150px] shrink-0 overflow-hidden bg-zinc-900 sm:w-[216px]">
           {posterUrl ? (
             <ImageWithFallback
               src={posterUrl}
-              alt=""
-              sizes="52px"
-              className="object-cover"
+              alt={`${item.title} poster`}
+              sizes="(max-width: 640px) 150px, 216px"
+              className="v1-poster-img genre-blur-img object-cover"
               fallback={
                 <MutedText
                   size="xs"
-                  as="span"
-                  className="flex h-full items-center justify-center px-1 text-center"
+                  as="div"
+                  className="flex h-full items-center justify-center px-3 text-center"
                 >
-                  No poster
+                  No poster available
                 </MutedText>
               }
             />
           ) : (
             <MutedText
               size="xs"
-              as="span"
-              className="flex h-full items-center justify-center px-1 text-center"
+              as="div"
+              className="flex h-full items-center justify-center px-3 text-center"
             >
-              No poster
+              No poster available
             </MutedText>
           )}
-        </span>
 
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold text-zinc-100 group-hover:text-white sm:text-base">
-            {item.title}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-zinc-400 sm:text-[13px]">
-            {meta}
-          </span>
-          <span className="mt-0.5 block truncate text-[11px] text-zinc-500 sm:text-xs">
+          <BookmarkButton tmdbId={item.tmdbId} />
+          <WatchedButton tmdbId={item.tmdbId} />
+          <SeriesGenreOverlay genres={item.genres} className="pr-12" />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <span
+              aria-hidden="true"
+              className={`inline-flex h-9 min-w-11 items-center justify-center rounded-full border px-2.5 text-base font-extrabold tabular-nums ${
+                topThree
+                  ? 'border-emerald-300/60 bg-emerald-300/[0.12] text-emerald-200'
+                  : 'border-white/15 bg-white/[0.05] text-zinc-300'
+              }`}
+            >
+              #{item.rank}
+            </span>
+            <WorthScoreBadge score={item.worthScore} size="md" />
+          </div>
+
+          <h2 className="mt-3 line-clamp-3 break-words text-lg font-semibold leading-6 text-zinc-100 sm:text-xl sm:leading-7">
+            <Link
+              href={href}
+              {...seriesArtworkPreloadProps(item)}
+              aria-label={`Rank ${item.rank}: ${item.title}${isValidScore(item.worthScore) ? `, worth-watching score ${item.worthScore.toFixed(1)}` : ''}`}
+              className="rounded outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              {item.title}
+            </Link>
+          </h2>
+
+          <p className="mt-1.5 text-sm text-zinc-400">{meta}</p>
+          <div className="mt-1">
+            <SeriesGenreLine genres={item.genres} />
+          </div>
+
+          <p className="mt-auto pt-4 text-xs text-zinc-500 sm:text-[13px]">
             {sourceLabel(item)}
-          </span>
-        </span>
-
-        <WorthScoreBadge score={item.worthScore} className="shrink-0" />
-      </Link>
+          </p>
+        </div>
+      </article>
     </li>
   );
 }
 
 /**
- * Ranked rows for one Top 100 tab. Data arrives from the server (both
- * tabs in one cached response), so switching tabs never refetches.
+ * Ranked cards for one Top 100 tab: two per row on desktop, one per
+ * row on mobile. Data arrives from the server (both tabs in one
+ * cached response), so switching tabs never refetches.
  */
 export function Top100List({ items }: { items: TopRankedSeriesItem[] }) {
   return (
-    <ol className="mt-5 space-y-2">
+    <ol className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
       {items.map((item) => (
-        <Top100Row key={item.tmdbId} item={item} />
+        <Top100Card key={item.tmdbId} item={item} />
       ))}
     </ol>
   );

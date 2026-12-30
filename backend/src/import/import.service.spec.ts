@@ -89,6 +89,7 @@ function makeDiscoverItem(id: number, name: string): TmdbDiscoverItem {
 describe('ImportService verification gate', () => {
   const fetchEndedSeries = vi.fn();
   const fetchEndedSeriesByRating = vi.fn();
+  const fetchGoodFinishedSeries = vi.fn();
   const fetchSeriesDetailsWithCredits = vi.fn();
   const upsertCreditsForSeries = vi.fn();
   const genreUpsert = vi.fn();
@@ -103,6 +104,7 @@ describe('ImportService verification gate', () => {
   const tmdbClient = {
     fetchEndedSeries,
     fetchEndedSeriesByRating,
+    fetchGoodFinishedSeries,
     fetchSeriesDetailsWithCredits,
   } as unknown as TmdbClient;
 
@@ -301,6 +303,105 @@ describe('ImportService verification gate', () => {
       alreadyKnown: 0,
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('good-rated dry run estimates coverage and imports nothing', async () => {
+    const known = makeDiscoverItem(10, 'Known Good');
+    const endedNew = {
+      ...makeDiscoverItem(11, 'Ended Good'),
+      vote_average: 7.8,
+      vote_count: 250,
+    };
+    const canceledNew = {
+      ...makeDiscoverItem(12, 'Canceled Good'),
+      vote_average: 8.4,
+      vote_count: 900,
+    };
+    const belowBar = {
+      ...makeDiscoverItem(13, 'Below Bar'),
+      vote_average: 6.5,
+      vote_count: 9000,
+    };
+    fetchGoodFinishedSeries.mockImplementation((status: number) =>
+      Promise.resolve(
+        status === 3 ? [known, endedNew, belowBar] : [canceledNew],
+      ),
+    );
+    seriesFindMany.mockResolvedValue([{ tmdbId: 10 }]);
+
+    const summary = await service.runGoodRated({ dryRun: true, limit: 1 });
+
+    expect(fetchGoodFinishedSeries).toHaveBeenCalledWith(
+      3,
+      expect.any(Function),
+    );
+    expect(fetchGoodFinishedSeries).toHaveBeenCalledWith(
+      4,
+      expect.any(Function),
+    );
+    expect(summary).toMatchObject({
+      discovered: 4,
+      endedDiscovered: 3,
+      canceledDiscovered: 1,
+      alreadyKnown: 1,
+      newCandidates: 2,
+      candidatesThisRun: 1,
+      deferredRemaining: 1,
+      runsNeeded: 2,
+      imported: 0,
+    });
+    // Most-voted first: the Canceled 900-vote show leads the run.
+    expect(summary.wouldCheck).toEqual([
+      {
+        tmdbId: 12,
+        name: 'Canceled Good',
+        voteAverage: 8.4,
+        voteCount: 900,
+      },
+    ]);
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalled();
+    expect(verify).not.toHaveBeenCalled();
+    expect(seriesUpsert).not.toHaveBeenCalled();
+  });
+
+  it('good-rated run checks the cap most-voted first and defers the rest', async () => {
+    fetchGoodFinishedSeries.mockImplementation((status: number) =>
+      Promise.resolve(
+        status === 3
+          ? [
+              {
+                ...makeDiscoverItem(21, 'Less Voted'),
+                vote_average: 8.0,
+                vote_count: 200,
+              },
+            ]
+          : [
+              {
+                ...makeDiscoverItem(22, 'Most Voted'),
+                vote_average: 7.5,
+                vote_count: 5000,
+              },
+            ],
+      ),
+    );
+    verify.mockReset();
+    verify.mockResolvedValue({ ok: true });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, 'Most Voted')),
+    );
+
+    const summary = await service.runGoodRated({ limit: 1 });
+
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledTimes(1);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(22);
+    expect(summary).toMatchObject({
+      discovered: 2,
+      alreadyKnown: 0,
+      newCandidates: 2,
+      candidatesThisRun: 1,
+      deferredRemaining: 1,
+      imported: 1,
+    });
   });
 
   it('force-imports a series when only the status check fails', async () => {

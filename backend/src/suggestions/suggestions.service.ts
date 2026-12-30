@@ -132,12 +132,36 @@ export class SuggestionsService {
       return { outcome: 'duplicate', series: duplicate };
     }
 
-    const pending = await this.prisma.seriesSuggestion.findFirst({
-      where: { nameNormalized, status: 'PENDING' },
-      select: { id: true },
+    // One suggestion per series, whatever its state: checking only
+    // PENDING here let a re-submission after approval/rejection (or
+    // under a different title spelling with the same TMDB id) create
+    // a second PENDING row, so the same series sat in Pending and in
+    // Approved/Rejected at once and needed a duplicate admin action.
+    const existing = await this.prisma.seriesSuggestion.findMany({
+      where: {
+        OR: [
+          { nameNormalized },
+          ...(tmdbId !== null ? [{ resolvedTmdbId: tmdbId }] : []),
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { status: true, resolvedTmdbId: true },
     });
 
-    if (pending) {
+    const approved = existing.find((row) => row.status === 'APPROVED');
+
+    if (approved?.resolvedTmdbId) {
+      const series = await this.prisma.series.findUnique({
+        where: { tmdbId: approved.resolvedTmdbId },
+        select: DUPLICATE_SELECT,
+      });
+
+      if (series) {
+        return { outcome: 'duplicate', series: this.toCard(series) };
+      }
+    }
+
+    if (existing.length > 0) {
       return { outcome: 'already-suggested' };
     }
 
@@ -275,6 +299,10 @@ export class SuggestionsService {
   async listForAdmin(
     query: ListAdminSuggestionsQueryDto,
   ): Promise<AdminSuggestionsResponse> {
+    // Self-heal stuck rows before listing/counting, so Pending only
+    // ever shows genuinely undecided suggestions (see below).
+    await this.reconcileStuckSuggestions();
+
     const page = query.page ?? DEFAULT_PAGE;
     const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const status =
@@ -330,8 +358,11 @@ export class SuggestionsService {
       select: {
         id: true,
         nameTitle: true,
+        nameNormalized: true,
         status: true,
         resolvedTmdbId: true,
+        importedAt: true,
+        reviewedAt: true,
       },
     });
 
@@ -345,6 +376,20 @@ export class SuggestionsService {
 
     if (suggestion.status === 'APPROVED' && suggestion.resolvedTmdbId) {
       return { success: true, tmdbId: suggestion.resolvedTmdbId };
+    }
+
+    if (suggestion.status === 'PENDING') {
+      // Stuck-row guard: already decided/imported through another
+      // row or route — close this row to match, no second import.
+      const reconciled = await this.reconcileOne(suggestion);
+
+      if (reconciled?.status === 'APPROVED' && reconciled.resolvedTmdbId) {
+        return { success: true, tmdbId: reconciled.resolvedTmdbId };
+      }
+
+      if (reconciled?.status === 'REJECTED') {
+        throw new ConflictException('This suggestion was already rejected.');
+      }
     }
 
     let tmdbId = suggestion.resolvedTmdbId;
@@ -367,8 +412,8 @@ export class SuggestionsService {
       );
     }
 
-    await this.prisma.seriesSuggestion.update({
-      where: { id },
+    const updated = await this.prisma.seriesSuggestion.updateMany({
+      where: { id, status: { not: 'REJECTED' } },
       data: {
         status: 'APPROVED',
         resolvedTmdbId: tmdbId,
@@ -377,13 +422,24 @@ export class SuggestionsService {
       },
     });
 
+    if (updated.count === 0) {
+      throw new ConflictException('This suggestion was already rejected.');
+    }
+
     return { success: true, tmdbId };
   }
 
   async reject(id: number): Promise<{ success: true }> {
     const suggestion = await this.prisma.seriesSuggestion.findUnique({
       where: { id },
-      select: { status: true },
+      select: {
+        id: true,
+        nameNormalized: true,
+        status: true,
+        resolvedTmdbId: true,
+        importedAt: true,
+        reviewedAt: true,
+      },
     });
 
     if (!suggestion) {
@@ -396,8 +452,27 @@ export class SuggestionsService {
       );
     }
 
-    await this.prisma.seriesSuggestion.update({
-      where: { id },
+    if (suggestion.status === 'REJECTED') {
+      // Idempotent: a duplicate reject click changes nothing.
+      return { success: true };
+    }
+
+    // Stuck-row guard: imported/decided through another row or route
+    // must not be rejectable from its stale Pending copy.
+    const reconciled = await this.reconcileOne(suggestion);
+
+    if (reconciled?.status === 'APPROVED') {
+      throw new ConflictException(
+        'This suggestion was already imported and cannot be rejected.',
+      );
+    }
+
+    if (reconciled?.status === 'REJECTED') {
+      return { success: true };
+    }
+
+    await this.prisma.seriesSuggestion.updateMany({
+      where: { id, status: 'PENDING' },
       data: { status: 'REJECTED', reviewedAt: new Date() },
     });
 
@@ -454,6 +529,242 @@ export class SuggestionsService {
     };
   }
 
+  /**
+   * Idempotent cleanup of already-stuck rows, run before the admin
+   * list (and per-row before approve/reject). A PENDING row is stuck
+   * when the decision already happened somewhere else:
+   * - its resolved TMDB id is already in the library (auto-import
+   *   succeeded but the status update was lost, or the series was
+   *   imported by another route), or
+   * - a sibling row for the same normalized name is APPROVED, or
+   * - a sibling row for the same normalized name is REJECTED.
+   * The stuck row is closed to match the existing decision — approved
+   * stays approved, nothing is deleted, and genuinely undecided rows
+   * are untouched. This code-path repair was chosen over a migration:
+   * no schema change, no manual SQL for the admin, and it also heals
+   * any future stuck row instead of only today's. Once clean it is
+   * read-only (two small queries on the admin list load).
+   */
+  private async reconcileStuckSuggestions(): Promise<void> {
+    const pending = await this.prisma.seriesSuggestion.findMany({
+      where: { status: 'PENDING' },
+      select: {
+        id: true,
+        nameNormalized: true,
+        resolvedTmdbId: true,
+        importedAt: true,
+        reviewedAt: true,
+      },
+    });
+
+    if (pending.length === 0) {
+      return;
+    }
+
+    const decided = await this.prisma.seriesSuggestion.findMany({
+      where: {
+        status: { in: ['APPROVED', 'REJECTED'] },
+        nameNormalized: {
+          in: [...new Set(pending.map((row) => row.nameNormalized))],
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        nameNormalized: true,
+        status: true,
+        resolvedTmdbId: true,
+        importedAt: true,
+        reviewedAt: true,
+      },
+    });
+
+    const pendingTmdbIds = pending
+      .map((row) => row.resolvedTmdbId)
+      .filter((tmdbId): tmdbId is number => tmdbId !== null);
+    const inLibrary = new Set(
+      pendingTmdbIds.length > 0
+        ? (
+            await this.prisma.series.findMany({
+              where: { tmdbId: { in: pendingTmdbIds } },
+              select: { tmdbId: true },
+            })
+          ).map((row) => row.tmdbId)
+        : [],
+    );
+
+    let healed = 0;
+
+    for (const row of pending) {
+      const siblings = decided.filter(
+        (sibling) => sibling.nameNormalized === row.nameNormalized,
+      );
+      const approvedSibling = siblings.find(
+        (sibling) => sibling.status === 'APPROVED',
+      );
+      const rejectedSibling = siblings.find(
+        (sibling) => sibling.status === 'REJECTED',
+      );
+      const imported =
+        row.resolvedTmdbId !== null && inLibrary.has(row.resolvedTmdbId);
+
+      if (imported || approvedSibling) {
+        const now = new Date();
+        const updated = await this.prisma.seriesSuggestion.updateMany({
+          where: { id: row.id, status: 'PENDING' },
+          data: {
+            status: 'APPROVED',
+            resolvedTmdbId:
+              row.resolvedTmdbId ?? approvedSibling?.resolvedTmdbId ?? null,
+            importedAt: row.importedAt ?? approvedSibling?.importedAt ?? now,
+            reviewedAt: row.reviewedAt ?? approvedSibling?.reviewedAt ?? now,
+          },
+        });
+        healed += updated.count;
+      } else if (rejectedSibling) {
+        const updated = await this.prisma.seriesSuggestion.updateMany({
+          where: { id: row.id, status: 'PENDING' },
+          data: {
+            status: 'REJECTED',
+            reviewedAt:
+              row.reviewedAt ?? rejectedSibling.reviewedAt ?? new Date(),
+          },
+        });
+        healed += updated.count;
+      }
+    }
+
+    if (healed > 0) {
+      this.logger.log(
+        `Reconciled ${healed} stuck pending suggestion(s) to their ` +
+          'already-decided state',
+      );
+    }
+  }
+
+  /**
+   * Single-row version of the stuck-row repair for approve/reject:
+   * closes a PENDING row that was already imported/decided elsewhere
+   * and reports the state it was closed to, or null when the row is
+   * genuinely undecided and the caller should proceed normally.
+   */
+  private async reconcileOne(row: {
+    id: number;
+    nameNormalized: string;
+    resolvedTmdbId: number | null;
+    importedAt: Date | null;
+    reviewedAt: Date | null;
+  }): Promise<{
+    status: 'APPROVED' | 'REJECTED';
+    resolvedTmdbId: number | null;
+  } | null> {
+    if (row.resolvedTmdbId !== null) {
+      const inLibrary = await this.prisma.series.findUnique({
+        where: { tmdbId: row.resolvedTmdbId },
+        select: { tmdbId: true },
+      });
+
+      if (inLibrary) {
+        const now = new Date();
+        await this.prisma.seriesSuggestion.updateMany({
+          where: { id: row.id, status: 'PENDING' },
+          data: {
+            status: 'APPROVED',
+            importedAt: row.importedAt ?? now,
+            reviewedAt: row.reviewedAt ?? now,
+          },
+        });
+        return { status: 'APPROVED', resolvedTmdbId: row.resolvedTmdbId };
+      }
+    }
+
+    const siblings = await this.prisma.seriesSuggestion.findMany({
+      where: {
+        nameNormalized: row.nameNormalized,
+        status: { in: ['APPROVED', 'REJECTED'] },
+        id: { not: row.id },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        status: true,
+        resolvedTmdbId: true,
+        importedAt: true,
+        reviewedAt: true,
+      },
+    });
+    const approvedSibling = siblings.find(
+      (sibling) => sibling.status === 'APPROVED',
+    );
+
+    if (approvedSibling) {
+      const now = new Date();
+      const resolvedTmdbId =
+        row.resolvedTmdbId ?? approvedSibling.resolvedTmdbId;
+      await this.prisma.seriesSuggestion.updateMany({
+        where: { id: row.id, status: 'PENDING' },
+        data: {
+          status: 'APPROVED',
+          resolvedTmdbId,
+          importedAt: row.importedAt ?? approvedSibling.importedAt ?? now,
+          reviewedAt: row.reviewedAt ?? approvedSibling.reviewedAt ?? now,
+        },
+      });
+      return { status: 'APPROVED', resolvedTmdbId };
+    }
+
+    const rejectedSibling = siblings.find(
+      (sibling) => sibling.status === 'REJECTED',
+    );
+
+    if (rejectedSibling) {
+      await this.prisma.seriesSuggestion.updateMany({
+        where: { id: row.id, status: 'PENDING' },
+        data: {
+          status: 'REJECTED',
+          reviewedAt:
+            row.reviewedAt ?? rejectedSibling.reviewedAt ?? new Date(),
+        },
+      });
+      return { status: 'REJECTED', resolvedTmdbId: row.resolvedTmdbId };
+    }
+
+    return null;
+  }
+
+  /**
+   * Close a suggestion as APPROVED when its series is already in the
+   * library, whatever the auto-verify path concluded. Returns true
+   * when it did, so the caller does not leave the row pending.
+   */
+  private async markApprovedIfInLibrary(
+    id: number,
+    tmdbId: number,
+  ): Promise<boolean> {
+    const inLibrary = await this.prisma.series.findUnique({
+      where: { tmdbId },
+      select: { tmdbId: true },
+    });
+
+    if (!inLibrary) {
+      return false;
+    }
+
+    const now = new Date();
+    await this.prisma.seriesSuggestion.updateMany({
+      where: { id, status: 'PENDING' },
+      data: {
+        status: 'APPROVED',
+        resolvedTmdbId: tmdbId,
+        importedAt: now,
+        reviewedAt: now,
+      },
+    });
+    this.logger.log(
+      `Suggestion ${id} closed as approved: TMDB series ${tmdbId} is ` +
+        'already in the library',
+    );
+    return true;
+  }
+
   private async verifyAndMaybeImport(
     id: number,
     tmdbId: number,
@@ -462,6 +773,10 @@ export class SuggestionsService {
     const mapped = mapTmdbSeries(details);
 
     if (!mapped.ok) {
+      if (await this.markApprovedIfInLibrary(id, tmdbId)) {
+        return;
+      }
+
       this.logger.log(
         `Suggestion ${id} left for review: TMDB series ${tmdbId} skipped (${mapped.reason})`,
       );
@@ -471,6 +786,10 @@ export class SuggestionsService {
     const { assessment } = await this.verificationService.assess(mapped.data);
 
     if (assessment.endedVerdict !== 'confirmed-finished') {
+      if (await this.markApprovedIfInLibrary(id, tmdbId)) {
+        return;
+      }
+
       this.logger.log(
         `Suggestion ${id} left for review: verification returned ${assessment.endedVerdict} (${assessment.matchType})`,
       );
@@ -480,11 +799,14 @@ export class SuggestionsService {
     const result = await this.importService.importVerified(mapped.data);
 
     if (!result.imported) {
+      await this.markApprovedIfInLibrary(id, tmdbId);
       return;
     }
 
-    await this.prisma.seriesSuggestion.update({
-      where: { id },
+    // Conditional on still-PENDING: a manual reject that landed while
+    // verification ran must not be overwritten back to APPROVED.
+    const updated = await this.prisma.seriesSuggestion.updateMany({
+      where: { id, status: 'PENDING' },
       data: {
         status: 'APPROVED',
         resolvedTmdbId: tmdbId,
@@ -492,6 +814,14 @@ export class SuggestionsService {
         reviewedAt: new Date(),
       },
     });
+
+    if (updated.count === 0) {
+      this.logger.log(
+        `Suggestion ${id} was already decided while auto-import ran; ` +
+          'leaving its status untouched',
+      );
+      return;
+    }
 
     this.logger.log(
       `Suggestion ${id} auto-imported TMDB series ${tmdbId} (${assessment.sources.join(' + ')})`,

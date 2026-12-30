@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  GOOD_RATED_MIN_VOTE_AVERAGE,
+  GOOD_RATED_MIN_VOTE_COUNT,
+} from './good-rated-import';
 import type {
   TmdbCreditsResponse,
   TmdbDiscoverItem,
@@ -158,6 +162,32 @@ export class TmdbClient {
   }
 
   /**
+   * Good finished series for one status (3 = Ended, 4 = Canceled):
+   * a threshold sweep, not a top-N list — every series at/above the
+   * rating/vote bars in good-rated-import.ts, most-voted first so a
+   * per-run cap checks famous series before the long tail. Pages
+   * through the whole result set up to TMDB's 500-page discover cap
+   * (10,000 items per status); fetchDiscover warns loudly if TMDB
+   * reports more pages than that instead of truncating silently.
+   */
+  async fetchGoodFinishedSeries(
+    status: 3 | 4,
+    onPage?: (items: TmdbDiscoverItem[]) => void,
+  ): Promise<TmdbDiscoverItem[]> {
+    return this.fetchDiscover(
+      MAX_DISCOVER_PAGES * PAGE_SIZE,
+      {
+        with_status: status,
+        sort_by: 'vote_count.desc',
+        'vote_average.gte': GOOD_RATED_MIN_VOTE_AVERAGE,
+        'vote_count.gte': GOOD_RATED_MIN_VOTE_COUNT,
+      },
+      status === 3 ? 'good-ended' : 'good-canceled',
+      onPage,
+    );
+  }
+
+  /**
    * Recently ended series: discover with_status 3 plus `air_date.gte`.
    * TMDB's `air_date.gte` looks at ALL episode air dates (unlike
    * `first_air_date.gte`, which is the premiere date), so combined with
@@ -302,7 +332,11 @@ export class TmdbClient {
     let page = 1;
     let totalPages = 1;
 
-    while (results.length < limit && page <= totalPages) {
+    while (
+      results.length < limit &&
+      page <= totalPages &&
+      page <= MAX_DISCOVER_PAGES
+    ) {
       const response = await this.request<TmdbDiscoverResponse>(
         '/discover/tv',
         {
@@ -332,9 +366,22 @@ export class TmdbClient {
 
       page += 1;
 
-      if (results.length < limit && page <= totalPages) {
+      if (
+        results.length < limit &&
+        page <= totalPages &&
+        page <= MAX_DISCOVER_PAGES
+      ) {
         await delay(DISCOVER_PAGE_DELAY_MS);
       }
+    }
+
+    if (totalPages > MAX_DISCOVER_PAGES) {
+      this.logger.warn(
+        `TMDB discover (${orderLabel}) reports ${totalPages} pages, ` +
+          `past TMDB's ${MAX_DISCOVER_PAGES}-page cap — results beyond ` +
+          'the cap were not returned (most-voted/popular first, so ' +
+          'the missing tail is the least-voted part)',
+      );
     }
 
     if (results.length >= limit && page <= totalPages) {

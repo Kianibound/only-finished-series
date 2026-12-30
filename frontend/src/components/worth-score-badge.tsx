@@ -31,12 +31,15 @@ interface WorthScoreBadgeProps {
   className?: string;
   /** Prefix the number with a star (watchlist card style). */
   star?: boolean;
+  /** md for roomier surfaces (Top 100 info column). */
+  size?: 'sm' | 'md';
 }
 
 export function WorthScoreBadge({
   score,
   className = '',
   star = false,
+  size = 'sm',
 }: WorthScoreBadgeProps) {
   if (!isValidScore(score)) {
     return null;
@@ -44,7 +47,9 @@ export function WorthScoreBadge({
 
   return (
     <span
-      className={`rounded-md bg-black/75 px-2 py-1 text-xs font-semibold ${className}`}
+      className={`rounded-md bg-black/75 font-semibold ${
+        size === 'md' ? 'px-2.5 py-1.5 text-sm' : 'px-2 py-1 text-xs'
+      } ${className}`}
       style={{ color: spectrumTextColor(score) }}
       title={`Worth-watching score ${score.toFixed(1)} out of 10`}
       aria-label={`Worth-watching score ${score.toFixed(1)} out of 10`}

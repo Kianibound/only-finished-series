@@ -40,7 +40,7 @@ export function WatchlistCard({
     <Card
       as="article"
       padding="none"
-      className="group flex h-full flex-col overflow-hidden"
+      className={`group flex h-full flex-col overflow-hidden${(series.genres ?? []).length > 0 ? ' has-genres' : ''}`}
     >
       <div className="relative aspect-[2/3] bg-zinc-900">
         {posterUrl ? (
@@ -48,7 +48,7 @@ export function WatchlistCard({
             src={posterUrl}
             alt={`${series.title} poster`}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover"
+            className="genre-blur-img object-cover"
             fallback={
               <MutedText
                 size="xs"

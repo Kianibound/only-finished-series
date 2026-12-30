@@ -25,8 +25,12 @@ export function PosterCard({
     ? imageUrl(series.posterPath, 'poster-card')
     : null;
 
+  const hasGenres = (series.genres ?? []).length > 0;
+
   return (
-    <article className="v1-card group relative h-full overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.035]">
+    <article
+      className={`v1-card group relative h-full overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.035]${hasGenres ? ' has-genres' : ''}`}
+    >
       <div className="v1-poster relative aspect-[2/3] overflow-hidden bg-zinc-900">
         {posterUrl ? (
           <ImageWithFallback
@@ -34,7 +38,7 @@ export function PosterCard({
             src={posterUrl}
             alt={`${series.title} poster`}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className="v1-poster-img object-cover"
+            className="v1-poster-img genre-blur-img object-cover"
             fallback={
               <MutedText
                 size="xs"

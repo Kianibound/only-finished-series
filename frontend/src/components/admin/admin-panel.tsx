@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { SiteHeader } from '@/components/site-header';
 import { logout } from '@/lib/logout';
@@ -89,15 +89,19 @@ export function AdminPanel({ adminPath, tab }: AdminPanelProps) {
         </Card>
 
         <div className="min-h-[700px]">
-          {tab === 'comments' ? (
-            <AdminCommentsTab adminPath={adminPath} />
-          ) : tab === 'suggestions' ? (
-            <SuggestionsTab adminPath={adminPath} />
-          ) : tab === 'reports' ? (
-            <ReportsTab adminPath={adminPath} />
-          ) : (
-            <ImportTab />
-          )}
+          <Suspense
+            fallback={<p className="mt-4 text-sm text-zinc-400">Loading…</p>}
+          >
+            {tab === 'comments' ? (
+              <AdminCommentsTab adminPath={adminPath} />
+            ) : tab === 'suggestions' ? (
+              <SuggestionsTab adminPath={adminPath} />
+            ) : tab === 'reports' ? (
+              <ReportsTab adminPath={adminPath} />
+            ) : (
+              <ImportTab />
+            )}
+          </Suspense>
         </div>
       </main>
     </div>

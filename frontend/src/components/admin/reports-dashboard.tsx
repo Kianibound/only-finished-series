@@ -13,6 +13,7 @@ import {
   type AdminReportsResponse,
 } from '@/lib/reports-api';
 import { ConfirmModal } from '@/components/confirm-modal';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import { Badge, Button, Card, MutedText, SectionTitle } from '@/components/ui';
 
 interface ReportsTabProps {
@@ -79,7 +80,18 @@ function AutoVerdictBadge({
 
 export function ReportsTab({ adminPath }: ReportsTabProps) {
   const router = useRouter();
-  const [filter, setFilter] = useState<AdminReportFilter>('pending');
+  // Filter state lives in the URL so Back/refresh keep it.
+  const { params, updateParams } = useOptimisticSearchParams();
+  const filterParam = params.get('status');
+  const filter: AdminReportFilter = (
+    ['all', 'pending', 'confirmed', 'dismissed'] as const
+  ).includes(filterParam as AdminReportFilter)
+    ? (filterParam as AdminReportFilter)
+    : 'pending';
+
+  function setFilter(value: AdminReportFilter) {
+    updateParams({ status: value === 'pending' ? undefined : value });
+  }
   const [page, setPage] = useState(1);
   const [data, setData] = useState<AdminReportsResponse | null>(null);
   const [loading, setLoading] = useState(true);

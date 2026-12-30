@@ -4,7 +4,6 @@ import Image from 'next/image';
 import { imageUrl, seriesArtworkPreloadProps } from '@/lib/images';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   fetchAdminComments,
@@ -14,14 +13,15 @@ import {
   type AdminCommentsResponse,
 } from '@/lib/admin-api';
 import { buildSeriesSlugFromSeries } from '@/lib/series-slug';
+import { useOptimisticSearchParams } from '@/lib/use-optimistic-search-params';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { Toast } from '@/components/toast';
 import {
   Badge,
   Button,
   Card,
+  Dropdown,
   MutedText,
-  Select,
   cardClasses,
 } from '@/components/ui';
 
@@ -82,8 +82,28 @@ function StatusBadge({
 
 export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
   const router = useRouter();
-  const [filter, setFilter] = useState<AdminCommentFilter>('all');
-  const [seriesId, setSeriesId] = useState<number | undefined>(undefined);
+  // Filter state lives in the URL so Back/refresh keep it
+  // (optimistically, see useOptimisticSearchParams).
+  const { params, updateParams } = useOptimisticSearchParams();
+  const filterParam = params.get('filter');
+  const filter: AdminCommentFilter = (
+    ['all', 'reported', 'hidden', 'series'] as const
+  ).includes(filterParam as AdminCommentFilter)
+    ? (filterParam as AdminCommentFilter)
+    : 'all';
+  const seriesParam = Number(params.get('series'));
+  const seriesId =
+    filter === 'series' && Number.isFinite(seriesParam) && seriesParam > 0
+      ? seriesParam
+      : undefined;
+
+  function setFilter(value: AdminCommentFilter) {
+    updateParams({
+      filter: value === 'all' ? undefined : value,
+      series:
+        value === 'series' ? (params.get('series') ?? undefined) : undefined,
+    });
+  }
   const [page, setPage] = useState(1);
   const [data, setData] = useState<AdminCommentsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -204,17 +224,13 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
     return text.length > 80 ? `${text.slice(0, 80)}…` : text;
   }
 
-  function handleSeriesFilter(event: FormEvent<HTMLSelectElement>) {
-    const value = event.currentTarget.value;
-
+  function handleSeriesFilter(value: string) {
     if (!value) {
-      setFilter('all');
-      setSeriesId(undefined);
+      updateParams({ filter: undefined, series: undefined });
       return;
     }
 
-    setFilter('series');
-    setSeriesId(Number(value));
+    updateParams({ filter: 'series', series: value });
   }
 
   return (
@@ -230,10 +246,7 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
             <button
               key={value}
               type="button"
-              onClick={() => {
-                setSeriesId(undefined);
-                setFilter(value);
-              }}
+              onClick={() => setFilter(value)}
               className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition ${
                 filter === value
                   ? 'border-emerald-500 bg-emerald-950/40 text-emerald-300'
@@ -243,19 +256,19 @@ export function AdminCommentsTab({ adminPath }: AdminCommentsTabProps) {
               {label}
             </button>
           ))}
-          <Select
-            aria-label="Filter by series"
+          <Dropdown
+            label="Filter by series"
             value={filter === 'series' ? String(seriesId ?? '') : ''}
+            options={[
+              { value: '', label: 'By series…' },
+              ...(data?.seriesOptions.map((option) => ({
+                value: String(option.tmdbId),
+                label: option.title,
+              })) ?? []),
+            ]}
             onChange={handleSeriesFilter}
-            className="max-w-[200px] shrink-0"
-          >
-            <option value="">By series…</option>
-            {data?.seriesOptions.map((option) => (
-              <option key={option.tmdbId} value={option.tmdbId}>
-                {option.title}
-              </option>
-            ))}
-          </Select>
+            className="w-[200px] shrink-0"
+          />
         </div>
 
         <p className="shrink-0 text-xs text-zinc-400">
