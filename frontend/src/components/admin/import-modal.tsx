@@ -359,9 +359,33 @@ function centralMessage(job: ImportJobState | null): {
   }
 
   if (job.status === 'done') {
+    // A completed run can still leave saved work behind: series past
+    // the 300 limit, and series that could not be checked this time.
+    // Say exactly that — what happened, that nothing is lost, and
+    // that Resume is the next step — instead of reading as an error.
+    const retryQueued = job.retryQueued ?? 0;
+    const retryDropped = job.retryDropped ?? 0;
+    const saved: string[] = [];
+
+    if (retryQueued > 0) {
+      saved.push(
+        `${retryQueued} ${retryQueued === 1 ? 'series' : 'series'} could not be checked this time and ${retryQueued === 1 ? 'is' : 'are'} saved for another try`,
+      );
+    }
+
+    if (job.deferred > 0) {
+      saved.push(
+        `${job.deferred} more ${job.deferred === 1 ? 'series is' : 'series are'} saved past this run's 300 limit`,
+      );
+    }
+
     const backlog =
-      job.deferred > 0
-        ? ` ${job.deferred} more ${job.deferred === 1 ? 'series is' : 'series are'} saved past this run's 300 limit — Resume continues through them.`
+      saved.length > 0
+        ? ` ${saved.join(', and ')}. Nothing is lost — press Resume to continue through them, 300 at a time.`
+        : '';
+    const dropped =
+      retryDropped > 0
+        ? ` ${retryDropped} ${retryDropped === 1 ? 'series' : 'series'} kept failing after repeated tries, so ${retryDropped === 1 ? 'it was' : 'they were'} set aside and will be skipped by later imports.`
         : '';
     return {
       title:
@@ -371,7 +395,9 @@ function centralMessage(job: ImportJobState | null): {
       subtitle:
         (job.review > 0
           ? `${job.review} ${job.review === 1 ? 'series needs' : 'series need'} a human look and ${job.review === 1 ? 'was' : 'were'} sent to the review list.`
-          : 'Everything checked out cleanly. Nothing needs review.') + backlog,
+          : 'Everything checked out cleanly. Nothing needs review.') +
+        backlog +
+        dropped,
     };
   }
 
@@ -759,7 +785,13 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
                   value={String(job.deferred)}
                 />
                 <CountCard
-                  tone={job.failed > 0 || job.remaining > 0 ? 'red' : 'slate'}
+                  tone={
+                    job.status === 'stopped'
+                      ? 'red'
+                      : job.remaining > 0
+                        ? 'amber'
+                        : 'slate'
+                  }
                   label={job.remaining > 0 ? 'Remaining' : 'Failed'}
                   value={String(job.remaining > 0 ? job.remaining : job.failed)}
                 />

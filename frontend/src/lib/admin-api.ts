@@ -92,6 +92,10 @@ export interface ImportJobState {
   added: number;
   review: number;
   failed: number;
+  /** Failed this run and saved for a later Resume retry. */
+  retryQueued: number;
+  /** Gave up after repeated failures; later imports skip them. */
+  retryDropped: number;
   remaining: number;
   stoppedReason: string | null;
   startedAt: string;

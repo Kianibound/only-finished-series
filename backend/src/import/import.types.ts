@@ -102,6 +102,12 @@ export interface ImportSummary {
   failedIds?: number[];
   /** Ids queued for retry after a transient TVmaze lookup failure. */
   retryQueuedIds?: number[];
+  /**
+   * Ids that exhausted the bounded retry budget this run and were
+   * dead-lettered: saved in the checkpoint's dead list so later
+   * sweeps skip them instead of re-failing them forever.
+   */
+  retryDroppedIds?: number[];
   /** Set when the run stopped early (TMDB 403 / exhausted 429). */
   stoppedReason?: string;
   /** Checkpoint file holding the remaining ids, when one was written. */

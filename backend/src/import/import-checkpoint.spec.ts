@@ -66,6 +66,37 @@ describe('import checkpoint', () => {
     expect(await readCheckpoint(path)).toBeNull();
   });
 
+  it('merges attempts and dead ids, and keeps the file while dead ids remain', async () => {
+    const path = await tempCheckpointPath();
+
+    await writeCheckpoint(path, {
+      context: 'import:good',
+      reason: 'transient failures queued for retry',
+      remainingIds: [1, 2],
+      failedIds: [1],
+      attempts: { '1': 2 },
+    });
+    const merged = await writeCheckpoint(path, {
+      context: 'import:good',
+      reason: 'transient failures queued for retry',
+      remainingIds: [2],
+      attempts: { '1': 3 },
+      deadIds: [1],
+    });
+
+    // Dead-lettered id leaves remaining, attempts keep the max.
+    expect(merged?.remainingIds).toEqual([2]);
+    expect(merged?.deadIds).toEqual([1]);
+    expect(merged?.attempts).toEqual({ '1': 3 });
+
+    // Clearing the last remaining id keeps the file for the dead list,
+    // so later sweeps still skip the dead-lettered series.
+    const left = await clearCheckpointIds(path, [2]);
+    expect(left?.remainingIds).toEqual([]);
+    expect(left?.deadIds).toEqual([1]);
+    expect((await readCheckpoint(path))?.deadIds).toEqual([1]);
+  });
+
   it('is a no-op when disabled or empty', async () => {
     expect(
       await writeCheckpoint(null, {

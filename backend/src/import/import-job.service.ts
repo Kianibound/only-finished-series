@@ -90,6 +90,10 @@ export interface ImportJobState {
   added: number;
   review: number;
   failed: number;
+  /** Failed this run and saved for a later Resume retry. */
+  retryQueued: number;
+  /** Gave up after repeated failures; later imports skip them. */
+  retryDropped: number;
   remaining: number;
   stoppedReason: string | null;
   startedAt: string;
@@ -204,6 +208,8 @@ export class ImportJobService implements OnModuleInit {
       added: 0,
       review: 0,
       failed: 0,
+      retryQueued: 0,
+      retryDropped: 0,
       remaining: 0,
       stoppedReason: null,
       startedAt: new Date().toISOString(),
@@ -371,27 +377,32 @@ export class ImportJobService implements OnModuleInit {
     job.added = summary.imported;
     job.review = summary.reviewListed ?? 0;
     job.failed = summary.failed;
+    job.retryDropped = summary.retryDroppedIds?.length ?? 0;
+    job.retryQueued = Math.max(
+      0,
+      new Set([...(summary.failedIds ?? []), ...(summary.retryQueuedIds ?? [])])
+        .size - job.retryDropped,
+    );
     job.remaining = remaining;
 
     if (summary.paused) {
       job.status = 'paused';
       job.phase = 'paused';
       job.stoppedReason = null;
-    } else if (
-      summary.stoppedReason ||
-      (remaining > 0 && remaining > deferred)
-    ) {
-      // Stopped early (TMDB 403/429) or transient failures were queued
-      // in the checkpoint: either way Resume is the way forward.
+    } else if (summary.stoppedReason) {
+      // Only a real early stop (TMDB 403 / exhausted 429, discovery
+      // unreachable) reads as stopped. A run that checked its full
+      // batch is done even when some series failed and were saved
+      // for retry — labeling that "Import stopped" made a completed
+      // 300-series run look like an error (2026-12-30).
       job.status = 'stopped';
       job.phase = 'stopped';
-      job.stoppedReason =
-        summary.stoppedReason ??
-        'Some series could not be checked and were saved — resume to finish them.';
+      job.stoppedReason = summary.stoppedReason;
     } else {
       // Done — possibly with a deferred backlog past the per-run cap
-      // still checkpointed; `remaining`/`deferred` carry that count
-      // and the modal offers Resume to continue through it.
+      // and/or failed series saved for retry, both checkpointed;
+      // `remaining`/`deferred`/`retryQueued` carry those counts and
+      // the modal offers Resume to continue through them.
       job.status = 'done';
       job.phase = 'done';
       job.step = 'adding';
@@ -421,6 +432,8 @@ export class ImportJobService implements OnModuleInit {
       // State files from before pause/cap lack the newer counters.
       parsed.fetched ??= 0;
       parsed.deferred ??= 0;
+      parsed.retryQueued ??= 0;
+      parsed.retryDropped ??= 0;
       parsed.newCandidates ??= 0;
       parsed.pauseRequested = false;
       this.job = parsed;

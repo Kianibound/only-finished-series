@@ -220,9 +220,16 @@ describe('ImportJobService', () => {
     });
   });
 
-  it('treats queued transient failures as stopped so resume is offered', async () => {
+  it('reports done, not stopped, when a completed run queues transient failures for retry', async () => {
+    // Regression (2026-12-30): a run that checked its full batch but
+    // had failures saved for retry was labeled "Import stopped",
+    // which reads as an error. Only a real early stop is stopped.
     runWeeklyCheck.mockResolvedValue(
-      weeklySummary({ failed: 1, checkpointRemaining: 1 }),
+      weeklySummary({
+        failed: 1,
+        failedIds: [9],
+        checkpointRemaining: 1,
+      }),
     );
     const service = makeService();
 
@@ -230,9 +237,47 @@ describe('ImportJobService', () => {
     await service.whenIdle();
 
     const { job } = await service.getStatus();
-    expect(job?.status).toBe('stopped');
+    expect(job?.status).toBe('done');
     expect(job?.remaining).toBe(1);
-    expect(job?.stoppedReason).toContain('resume');
+    expect(job?.retryQueued).toBe(1);
+    expect(job?.stoppedReason).toBeNull();
+  });
+
+  it('reports done for a full 300 good run with failures and a deferred backlog', async () => {
+    // Ehsan's exact scenario: 1,221 new, 300 checked, some failed and
+    // saved, 921 deferred past the cap. checkpointRemaining (933)
+    // exceeds deferred (921) by the failed count — that must not
+    // flip a completed run to stopped.
+    runGoodRated.mockResolvedValue(
+      goodSummary({
+        imported: 200,
+        reviewListed: 78,
+        mappingSkipped: 10,
+        failed: 12,
+        failedIds: [1, 2, 3, 4, 5, 6],
+        retryQueuedIds: [7, 8, 9, 10, 11, 12],
+        checkpointRemaining: 933,
+      }),
+    );
+    const service = makeService();
+
+    await service.start('good');
+    await service.whenIdle();
+
+    expect((await service.getStatus()).job).toMatchObject({
+      kind: 'good',
+      status: 'done',
+      checked: 300,
+      totalToCheck: 300,
+      added: 200,
+      review: 78,
+      failed: 12,
+      retryQueued: 12,
+      retryDropped: 0,
+      deferred: 921,
+      remaining: 933,
+      stoppedReason: null,
+    });
   });
 
   it('resume requires a checkpoint and runs the checkpoint pipeline', async () => {

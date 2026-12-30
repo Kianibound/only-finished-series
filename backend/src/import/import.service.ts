@@ -1,12 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   clearCheckpointIds,
+  MAX_IMPORT_ATTEMPTS,
   readCheckpoint,
   resolveCheckpointPath,
   writeCheckpoint,
 } from './import-checkpoint';
+import { parseReviewEntries } from './review.writer';
 import { CreditsService } from './credits.service';
 import {
   clampGoodRatedLimit,
@@ -198,6 +202,7 @@ export function weeklyCheckWindows(
 export class ImportService {
   private readonly logger = new Logger(ImportService.name);
   private readonly checkpointPath: string | null;
+  private readonly reviewPath: string | null;
 
   constructor(
     private readonly tmdbClient: TmdbClient,
@@ -210,6 +215,37 @@ export class ImportService {
     this.checkpointPath = resolveCheckpointPath(
       configService.get<string>('IMPORT_CHECKPOINT_PATH'),
     );
+    const reviewPath = configService.get<string>('IMPORT_REVIEW_PATH')?.trim();
+    this.reviewPath =
+      reviewPath === 'off'
+        ? null
+        : reviewPath || join(process.cwd(), 'data', 'import-review.md');
+  }
+
+  /**
+   * TMDB ids already on the review list. The good sweep skips them:
+   * they already have a final disposition (a human look / the review
+   * sweep), and because they are not in the DB a fresh sweep would
+   * otherwise rediscover them most-voted-first and re-check the same
+   * series on every run instead of advancing through the backlog.
+   */
+  private async readReviewListedIds(): Promise<Set<number>> {
+    if (!this.reviewPath) {
+      return new Set();
+    }
+
+    try {
+      const text = await readFile(this.reviewPath, 'utf8');
+      return new Set(parseReviewEntries(text).map((entry) => entry.tmdbId));
+    } catch {
+      return new Set();
+    }
+  }
+
+  /** Ids that exhausted the bounded retry budget (see import-checkpoint). */
+  private async readDeadIds(): Promise<Set<number>> {
+    const checkpoint = await readCheckpoint(this.checkpointPath);
+    return new Set(checkpoint?.deadIds ?? []);
   }
 
   /**
@@ -417,7 +453,12 @@ export class ImportService {
       const knownIds = await this.findKnownIds(
         discoveredSoFar.map((item) => item.id),
       );
-      const remaining = selectGoodRatedCandidates(discoveredSoFar, knownIds);
+      const excludedIds = new Set([
+        ...knownIds,
+        ...(await this.readReviewListedIds()),
+        ...(await this.readDeadIds()),
+      ]);
+      const remaining = selectGoodRatedCandidates(discoveredSoFar, excludedIds);
       const checkpoint = dryRun
         ? null
         : await writeCheckpoint(this.checkpointPath, {
@@ -464,7 +505,19 @@ export class ImportService {
 
     const discovered = [...byId.values()];
     const knownIds = await this.findKnownIds(discovered.map((item) => item.id));
-    const newCandidates = selectGoodRatedCandidates(discovered, knownIds);
+    // Review-listed and dead-lettered ids already have a final
+    // disposition; excluding them is what makes a repeated good run
+    // advance through the backlog like Resume does, instead of
+    // re-checking the same most-voted series every time.
+    const reviewListedIds = await this.readReviewListedIds();
+    const deadIds = await this.readDeadIds();
+    const excludedIds = new Set([...knownIds, ...reviewListedIds, ...deadIds]);
+    const newCandidates = selectGoodRatedCandidates(discovered, excludedIds);
+    const alreadyDispositioned = discovered.filter(
+      (item) =>
+        !knownIds.has(item.id) &&
+        (reviewListedIds.has(item.id) || deadIds.has(item.id)),
+    ).length;
     // Not discovered - newCandidates: the selection re-check can also
     // drop a below-threshold stray, which is not "already known".
     const alreadyKnown = knownIds.size;
@@ -476,7 +529,11 @@ export class ImportService {
       `Found ${discovered.length} good finished series ` +
         `(${endedDiscovered} Ended + ${canceledDiscovered} Canceled) — ` +
         `${alreadyKnown} already in your library, ` +
-        `${newCandidates.length} new to check`,
+        `${newCandidates.length} new to check` +
+        (alreadyDispositioned > 0
+          ? ` (${alreadyDispositioned} already on the review list or ` +
+            'given up after repeated failures — skipped)'
+          : ''),
     );
 
     if (dryRun) {
@@ -1278,7 +1335,10 @@ export class ImportService {
     const knownIds = options.knownPreFiltered
       ? new Set<number>()
       : await this.findKnownIds(uniqueIds);
-    const newIds = uniqueIds.filter((id) => !knownIds.has(id));
+    const deadIds = await this.readDeadIds();
+    const newIds = uniqueIds.filter(
+      (id) => !knownIds.has(id) && !deadIds.has(id),
+    );
     summary.alreadyKnown = uniqueIds.length - newIds.length;
     // Per-run cap (admin Resume): checkpoint order is preserved (a
     // deeper run checkpoints its remainder most-popular-first), and
@@ -1293,15 +1353,16 @@ export class ImportService {
     const deferredIds = [
       ...(maxCandidates ? newIds.slice(maxCandidates) : []),
       ...(options.deferredIds ?? []),
-    ];
+    ].filter((id) => !deadIds.has(id));
 
     const state: ImportRunState = {
       candidateIds,
       checkedIds: new Set<number>(),
       fetchedIds: new Set<number>(),
       deferredIds,
-      // Known ids count as completed so a resume clears them.
-      completedIds: new Set(knownIds),
+      // Known and dead-lettered ids count as completed so a resume
+      // clears them from the checkpoint's remaining list.
+      completedIds: new Set([...knownIds, ...deadIds]),
       failedIds: [],
       retryIds: [],
     };
@@ -1371,9 +1432,10 @@ export class ImportService {
     const knownIds = options.knownPreFiltered
       ? new Set<number>()
       : await this.findKnownIds(unique.map((item) => item.id));
+    const deadIds = await this.readDeadIds();
     const candidateIds = unique
       .map((item) => item.id)
-      .filter((id) => !knownIds.has(id));
+      .filter((id) => !knownIds.has(id) && !deadIds.has(id));
     summary.alreadyKnown = unique.length - candidateIds.length;
 
     if (summary.alreadyKnown > 0 && !options.quiet) {
@@ -1386,8 +1448,8 @@ export class ImportService {
       candidateIds,
       checkedIds: new Set<number>(),
       fetchedIds: new Set<number>(),
-      deferredIds: options.deferredIds ?? [],
-      completedIds: new Set(knownIds),
+      deferredIds: (options.deferredIds ?? []).filter((id) => !deadIds.has(id)),
+      completedIds: new Set([...knownIds, ...deadIds]),
       failedIds: [],
       retryIds: [],
     };
@@ -1517,11 +1579,48 @@ export class ImportService {
     state: ImportRunState,
     options: ImportDiscoveredOptions,
   ): Promise<void> {
-    const remainingIds = [
-      ...state.candidateIds.filter((id) => !state.completedIds.has(id)),
-      ...state.deferredIds,
-    ];
     const failedIds = [...new Set([...state.failedIds, ...state.retryIds])];
+
+    // Bounded retries: count this run's failures against each id's
+    // persisted attempt budget. An id that keeps failing (permanent
+    // detail-fetch error, deterministic upsert failure, a source that
+    // stays down) is dead-lettered at the cap instead of sitting at
+    // the front of every resume forever and blocking the backlog
+    // behind it. Dead ids stay recorded in the checkpoint file so
+    // later sweeps skip them; nothing else is lost — every other
+    // candidate keeps its exact checkpoint place.
+    const existing = await readCheckpoint(this.checkpointPath);
+    const attempts: Record<string, number> = { ...(existing?.attempts ?? {}) };
+    const droppedIds: number[] = [];
+
+    // A TMDB stop error (403 / exhausted 429) is the source refusing
+    // everyone, not this series failing — it must not burn the
+    // series' retry budget.
+    for (const id of summary.stoppedReason ? [] : failedIds) {
+      attempts[String(id)] = (attempts[String(id)] ?? 0) + 1;
+
+      if (attempts[String(id)] >= MAX_IMPORT_ATTEMPTS) {
+        droppedIds.push(id);
+      }
+    }
+
+    if (droppedIds.length > 0) {
+      summary.retryDroppedIds = droppedIds;
+      this.logger.warn(
+        `Giving up on ${droppedIds.length} series after ` +
+          `${MAX_IMPORT_ATTEMPTS} failed attempts (TMDB ids: ` +
+          `${droppedIds.join(', ')}) — saved in the checkpoint's ` +
+          'dead list so later imports skip them',
+      );
+    }
+
+    const dropped = new Set(droppedIds);
+    const remainingIds = [
+      ...state.candidateIds.filter(
+        (id) => !state.completedIds.has(id) && !dropped.has(id),
+      ),
+      ...state.deferredIds.filter((id) => !dropped.has(id)),
+    ];
 
     if (state.deferredIds.length > 0) {
       summary.candidatesThisRun = state.candidateIds.length;
@@ -1542,7 +1641,7 @@ export class ImportService {
     }
 
     try {
-      if (remainingIds.length > 0) {
+      if (remainingIds.length > 0 || droppedIds.length > 0) {
         const checkpoint = await writeCheckpoint(this.checkpointPath, {
           context: options.context ?? 'import',
           reason: summary.paused
@@ -1554,7 +1653,9 @@ export class ImportService {
                   'for the next run'
                 : 'transient failures queued for retry')),
           remainingIds,
-          failedIds,
+          failedIds: failedIds.filter((id) => !dropped.has(id)),
+          attempts,
+          deadIds: droppedIds,
         });
 
         if (checkpoint) {
@@ -1565,6 +1666,7 @@ export class ImportService {
 
       const left = await clearCheckpointIds(this.checkpointPath, [
         ...state.completedIds,
+        ...droppedIds,
       ]);
 
       // The early in-progress checkpoint means the write above merged

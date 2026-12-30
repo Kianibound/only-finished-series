@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import {
@@ -1001,6 +1001,7 @@ describe('ImportService checkpoint and transient failures', () => {
       new ConfigService({
         TMDB_IMPORT_LIMIT: 10,
         IMPORT_CHECKPOINT_PATH: checkpointPath,
+        IMPORT_REVIEW_PATH: join(dirname(checkpointPath), 'import-review.md'),
       }),
       { verify } as unknown as ImportVerificationService,
       {
@@ -1276,6 +1277,96 @@ describe('ImportService checkpoint and transient failures', () => {
     expect(summary.failed).toBe(1);
     expect(summary.failedIds).toEqual([1]);
     expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([1]);
+  });
+
+  it('dead-letters a series after bounded retries and never re-queues it', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    // Series 1 fails permanently (e.g. TMDB detail gone); 2..4 are fine.
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      id === 1
+        ? Promise.reject(new Error('TMDB request failed for /tv/1: 404'))
+        : Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    const first = await service.importByIds([1, 2, 3, 4], {
+      context: 'import:good',
+      maxCandidates: 2,
+    });
+    // Progress despite the failure: 2 imported, 1 saved for retry,
+    // 3 and 4 deferred past the cap.
+    expect(first.imported).toBe(1);
+    expect(first.failed).toBe(1);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([
+      1, 3, 4,
+    ]);
+    expect((await readCheckpoint(checkpointPath))?.attempts).toEqual({
+      '1': 1,
+    });
+
+    const second = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 2,
+    });
+    expect(second.imported).toBe(1);
+    expect((await readCheckpoint(checkpointPath))?.remainingIds).toEqual([
+      1, 4,
+    ]);
+    expect((await readCheckpoint(checkpointPath))?.attempts).toEqual({
+      '1': 2,
+    });
+
+    const third = await service.resumeCheckpoint(undefined, {
+      maxCandidates: 2,
+    });
+    // Third failure exhausts the budget: 1 is dead-lettered, 4 still
+    // imports, and nothing remains to resume.
+    expect(third.imported).toBe(1);
+    expect(third.retryDroppedIds).toEqual([1]);
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.remainingIds).toEqual([]);
+    expect(checkpoint?.deadIds).toEqual([1]);
+
+    // A later run skips the dead-lettered series without fetching it.
+    fetchSeriesDetailsWithCredits.mockClear();
+    const again = await service.importByIds([1], { context: 'import:good' });
+    expect(again.imported).toBe(0);
+    expect(again.failed).toBe(0);
+    expect(fetchSeriesDetailsWithCredits).not.toHaveBeenCalled();
+  });
+
+  it('good sweep skips review-listed series so repeat runs advance', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchGoodFinishedSeries, fetchSeriesDetailsWithCredits } =
+      await makeService(checkpointPath);
+    // Series 61 already has a review entry from an earlier run; it is
+    // not in the DB, so without this skip a fresh sweep would
+    // rediscover it most-voted-first and re-check it every run.
+    await writeFile(
+      join(dirname(checkpointPath), 'import-review.md'),
+      '## Good A (TMDB 61)\n\n<!-- tmdb:61 -->\n',
+      'utf8',
+    );
+    fetchGoodFinishedSeries.mockImplementation((status: number) =>
+      Promise.resolve(
+        status === 3
+          ? [makeDiscoverItem(61, 'Good A'), makeDiscoverItem(62, 'Good B')]
+          : [],
+      ),
+    );
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Good ${id}`)),
+    );
+
+    const summary = await service.runGoodRated({
+      limit: 300,
+      onProgress: () => undefined,
+    });
+
+    expect(summary.newCandidates).toBe(1);
+    expect(summary.imported).toBe(1);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledTimes(1);
+    expect(fetchSeriesDetailsWithCredits).toHaveBeenCalledWith(62);
   });
 
   it('resume with no checkpoint is a no-op summary', async () => {
