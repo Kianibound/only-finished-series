@@ -74,10 +74,16 @@ export function buildSeriesWhere(
     where.firstAirYear = query.year;
   }
 
-  if (query.minRating !== undefined) {
+  if (query.minRating !== undefined || query.aboveRating !== undefined) {
     // Rating filter = worth-watching score (the number cards show),
-    // not the raw TMDB average. Null scores never pass a minimum.
-    where.worthScore = { gte: query.minRating };
+    // not the raw TMDB average. Null scores never pass. minRating is
+    // inclusive (>=, the filter chips); aboveRating is strict (>, the
+    // hero suggestion floor and the home Recently Ended rail), so a
+    // series scoring exactly the threshold never slips through.
+    where.worthScore = {
+      ...(query.minRating !== undefined ? { gte: query.minRating } : {}),
+      ...(query.aboveRating !== undefined ? { gt: query.aboveRating } : {}),
+    };
   }
 
   if (query.minVotes !== undefined || query.maxVotes !== undefined) {
@@ -171,7 +177,11 @@ export function buildSeriesOrderBy(
         { id: 'asc' },
       ];
     case 'newest':
+      // Recently *ended* first: this is a finished-series catalogue,
+      // so the finale year leads; first-air year only breaks ties
+      // (a long run that ended this year beats a new short one).
       return [
+        { lastAirYear: { sort: 'desc', nulls: 'last' } },
         { firstAirYear: { sort: 'desc', nulls: 'last' } },
         { tmdbId: 'desc' },
       ];

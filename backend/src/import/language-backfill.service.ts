@@ -3,6 +3,21 @@ import { PrismaService } from '../database/prisma.service';
 import { TmdbClient } from './tmdb.client';
 
 const BATCH_SIZE = 5;
+/**
+ * Bounded + resumable: one run fills at most DEFAULT_LIMIT series
+ * (oldest first); rows already filled are excluded by the null
+ * filter, so re-running simply continues where the last run
+ * stopped. The summary reports how many are still missing.
+ */
+export const ORIGIN_BACKFILL_DEFAULT_LIMIT = 300;
+export const ORIGIN_BACKFILL_MAX_LIMIT = 1000;
+
+export function clampOriginBackfillLimit(limit?: number): number {
+  if (!limit || !Number.isFinite(limit) || limit <= 0) {
+    return ORIGIN_BACKFILL_DEFAULT_LIMIT;
+  }
+  return Math.min(Math.floor(limit), ORIGIN_BACKFILL_MAX_LIMIT);
+}
 const BATCH_DELAY_MS = 500;
 
 function delay(ms: number): Promise<void> {
@@ -20,21 +35,22 @@ export class LanguageBackfillService {
     private readonly tmdbClient: TmdbClient,
   ) {}
 
-  async backfill(): Promise<{
+  async backfill(limit?: number): Promise<{
     processed: number;
     updated: number;
     skipped: number;
     failed: number;
+    /** Series still missing this field after the run. */
+    remaining: number;
   }> {
+    const take = clampOriginBackfillLimit(limit);
     const series = await this.prisma.series.findMany({
-      where: { genres: { some: { slug: 'animation' } } },
-      select: {
-        id: true,
-        tmdbId: true,
-      },
-      orderBy: {
-        id: 'asc',
-      },
+      // Every series missing a language (the detail page shows it
+      // for all series now, not only animation).
+      where: { originalLanguage: null },
+      select: { id: true, tmdbId: true },
+      orderBy: { id: 'asc' },
+      take,
     });
 
     const summary = {
@@ -42,6 +58,7 @@ export class LanguageBackfillService {
       updated: 0,
       skipped: 0,
       failed: 0,
+      remaining: 0,
     };
 
     for (let offset = 0; offset < series.length; offset += BATCH_SIZE) {
@@ -81,6 +98,9 @@ export class LanguageBackfillService {
       }
     }
 
+    summary.remaining = await this.prisma.series.count({
+      where: { originalLanguage: null },
+    });
     this.logger.log(`Language backfill complete: ${JSON.stringify(summary)}`);
 
     return summary;

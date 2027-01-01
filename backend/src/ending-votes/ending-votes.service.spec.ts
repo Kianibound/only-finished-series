@@ -56,6 +56,46 @@ describe('EndingVotesService', () => {
     });
   });
 
+  it('save-then-read: the first vote is counted immediately', async () => {
+    // Regression (2027-01-01): saving showed success but the count
+    // still read as nobody having voted. The write path must be
+    // visible to the very next summary read, starting from zero.
+    watchedFindUnique.mockResolvedValue({ id: 1 });
+    const stored = new Map<string, typeof answers>();
+    voteUpsert.mockImplementation(
+      (args: {
+        where: { userId_seriesId: { userId: number; seriesId: number } };
+        create: typeof answers;
+        update: typeof answers;
+      }) => {
+        const key = `${args.where.userId_seriesId.userId}:${args.where.userId_seriesId.seriesId}`;
+        stored.set(key, stored.has(key) ? args.update : args.create);
+        return Promise.resolve({ id: 5 });
+      },
+    );
+    voteGroupBy.mockImplementation(() =>
+      Promise.resolve(
+        [...stored.values()].map((vote) => ({
+          ...vote,
+          _count: { _all: 1 },
+        })),
+      ),
+    );
+
+    await expect(service.summary(1396)).resolves.toMatchObject({ count: 0 });
+    const saved = await service.save(7, 1396, { ...answers });
+    expect(saved.count).toBe(1);
+    await expect(service.summary(1396)).resolves.toMatchObject({ count: 1 });
+
+    // Changing the vote keeps the count at one, never double-counts.
+    const changed = await service.save(7, 1396, {
+      ending: 'OPEN',
+      satisfaction: 'MIXED',
+      worthIt: 'MAYBE',
+    });
+    expect(changed.count).toBe(1);
+  });
+
   it('edits the existing vote on a second save (upsert, one per user)', async () => {
     watchedFindUnique.mockResolvedValue({ id: 1 });
     voteUpsert.mockResolvedValue({ id: 5 });

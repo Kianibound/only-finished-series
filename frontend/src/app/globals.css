@@ -490,32 +490,10 @@ button > svg {
     opacity 0.3s ease;
 }
 
-/* Hover genre chips: the poster blurs by a whisper (1px) so the
-   bigger chips read clearly; the artwork stays recognizable. Only
-   on hover-capable pointers or keyboard focus inside the card, and
-   only when the card actually has genres to show. */
-.genre-blur-img {
-  transition:
-    filter 0.45s var(--ease-soft),
-    opacity 0.3s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .group.has-genres:hover .genre-blur-img {
-    filter: blur(1px);
-  }
-}
-
-.group.has-genres:focus-within .genre-blur-img {
-  filter: blur(1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .genre-blur-img,
-  .v1-card .v1-poster-img {
-    transition: none;
-  }
-}
+/* Hover genre chips sit on the untouched poster (2027-01-01: the
+   1px poster blur was removed — it made artwork look damaged).
+   Readability comes from the chips themselves: dark glass fill,
+   white border, backdrop blur inside the chip only. */
 
 .v1-poster::after {
   content: '';
@@ -1016,7 +994,7 @@ button > svg {
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: 7px;
+  bottom: 2px;
   height: 1.5px;
   background: #b8cdc2;
   transform: scaleX(0);

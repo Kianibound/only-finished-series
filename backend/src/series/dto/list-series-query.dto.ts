@@ -103,6 +103,14 @@ export class ListSeriesQueryDto {
   @Max(10)
   minRating?: number;
 
+  /** Strict worthScore floor: score must be above this, not equal. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  aboveRating?: number;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

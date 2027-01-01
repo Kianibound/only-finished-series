@@ -128,6 +128,8 @@ describe('SeriesService', () => {
       voteAverage: 8.9,
       voteCount: 14000,
       worthScore: 9.3,
+      originCountry: 'US',
+      originalLanguage: 'en',
       episodeRatings: [
         { seasonNumber: 1, episodeNumber: 1, rating: 8.1, votes: 1000 },
       ],
@@ -220,6 +222,8 @@ describe('SeriesService', () => {
     expect(findUnique).toHaveBeenCalledWith({
       where: { tmdbId: 1396 },
       select: expect.objectContaining({
+        originCountry: true,
+        originalLanguage: true,
         genres: expect.any(Object),
         networks: expect.any(Object),
         seasons: expect.any(Object),
@@ -297,6 +301,19 @@ describe('SeriesService', () => {
       }),
     );
     expect(result).toMatchObject({ tmdbId: 1396 });
+    random.mockRestore();
+  });
+
+  it('hero suggestion floor is strict: worthScore above 7.5 only', async () => {
+    count.mockResolvedValue(3);
+    findFirst.mockResolvedValue({ tmdbId: 1, title: 'Good One' });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    await service.findRandom({ aboveRating: 7.5 });
+
+    expect(count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ worthScore: { gt: 7.5 } }),
+    });
     random.mockRestore();
   });
 

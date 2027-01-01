@@ -19,6 +19,8 @@ interface SeriesLinkCardProps {
   showBookmark?: boolean;
   /** First-screen cards: load the poster eagerly instead of lazy. */
   eager?: boolean;
+  /** Medium horizontal card (time planner); see PosterCard. */
+  layout?: 'normal' | 'medium';
 }
 
 export function SeriesLinkCard({
@@ -26,6 +28,7 @@ export function SeriesLinkCard({
   className = '',
   showBookmark = true,
   eager = false,
+  layout = 'normal',
 }: SeriesLinkCardProps) {
   const router = useRouter();
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -69,7 +72,12 @@ export function SeriesLinkCard({
       {...seriesArtworkPreloadProps(series)}
       className={`block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${className}`}
     >
-      <PosterCard series={series} showBookmark={showBookmark} eager={eager} />
+      <PosterCard
+        series={series}
+        showBookmark={showBookmark}
+        eager={eager}
+        layout={layout}
+      />
     </Link>
   );
 }

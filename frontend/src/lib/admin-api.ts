@@ -97,6 +97,8 @@ export interface ImportJobState {
   /** Gave up after repeated failures; later imports skip them. */
   retryDropped: number;
   remaining: number;
+  /** Finale window covered by a deeper run, when known. */
+  windowLabel?: string | null;
   stoppedReason: string | null;
   startedAt: string;
   finishedAt: string | null;

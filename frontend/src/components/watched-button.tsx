@@ -471,7 +471,7 @@ export function WatchedButton({
       {choiceOpen && isClient
         ? createPortal(
             <div
-              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
               onClick={(event) => {
                 stop(event);
                 setChoiceOpen(false);
@@ -481,7 +481,7 @@ export function WatchedButton({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Mark as watched"
-                className="modal-panel modal-in w-full max-w-[560px] p-6"
+                className="modal-panel modal-in max-h-[calc(100dvh-2rem)] w-full max-w-[560px] overflow-y-auto p-5 sm:p-6"
                 onClick={(event) => event.stopPropagation()}
               >
                 <h3 className="text-xl font-extrabold tracking-tight text-zinc-100">
@@ -513,12 +513,12 @@ export function WatchedButton({
                       }}
                       className={`flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200 ease-out hover:-translate-y-0.5 ${
                         choice === value
-                          ? 'border-emerald-300 bg-emerald-300/15'
+                          ? 'border-emerald-300 bg-emerald-300/[0.12] ring-1 ring-emerald-300/50'
                           : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
                       }`}
                     >
                       <EyeIcon active={choice === value} large />
-                      <span>
+                      <span className="min-w-0 flex-1">
                         <b className="block text-[15px] text-zinc-100">
                           {title}
                         </b>
@@ -526,6 +526,14 @@ export function WatchedButton({
                           {hint}
                         </span>
                       </span>
+                      {choice === value ? (
+                        <span
+                          aria-hidden="true"
+                          className="flex h-6 w-6 flex-none items-center justify-center rounded-full border border-emerald-300 text-sm font-bold text-emerald-200"
+                        >
+                          ✓
+                        </span>
+                      ) : null}
                     </button>
                   ))}
                 </div>

@@ -202,7 +202,14 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
             Every show here has ended. No waiting for a next season, no
             cancelled-on-a-cliffhanger surprises.
           </p>
-          <RandomSeriesButton genre={genre} type={type} minRating={minRating} />
+          {/* Hero suggestion is always a strong pick: worthScore
+              strictly above 7.5, on top of any active filters. */}
+          <RandomSeriesButton
+            genre={genre}
+            type={type}
+            minRating={minRating}
+            aboveRating={7.5}
+          />
         </div>
       </div>
 

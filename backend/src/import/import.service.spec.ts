@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
 import {
+  deeperSearchWindow,
   ImportService,
   weeklyCheckSinceDate,
   weeklyCheckWindows,
@@ -682,6 +683,8 @@ describe('ImportService weekly check', () => {
       newCandidates: 2,
       mappingSkipped: 0,
       reviewListed: 0,
+      windowSince: expect.any(String),
+      windowUntil: expect.any(String),
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(2);
   });
@@ -708,6 +711,8 @@ describe('ImportService weekly check', () => {
       ],
       mappingSkipped: 0,
       reviewListed: 0,
+      windowSince: expect.any(String),
+      windowUntil: expect.any(String),
     });
   });
 
@@ -798,6 +803,8 @@ describe('ImportService weekly check', () => {
       newCandidates: 3,
       mappingSkipped: 0,
       reviewListed: 1,
+      windowSince: expect.any(String),
+      windowUntil: expect.any(String),
     });
     expect(seriesUpsert).toHaveBeenCalledTimes(2);
     expect(seriesUpsert.mock.calls[0]?.[0]).toMatchObject({
@@ -1198,6 +1205,93 @@ describe('ImportService checkpoint and transient failures', () => {
     });
     expect(third.imported).toBe(1);
     expect(await readCheckpoint(checkpointPath)).toBeNull();
+  });
+
+  it('deeper search rotates backwards 180 days per run and wraps at 1950', async () => {
+    // Pure window math first: fresh, mid-rotation, floor, bad cursor.
+    const now = new Date('2027-01-01T12:00:00Z');
+    expect(deeperSearchWindow(null, now)).toEqual({
+      since: '2026-07-05',
+      until: '2027-01-01',
+      nextUntil: '2026-07-05',
+    });
+    expect(deeperSearchWindow('2026-07-05', now)).toEqual({
+      since: '2026-01-06',
+      until: '2026-07-05',
+      nextUntil: '2026-01-06',
+    });
+    expect(deeperSearchWindow('1950-03-01', now)).toEqual({
+      since: '1950-01-01',
+      until: '1950-03-01',
+      nextUntil: null,
+    });
+    expect(deeperSearchWindow('2999-01-01', now).until).toBe('2027-01-01');
+
+    // Integration: two runs discover adjacent windows, cursor saved.
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchRecentlyEndedSeries } =
+      await makeService(checkpointPath);
+
+    const first = await service.runWeeklyCheck({
+      deeperSlice: true,
+      maxCandidates: 300,
+      onProgress: () => undefined,
+    });
+    const firstUntil = first.windowUntil as string;
+    expect(first.windowSince).toBeTruthy();
+    expect((await readCheckpoint(checkpointPath))?.deeperNextUntil).toBe(
+      first.windowSince,
+    );
+    const firstWindows = fetchRecentlyEndedSeries.mock.calls.map(
+      (call) => call[1] as string,
+    );
+    expect(firstWindows[firstWindows.length - 1]).toBe(firstUntil);
+
+    fetchRecentlyEndedSeries.mockClear();
+    const second = await service.runWeeklyCheck({
+      deeperSlice: true,
+      maxCandidates: 300,
+      onProgress: () => undefined,
+    });
+    // Second run ends exactly where the first began: no gap, no
+    // re-scan of the same 180 days.
+    expect(second.windowUntil).toBe(first.windowSince);
+    expect(second.windowSince).not.toBe(first.windowSince);
+    expect((await readCheckpoint(checkpointPath))?.deeperNextUntil).toBe(
+      second.windowSince,
+    );
+  });
+
+  it('pausing deeper during finding does not advance the cursor', async () => {
+    const checkpointPath = await tempCheckpointPath();
+    const { service, fetchRecentlyEndedSeries } =
+      await makeService(checkpointPath);
+    let pause = false;
+    fetchRecentlyEndedSeries.mockImplementation(
+      (
+        _since: string,
+        _until: string,
+        _limit: number,
+        onPage?: (items: TmdbDiscoverItem[]) => void,
+      ) => {
+        pause = true;
+        onPage?.([makeDiscoverItem(7, 'Show 7')]);
+        return Promise.resolve([]);
+      },
+    );
+
+    const summary = await service.runWeeklyCheck({
+      deeperSlice: true,
+      maxCandidates: 300,
+      shouldPause: () => pause,
+      onProgress: () => undefined,
+    });
+
+    expect(summary.paused).toBe(true);
+    const checkpoint = await readCheckpoint(checkpointPath);
+    expect(checkpoint?.remainingIds).toEqual([7]);
+    // Same window next time: nothing was skipped by the pause.
+    expect(checkpoint?.deeperNextUntil ?? null).toBeNull();
   });
 
   it('pauses during finding and checkpoints what discovery found so far', async () => {

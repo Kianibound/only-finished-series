@@ -12,7 +12,11 @@ async function main(): Promise<void> {
 
   try {
     const service = app.get(LanguageBackfillService);
-    const summary = await service.backfill();
+    const limitArg = process.argv.find((arg) => arg.startsWith('--limit='));
+    const limit = limitArg
+      ? Number(limitArg.slice('--limit='.length))
+      : undefined;
+    const summary = await service.backfill(limit);
     logger.log(`Language backfill finished: ${JSON.stringify(summary)}`);
   } finally {
     await app.close();

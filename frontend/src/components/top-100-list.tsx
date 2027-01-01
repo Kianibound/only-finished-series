@@ -57,7 +57,7 @@ function sourceLabel(item: TopRankedSeriesItem): string {
 
 /**
  * One ranked card: poster at the normal rail-card width (216px
- * desktop, 150px mobile) with the hover genre chips and whisper blur
+ * desktop, 150px mobile) with the hover genre chips
  * of every other card, beside an info column carrying the rank
  * badge, score with the bookmark/watched actions beside it (inline
  * variants of the shared buttons — clearly visible off the poster,
@@ -88,7 +88,6 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
     .filter(Boolean)
     .join(' · ');
   const topThree = item.rank <= 3;
-  const hasGenres = item.genres.length > 0;
   // Defensive trim: a stale cached payload without the field, or a
   // series with no overview, renders no empty gap.
   const overview = item.overview?.trim() ?? '';
@@ -100,7 +99,7 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
           topThree
             ? 'border-emerald-300/30 hover:border-emerald-300/50'
             : 'border-white/[0.07]'
-        }${hasGenres ? ' has-genres' : ''}`}
+        }`}
       >
         <div className="v1-poster relative aspect-[2/3] w-[150px] shrink-0 overflow-hidden bg-zinc-900 sm:w-[216px]">
           {posterUrl ? (
@@ -108,7 +107,7 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
               src={posterUrl}
               alt={`${item.title} poster`}
               sizes="(max-width: 640px) 150px, 216px"
-              className="v1-poster-img genre-blur-img object-cover"
+              className="v1-poster-img object-cover"
               fallback={
                 <MutedText
                   size="xs"

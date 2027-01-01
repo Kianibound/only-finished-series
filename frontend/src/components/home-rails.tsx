@@ -62,7 +62,9 @@ export function HomeRails({ toneOffset = 0 }: HomeRailsProps) {
         const results = await Promise.all(
           categories.map(async (category) => {
             const result = await fetchSeries({
-              ...category.params,
+              // Rail-only params when set (Recently Ended > 7);
+              // the More page always uses category.params in full.
+              ...(category.homeParams ?? category.params),
               page: 1,
               limit: RAIL_LIMIT,
             });

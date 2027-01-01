@@ -77,6 +77,28 @@ const WEEKLY_CHECK_DISCOVER_LIMIT = 1000;
  * 1000 most popular finales.
  */
 const WEEKLY_CHECK_CHUNK_DAYS = 31;
+/**
+ * Deeper search rotation (2027-01-01 decision). The old Deeper button
+ * re-scanned only the last 180 days, so a good series that ended
+ * earlier and was never imported stayed missed forever. A single
+ * full-history discovery would mean ~75 years x 12 chunks x 2
+ * statuses of paced TMDB pages in one run — hours of finding, huge
+ * rate-limit pressure, and a pause would restart discovery from
+ * scratch. Instead each Deeper run covers ONE 180-day finale window
+ * (the same bounded TMDB load as before), then a saved cursor moves
+ * the window 180 days older: run 1 = last 6 months, run 2 = the 6
+ * months before that, and so on down to DEEPER_SEARCH_FLOOR, where
+ * it wraps back to today (known ids are skipped before any detail
+ * fetch, so a fresh rotation is cheap). Candidates past the 300/run
+ * cap stay checkpointed for Resume exactly as before, and the
+ * cursor only advances after discovery for the window completes —
+ * pausing or a TMDB stop during finding re-runs the same window.
+ * The separate good sweep (7+, any age) still covers old *good*
+ * series in one threshold pass; this rotation covers everything
+ * else, at any rating, over repeated runs.
+ */
+export const DEEPER_SEARCH_SLICE_DAYS = 180;
+export const DEEPER_SEARCH_FLOOR = '1950-01-01';
 const KNOWN_ID_CHUNK_SIZE = 500;
 /**
  * Per-series deadlines. Every external request already has its own
@@ -179,23 +201,73 @@ export function weeklyCheckWindows(
   sinceDays: number,
   now: Date = new Date(),
 ): Array<{ since: string; until: string }> {
-  const windows: Array<{ since: string; until: string }> = [];
-  let remaining = sinceDays;
-  let until = new Date(now);
+  const until = now.toISOString().slice(0, 10);
+  return windowsBetween(weeklyCheckSinceDate(sinceDays, now), until);
+}
 
-  while (remaining > 0) {
-    const chunkDays = Math.min(remaining, WEEKLY_CHECK_CHUNK_DAYS);
-    const since = new Date(until);
-    since.setUTCDate(since.getUTCDate() - chunkDays);
+/**
+ * Split an explicit [since, until] finale window into <=31-day
+ * sub-windows, oldest first (same per-chunk discover-cap reasoning
+ * as weeklyCheckWindows). Pure for testability.
+ */
+export function windowsBetween(
+  since: string,
+  until: string,
+): Array<{ since: string; until: string }> {
+  const windows: Array<{ since: string; until: string }> = [];
+  let cursor = new Date(`${until}T00:00:00Z`);
+  const floor = new Date(`${since}T00:00:00Z`);
+
+  while (cursor > floor) {
+    const chunkStart = new Date(cursor);
+    chunkStart.setUTCDate(chunkStart.getUTCDate() - WEEKLY_CHECK_CHUNK_DAYS);
+    const start = chunkStart < floor ? floor : chunkStart;
     windows.unshift({
-      since: since.toISOString().slice(0, 10),
-      until: until.toISOString().slice(0, 10),
+      since: start.toISOString().slice(0, 10),
+      until: cursor.toISOString().slice(0, 10),
     });
-    until = since;
-    remaining -= chunkDays;
+    cursor = start;
   }
 
   return windows;
+}
+
+export interface DeeperSearchWindow {
+  since: string;
+  until: string;
+  /** Cursor to save once discovery completes; null = wrap to today. */
+  nextUntil: string | null;
+}
+
+/**
+ * The deeper-search window for one run, from the saved cursor
+ * (`deeperNextUntil`, null = first run / fresh rotation). Each run
+ * covers DEEPER_SEARCH_SLICE_DAYS ending at the cursor; the next
+ * cursor is this window's start, or null (wrap to today) once the
+ * floor is reached. A cursor in the future or before the floor is
+ * treated as a fresh rotation, never a broken window. Pure.
+ */
+export function deeperSearchWindow(
+  cursor: string | null | undefined,
+  now: Date = new Date(),
+): DeeperSearchWindow {
+  const today = now.toISOString().slice(0, 10);
+  const until =
+    cursor && cursor <= today && cursor > DEEPER_SEARCH_FLOOR ? cursor : today;
+  const start = new Date(`${until}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - DEEPER_SEARCH_SLICE_DAYS);
+  const since =
+    start.toISOString().slice(0, 10) < DEEPER_SEARCH_FLOOR
+      ? DEEPER_SEARCH_FLOOR
+      : start.toISOString().slice(0, 10);
+
+  return {
+    since,
+    until,
+    // Reaching the floor wraps the next run back to the most recent
+    // window; anything else continues one slice older.
+    nextUntil: since <= DEEPER_SEARCH_FLOOR ? null : since,
+  };
 }
 
 @Injectable()
@@ -849,7 +921,16 @@ export class ImportService {
     options: WeeklyCheckOptions = {},
   ): Promise<WeeklyCheckSummary> {
     const sinceDays = this.getWeeklyCheckWindowDays(options.sinceDays);
-    const since = weeklyCheckSinceDate(sinceDays);
+    // Deeper rotation: the window comes from the saved cursor, not
+    // from today (see DEEPER_SEARCH_SLICE_DAYS). The cursor advances
+    // only after discovery for this window completes, below.
+    const deeperWindow = options.deeperSlice
+      ? deeperSearchWindow(
+          (await readCheckpoint(this.checkpointPath))?.deeperNextUntil,
+        )
+      : null;
+    const since = deeperWindow?.since ?? weeklyCheckSinceDate(sinceDays);
+    const until = deeperWindow?.until ?? new Date().toISOString().slice(0, 10);
     const dryRun = options.dryRun ?? false;
     // Admin-modal runs report snapshots and must not write the CLI's
     // pretty terminal output into the API server's stdout.
@@ -944,7 +1025,7 @@ export class ImportService {
     };
 
     try {
-      for (const window of weeklyCheckWindows(sinceDays)) {
+      for (const window of windowsBetween(since, until)) {
         throwIfPaused(options);
         const ended = await this.tmdbClient.fetchRecentlyEndedSeries(
           window.since,
@@ -1045,6 +1126,8 @@ export class ImportService {
         newCandidates: remainingIds.length,
         mappingSkipped: 0,
         reviewListed: 0,
+        windowSince: since,
+        windowUntil: until,
         ...(paused
           ? {
               paused: true,
@@ -1059,6 +1142,20 @@ export class ImportService {
             }
           : {}),
       };
+    }
+
+    // Discovery for this window completed: advance the deeper
+    // rotation cursor now. Candidates are checkpointed by the
+    // pipeline below (cap/pause/failures), so moving the cursor
+    // before checking loses nothing — Resume owns the backlog.
+    // A dry run never advances it.
+    if (deeperWindow && !dryRun) {
+      await writeCheckpoint(this.checkpointPath, {
+        context: 'deeper',
+        reason: `deeper search covered finales ${since} to ${until}`,
+        remainingIds: [],
+        deeperNextUntil: deeperWindow.nextUntil,
+      });
     }
 
     const discovered = [...byId.values()];
@@ -1110,6 +1207,8 @@ export class ImportService {
         importedSeries: [],
         alreadyKnown,
         newCandidates: newCandidates.length,
+        windowSince: since,
+        windowUntil: until,
         wouldCheck,
         mappingSkipped: 0,
         reviewListed: 0,
@@ -1165,6 +1264,8 @@ export class ImportService {
       discovered: discovered.length,
       alreadyKnown,
       newCandidates: newCandidates.length,
+      windowSince: since,
+      windowUntil: until,
       // Stage split, counted directly in importDetails: mapping failures
       // never reach verification, verification failures go to the review
       // list. Exact even when an upsert fails (that lands in `failed`).

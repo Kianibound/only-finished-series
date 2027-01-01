@@ -28,11 +28,14 @@ import type {
  *
  * Job kinds:
  * - `weekly`: the normal 14-day newly-finished check.
- * - `deeper`: a bounded deeper search — the same weekly pipeline with a
- *   180-day window. Discovery already chunks windows over 31 days into
- *   sub-windows (per-chunk discover cap) and known ids are skipped
- *   before any detail fetch, so this safely catches finales missed in
- *   roughly the last six months without re-checking the library.
+ * - `deeper`: a bounded deeper search — the same weekly pipeline over
+ *   one 180-day finale window, rotating backwards through history
+ *   (first run: last 6 months, next run: the 6 months before that,
+ *   down to 1950, then wrapping to today; cursor in the checkpoint
+ *   file). Discovery chunks windows into 31-day sub-windows
+ *   (per-chunk discover cap) and known ids are skipped before any
+ *   detail fetch, so old missed finales are eventually covered
+ *   without one huge full-history run. See import.service.
  * - `resume`: process exactly the checkpoint's remaining ids.
  * - `good`: the good-finished sweep (import:good) — every Ended and
  *   Canceled series rated 7+ with 100+ TMDB votes, most-voted first.
@@ -95,6 +98,8 @@ export interface ImportJobState {
   /** Gave up after repeated failures; later imports skip them. */
   retryDropped: number;
   remaining: number;
+  /** Finale window covered, e.g. '2026-07-05 to 2027-01-01' (deeper). */
+  windowLabel: string | null;
   stoppedReason: string | null;
   startedAt: string;
   finishedAt: string | null;
@@ -211,6 +216,7 @@ export class ImportJobService implements OnModuleInit {
       retryQueued: 0,
       retryDropped: 0,
       remaining: 0,
+      windowLabel: null,
       stoppedReason: null,
       startedAt: new Date().toISOString(),
       finishedAt: null,
@@ -277,6 +283,7 @@ export class ImportJobService implements OnModuleInit {
             : await this.importService.runWeeklyCheck({
                 sinceDays:
                   job.kind === 'deeper' ? DEEPER_JOB_DAYS : WEEKLY_JOB_DAYS,
+                deeperSlice: job.kind === 'deeper',
                 onProgress,
                 shouldPause,
                 maxCandidates: MAX_CANDIDATES_PER_RUN,
@@ -384,6 +391,11 @@ export class ImportJobService implements OnModuleInit {
         .size - job.retryDropped,
     );
     job.remaining = remaining;
+    const weekly = summary as WeeklyCheckSummary;
+    job.windowLabel =
+      weekly.windowSince && weekly.windowUntil
+        ? `${weekly.windowSince} to ${weekly.windowUntil}`
+        : job.windowLabel;
 
     if (summary.paused) {
       job.status = 'paused';
@@ -435,6 +447,7 @@ export class ImportJobService implements OnModuleInit {
       parsed.retryQueued ??= 0;
       parsed.retryDropped ??= 0;
       parsed.newCandidates ??= 0;
+      parsed.windowLabel ??= null;
       parsed.pauseRequested = false;
       this.job = parsed;
 

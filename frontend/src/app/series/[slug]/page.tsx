@@ -47,6 +47,25 @@ interface SeriesDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
+/**
+ * Full readable name for an ISO country/language code ('KR' ->
+ * 'South Korea', 'ko' -> 'Korean') via Intl.DisplayNames; falls
+ * back to the code itself when the runtime cannot name it, and to
+ * an honest 'Unknown' when the catalogue has no value yet.
+ */
+function originName(code: string | null, type: 'region' | 'language'): string {
+  if (!code) {
+    return 'Unknown';
+  }
+  try {
+    return (
+      new Intl.DisplayNames(['en'], { type }).of(code.toUpperCase()) ?? code
+    );
+  } catch {
+    return code;
+  }
+}
+
 function yearRange(series: SeriesDetail): string {
   if (series.firstAirYear && series.lastAirYear) {
     return `${series.firstAirYear}\u2013${series.lastAirYear}`;
@@ -207,6 +226,16 @@ export default async function SeriesDetailPage({
     {
       label: 'Networks',
       value: <DetailNetworks networks={series.networks} />,
+    },
+    // Country and language get their own labelled facts — never
+    // mixed into one line, so each stays readable on its own.
+    {
+      label: 'Country',
+      value: originName(series.originCountry, 'region'),
+    },
+    {
+      label: 'Language',
+      value: originName(series.originalLanguage, 'language'),
     },
   ];
 
@@ -369,7 +398,7 @@ export default async function SeriesDetailPage({
                 hasEpisodeChart={(series.episodeRatings?.length ?? 0) > 0}
               />
 
-              <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                 {facts.map((fact) => (
                   <div
                     key={fact.label}
@@ -378,7 +407,7 @@ export default async function SeriesDetailPage({
                     <dt className="mb-[5px] text-[12.5px] font-bold uppercase tracking-[0.045em] text-zinc-400">
                       {fact.label}
                     </dt>
-                    <dd className="text-[22px] font-bold leading-[1.15] tracking-[-0.015em]">
+                    <dd className="break-words text-[20px] font-bold leading-[1.2] tracking-[-0.015em]">
                       {fact.value}
                     </dd>
                   </div>

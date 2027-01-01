@@ -97,6 +97,41 @@ describe('import checkpoint', () => {
     expect((await readCheckpoint(path))?.deadIds).toEqual([1]);
   });
 
+  it('keeps the deeper-search cursor with nothing remaining, clears on wrap', async () => {
+    const path = await tempCheckpointPath();
+
+    await writeCheckpoint(path, {
+      context: 'deeper',
+      reason: 'covered a window',
+      remainingIds: [],
+      deeperNextUntil: '2026-07-05',
+    });
+    expect((await readCheckpoint(path))?.deeperNextUntil).toBe('2026-07-05');
+    expect((await readCheckpoint(path))?.remainingIds).toEqual([]);
+
+    // A later checkpoint write without a cursor keeps the rotation.
+    await writeCheckpoint(path, {
+      context: 'weekly',
+      reason: 'backlog',
+      remainingIds: [9],
+    });
+    expect((await readCheckpoint(path))?.deeperNextUntil).toBe('2026-07-05');
+
+    // Clearing the backlog keeps the file for the cursor alone.
+    const left = await clearCheckpointIds(path, [9]);
+    expect(left?.remainingIds).toEqual([]);
+    expect(left?.deeperNextUntil).toBe('2026-07-05');
+
+    // Wrap: explicitly clearing the cursor removes it from disk.
+    await writeCheckpoint(path, {
+      context: 'deeper',
+      reason: 'reached 1950, wrap to today',
+      remainingIds: [],
+      deeperNextUntil: null,
+    });
+    expect(await readCheckpoint(path)).toBeNull();
+  });
+
   it('is a no-op when disabled or empty', async () => {
     expect(
       await writeCheckpoint(null, {

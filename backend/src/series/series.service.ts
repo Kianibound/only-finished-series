@@ -118,6 +118,8 @@ const SERIES_DETAIL_SELECT = {
   voteAverage: true,
   voteCount: true,
   worthScore: true,
+  originCountry: true,
+  originalLanguage: true,
   posterPath: true,
   backdropPath: true,
   genres: {
@@ -238,6 +240,7 @@ export class SeriesService {
       genre: query.genre ? [query.genre] : undefined,
       type: query.type,
       minRating: query.minRating,
+      aboveRating: query.aboveRating,
     });
 
     const total = await this.prisma.series.count({ where });
@@ -275,11 +278,14 @@ export class SeriesService {
     const { id, trailerSite, trailerKey, hidden, ...detail } = series;
     void hidden;
 
-    // No server-side detail cache exists, so both summaries are
-    // computed fresh per request: qualityJourney from the
-    // episodeRatings already loaded above, endingVotes from one
-    // indexed groupBy. A vote PUT is therefore visible on the next
-    // detail load, never stale.
+    // Both summaries are computed fresh per request here:
+    // qualityJourney from the episodeRatings already loaded above,
+    // endingVotes from one indexed groupBy. NOTE: the frontend
+    // caches this whole payload for hours ('use cache' in
+    // series-detail-data.ts), so the ending-vote count in it can be
+    // stale on the page — the strip therefore refetches the summary
+    // endpoint on mount and after every save instead of trusting
+    // this copy (the 2027-01-01 "vote saved but nobody voted" bug).
     return {
       ...detail,
       credits: sortCredits(series.credits),

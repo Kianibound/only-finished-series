@@ -160,14 +160,14 @@ describe('ImportJobService', () => {
     expect(job?.finishedAt).not.toBeNull();
   });
 
-  it('deeper search is the same pipeline with a 180-day window', async () => {
+  it('deeper search rotates 180-day windows through history', async () => {
     const service = makeService();
 
     await service.start('deeper');
     await service.whenIdle();
 
     expect(runWeeklyCheck).toHaveBeenCalledWith(
-      expect.objectContaining({ sinceDays: 180 }),
+      expect.objectContaining({ sinceDays: 180, deeperSlice: true }),
     );
     expect((await service.getStatus()).job?.kind).toBe('deeper');
   });

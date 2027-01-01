@@ -39,6 +39,15 @@ export interface ImportCheckpoint {
    * rediscovering and re-failing them on every run.
    */
   deadIds: number[];
+  /**
+   * Deeper-search rotation cursor: the next Deeper run discovers the
+   * 180-day finale window ending on this date (YYYY-MM-DD), then the
+   * cursor moves 180 days older. Null/absent = start from today.
+   * Kept in this file (even with nothing remaining) so the rotation
+   * survives restarts and completed backlogs; deleting the file
+   * resets the rotation to the most recent window.
+   */
+  deeperNextUntil?: string | null;
 }
 
 /** Failures allowed per series before it is dead-lettered. */
@@ -102,6 +111,11 @@ export async function readCheckpoint(
       failedIds: uniqueIds(parsed.failedIds),
       attempts,
       deadIds: Array.isArray(parsed.deadIds) ? uniqueIds(parsed.deadIds) : [],
+      deeperNextUntil:
+        typeof parsed.deeperNextUntil === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(parsed.deeperNextUntil)
+          ? parsed.deeperNextUntil
+          : null,
     };
   } catch {
     return null;
@@ -123,6 +137,8 @@ export async function writeCheckpoint(
     failedIds?: number[];
     attempts?: Record<string, number>;
     deadIds?: number[];
+    /** Advance/keep the deeper-search rotation cursor (see above). */
+    deeperNextUntil?: string | null;
   },
 ): Promise<ImportCheckpoint | null> {
   if (!path) {
@@ -149,7 +165,18 @@ export async function writeCheckpoint(
     attempts[key] = Math.max(attempts[key] ?? 0, value);
   }
 
-  if (remainingIds.length === 0 && deadIds.length === 0) {
+  const deeperNextUntil =
+    input.deeperNextUntil !== undefined
+      ? input.deeperNextUntil
+      : (existing?.deeperNextUntil ?? null);
+
+  if (remainingIds.length === 0 && deadIds.length === 0 && !deeperNextUntil) {
+    // Explicitly clearing the cursor (deeper rotation wrapped back
+    // to today) must remove the old cursor from disk, or the next
+    // run would repeat the oldest window forever.
+    if (input.deeperNextUntil === null && existing?.deeperNextUntil) {
+      await rm(path, { force: true });
+    }
     return null;
   }
 
@@ -164,6 +191,7 @@ export async function writeCheckpoint(
     failedIds,
     attempts,
     deadIds,
+    deeperNextUntil,
   };
 
   await mkdir(dirname(path), { recursive: true });
@@ -193,9 +221,14 @@ export async function clearCheckpointIds(
   const processed = new Set(processedIds);
   const remainingIds = existing.remainingIds.filter((id) => !processed.has(id));
 
-  // The file survives while dead-lettered ids remain: deleting it
-  // would let the next sweep rediscover and re-fail them.
-  if (remainingIds.length === 0 && existing.deadIds.length === 0) {
+  // The file survives while dead-lettered ids or a deeper-search
+  // cursor remain: deleting it would let the next sweep rediscover
+  // and re-fail dead ids, and would reset the deeper rotation.
+  if (
+    remainingIds.length === 0 &&
+    existing.deadIds.length === 0 &&
+    !existing.deeperNextUntil
+  ) {
     await rm(path, { force: true });
     return null;
   }

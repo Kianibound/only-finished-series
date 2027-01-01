@@ -221,13 +221,13 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
 
       {status === 'loading' ? (
         <div
-          className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3"
+          className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3"
           aria-label="Loading suggestions"
         >
           {[0, 1, 2].map((index) => (
             <Skeleton
               key={index}
-              className="mx-auto aspect-[2/3] w-full max-w-[280px] rounded-xl border border-zinc-800 bg-zinc-900 sm:max-w-none"
+              className="h-[156px] w-full rounded-xl border border-zinc-800 bg-zinc-900 sm:h-[174px]"
             />
           ))}
         </div>
@@ -251,16 +251,13 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
           genre.
         </p>
       ) : status === 'done' ? (
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
           {items.map((item) => {
             const finish = finishLine(item);
             const note = replaceNotes[item.tmdbId];
             return (
-              <div
-                key={item.tmdbId}
-                className="mx-auto flex w-full max-w-[280px] flex-col sm:max-w-none"
-              >
-                <SeriesLinkCard series={item} className="flex-1" />
+              <div key={item.tmdbId} className="flex w-full flex-col">
+                <SeriesLinkCard series={item} layout="medium" />
                 <div className="mt-2 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.05] px-3 py-2 text-[13px] leading-5 text-zinc-300">
                   <p className="font-semibold text-zinc-100">
                     {runtimeLine(item)}

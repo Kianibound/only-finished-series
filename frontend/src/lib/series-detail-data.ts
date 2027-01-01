@@ -37,6 +37,10 @@ export interface EpisodeRatingDetail {
 }
 
 export interface SeriesDetail extends SeriesSummary {
+  /** ISO country code of origin; null = not known yet. */
+  originCountry: string | null;
+  /** ISO language code of the original language; null = unknown. */
+  originalLanguage: string | null;
   /** IMDb per-episode ratings for the chart; empty = no data. */
   episodeRatings: EpisodeRatingDetail[];
   genres: GenreDetail[];
@@ -109,6 +113,15 @@ export async function fetchSeriesDetail(
     ...detail,
     // Tolerate payloads cached before these fields existed: absent
     // or malformed blocks normalize to null and render nothing.
+    originCountry:
+      typeof detail.originCountry === 'string' && detail.originCountry.trim()
+        ? detail.originCountry.trim()
+        : null,
+    originalLanguage:
+      typeof detail.originalLanguage === 'string' &&
+      detail.originalLanguage.trim()
+        ? detail.originalLanguage.trim()
+        : null,
     endingVotes: normalizeEndingVotes(detail.endingVotes),
     qualityJourney: normalizeQualityJourney(detail.qualityJourney),
     episodeRatings: Array.isArray(detail.episodeRatings)

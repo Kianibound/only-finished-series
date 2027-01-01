@@ -48,7 +48,7 @@ export class ImportAdminController {
     return result;
   }
 
-  /** Deeper search: 180-day window, capped per run (see job service). */
+  /** Deeper search: rotating 180-day finale window, capped per run. */
   @Post('deeper')
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })

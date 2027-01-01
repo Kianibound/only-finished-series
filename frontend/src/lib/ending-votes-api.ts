@@ -145,6 +145,28 @@ export function normalizeQualityJourney(value: unknown): QualityJourney | null {
   };
 }
 
+export async function fetchEndingVoteSummary(
+  tmdbId: number,
+): Promise<EndingVotesSummary | null> {
+  const response = await apiFetch<unknown>(`/series/${tmdbId}/ending-votes`);
+  return normalizeEndingVotes(response);
+}
+
+/**
+ * Fired after a vote save succeeds, wherever the form lives (detail
+ * strip or the after-watched modal). The strip listens and updates
+ * its summary in place — before this, voting from the modal left
+ * the strip showing the stale count from the hour-cached detail
+ * payload ("nobody voted yet" right after voting).
+ */
+export const ENDING_VOTE_SAVED_EVENT = 'ending-vote-saved';
+
+export interface EndingVoteSavedDetail {
+  tmdbId: number;
+  summary: EndingVotesSummary | null;
+  vote: EndingVote;
+}
+
 export async function fetchMyEndingVote(
   tmdbId: number,
 ): Promise<EndingVote | null> {
@@ -162,5 +184,13 @@ export async function saveEndingVote(
     method: 'PUT',
     body: JSON.stringify(vote),
   });
-  return normalizeEndingVotes(response);
+  const summary = normalizeEndingVotes(response);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent<EndingVoteSavedDetail>(ENDING_VOTE_SAVED_EVENT, {
+        detail: { tmdbId, summary, vote },
+      }),
+    );
+  }
+  return summary;
 }

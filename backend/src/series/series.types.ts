@@ -66,6 +66,10 @@ export interface EpisodeRatingDetail {
 }
 
 export interface SeriesDetail extends Omit<SeriesListItem, 'id'> {
+  /** ISO country code of origin (e.g. 'KR'); null = not known yet. */
+  originCountry: string | null;
+  /** ISO language code of the original language (e.g. 'ko'); null = unknown. */
+  originalLanguage: string | null;
   networks: NetworkDetail[];
   seasons: SeasonDetail[];
   credits: CreditDetail[];
@@ -176,6 +180,8 @@ export interface SeriesListQuery {
   type?: 'SERIES' | 'MINISERIES';
   year?: number;
   minRating?: number;
+  /** Strict worthScore floor (score > value); see series.query. */
+  aboveRating?: number;
   minVotes?: number;
   maxVotes?: number;
   sort?: SeriesSort;

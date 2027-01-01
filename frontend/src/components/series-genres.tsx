@@ -31,9 +31,10 @@ interface SeriesGenreOverlayProps {
  * All genres as glass chips over the poster, desktop hover (or
  * keyboard focus inside the card) only. Pure CSS, overlay only — no
  * layout shift. Chips are sized to be noticed (13px semibold, roomy
- * padding) and the poster behind them blurs by a whisper (1px, see
- * .genre-blur-img in globals.css) so the labels read clearly without
- * ruining the artwork. Mobile never sees the overlay.
+ * padding) with a dark glass fill, so they read clearly on the
+ * untouched poster — the poster itself is never blurred (removed
+ * 2027-01-01; it made the artwork look damaged). Mobile never sees
+ * the overlay.
  */
 export function SeriesGenreOverlay({
   genres,
@@ -51,7 +52,7 @@ export function SeriesGenreOverlay({
       {genres.map((genre) => (
         <span
           key={genre.slug}
-          className="rounded-full border border-white/30 bg-zinc-950/55 px-2.5 py-1 text-[13px] font-semibold leading-[18px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] backdrop-blur-[4px]"
+          className="rounded-full border border-white/30 bg-zinc-950/75 px-2.5 py-1 text-[13px] font-semibold leading-[18px] text-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] backdrop-blur-[4px]"
         >
           {genre.name}
         </span>

@@ -27,4 +27,12 @@ export class RandomSeriesQueryDto {
   @Min(0)
   @Max(10)
   minRating?: number;
+
+  /** Strict worthScore floor (hero suggestion: above 7.5, never 7.5). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  aboveRating?: number;
 }

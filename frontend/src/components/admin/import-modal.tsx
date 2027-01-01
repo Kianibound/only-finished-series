@@ -131,7 +131,7 @@ const KIND_DESCRIPTION: Record<ImportJobKind, string> = {
   weekly:
     'Looks for series that finished in the last 14 days, skips the ones already in your library, checks the rest against the other sources, and adds the verified ones.',
   deeper:
-    'The same check over the last 180 days, to catch finales missed in roughly the last six months. Series already in your library are skipped. Up to 300 new series are checked per run, most popular first — the rest is saved, and Resume (or running Deeper again) continues through it.',
+    'Catches finales missed in the past, however old. Each run covers one 180-day window of finale dates and the next run moves 180 days older — first the last six months, then the six months before that, all the way back to 1950, then it starts again from recent. Series already in your library are skipped. Up to 300 new series are checked per run, most popular first — the rest is saved, and Resume continues through it before the next window.',
   resume:
     'Continues exactly where the last paused or stopped import left off, using the saved checkpoint — up to 300 series per run. Nothing already added is added twice.',
   good: 'Finds every finished series rated 7.0 or higher on TMDB with at least 100 votes — ended and canceled, most-voted first, however old it is. Series already in your library are skipped. Up to 300 new series are checked per run; the rest is saved and Resume continues through it. Each series must still be confirmed finished by at least two sources before it is added; anything unsure goes to the review list.',
@@ -393,6 +393,9 @@ function centralMessage(job: ImportJobState | null): {
           ? 'All done — 1 new series added'
           : `All done — ${job.added} new series added`,
       subtitle:
+        (job.kind === 'deeper' && job.windowLabel
+          ? `This run covered finales from ${job.windowLabel}. The next Deeper run moves 180 days older. `
+          : '') +
         (job.review > 0
           ? `${job.review} ${job.review === 1 ? 'series needs' : 'series need'} a human look and ${job.review === 1 ? 'was' : 'were'} sent to the review list.`
           : 'Everything checked out cleanly. Nothing needs review.') +
@@ -861,7 +864,7 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
               >
                 <span className="text-base font-extrabold">Deeper search</span>
                 <span className="text-xs font-semibold opacity-80">
-                  Last 180 days · up to 300 per run
+                  180 days older each run, back to 1950 · up to 300 per run
                 </span>
               </FilledButton>
               <FilledButton

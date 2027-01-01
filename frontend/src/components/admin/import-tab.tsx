@@ -37,7 +37,7 @@ export function ImportTab() {
           <div className="rounded-xl bg-[#2e4d63] px-4 py-3.5 text-[#dceef8]">
             <p className="font-extrabold">Deeper search</p>
             <p className="mt-1 text-xs font-semibold opacity-80">
-              Finales from the last 180 days — catches anything missed.
+              One 180-day window per run, moving older each time — back to 1950.
             </p>
           </div>
           <div className="rounded-xl bg-[#453a63] px-4 py-3.5 text-[#e6defa]">

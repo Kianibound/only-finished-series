@@ -229,6 +229,14 @@ export interface WeeklyCheckOptions {
   shouldPause?: () => boolean;
   /** Per-run cap on new candidates checked (admin jobs); see above. */
   maxCandidates?: number;
+  /**
+   * Deeper-search rotation (admin Deeper button): discover the next
+   * 180-day finale window going backwards from the saved cursor
+   * instead of always re-scanning the last 180 days, so repeated
+   * runs eventually cover all of TV history in bounded slices.
+   * Ignores sinceDays. See deeperSearchWindow in import.service.
+   */
+  deeperSlice?: boolean;
 }
 
 /**
@@ -240,6 +248,9 @@ export interface WeeklyCheckOptions {
 export interface WeeklyCheckSummary extends ImportSummary {
   alreadyKnown: number;
   newCandidates: number;
+  /** Finale window this run discovered (YYYY-MM-DD), for honest labels. */
+  windowSince?: string;
+  windowUntil?: string;
   /** Dry-run only: the candidates that would be checked, in order. */
   wouldCheck?: ImportedSeriesEntry[];
 }

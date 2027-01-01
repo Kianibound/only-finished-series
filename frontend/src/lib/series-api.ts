@@ -112,6 +112,8 @@ export interface RandomSeriesParams {
   genre?: string;
   type?: string;
   minRating?: number;
+  /** Strict worthScore floor: score must be above this, not equal. */
+  aboveRating?: number;
 }
 
 export interface SeriesListParams {
@@ -122,6 +124,8 @@ export interface SeriesListParams {
   type?: string;
   year?: number;
   minRating?: number;
+  /** Strict worthScore floor (score > value), e.g. home rail > 7. */
+  aboveRating?: number;
   minVotes?: number;
   maxVotes?: number;
   sort?: string;
@@ -163,6 +167,10 @@ export function fetchRandomSeries(
 
   if (params.minRating !== undefined) {
     search.set('minRating', String(params.minRating));
+  }
+
+  if (params.aboveRating !== undefined) {
+    search.set('aboveRating', String(params.aboveRating));
   }
 
   return apiFetch<SeriesSummary>(`/series/random?${search.toString()}`).then(

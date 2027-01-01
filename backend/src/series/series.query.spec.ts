@@ -240,8 +240,20 @@ describe('buildSeriesOrderBy', () => {
     ]);
   });
 
-  it('sorts newest and oldest by first air year with nulls last', () => {
+  it('aboveRating is strict: exactly the threshold does not pass', () => {
+    // Hero suggestion (> 7.5) and home Recently Ended rail (> 7):
+    // a 7.5 / 7.0 series must not slip through an inclusive filter.
+    expect(buildSeriesWhere({ aboveRating: 7.5 }).worthScore).toEqual({
+      gt: 7.5,
+    });
+    expect(
+      buildSeriesWhere({ minRating: 8, aboveRating: 7.5 }).worthScore,
+    ).toEqual({ gte: 8, gt: 7.5 });
+  });
+
+  it('sorts newest by finale year first, oldest by first air year', () => {
     expect(buildSeriesOrderBy('newest')).toEqual([
+      { lastAirYear: { sort: 'desc', nulls: 'last' } },
       { firstAirYear: { sort: 'desc', nulls: 'last' } },
       { tmdbId: 'desc' },
     ]);

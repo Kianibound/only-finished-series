@@ -5,6 +5,12 @@ export interface BrowseCategory {
   title: string;
   description: string;
   params: SeriesListParams;
+  /**
+   * Home-rail-only params when they differ from the More page.
+   * Recently Ended: the rail shows only series rated above 7,
+   * while More (/browse?category=recently-ended) lists everything.
+   */
+  homeParams?: SeriesListParams;
   showOnHome: boolean;
   ratingChips?: readonly number[];
 }
@@ -50,8 +56,10 @@ export const BROWSE_CATEGORIES: BrowseCategory[] = [
   {
     key: 'recently-ended',
     title: 'Recently Ended',
-    description: 'Finished series with the most recent first-air years.',
+    description:
+      'Most recently finished first, whatever the rating. The home rail shows only series rated above 7.',
     params: { sort: 'newest' },
+    homeParams: { sort: 'newest', aboveRating: 7 },
     showOnHome: true,
   },
   {

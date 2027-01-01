@@ -12,6 +12,8 @@ interface RandomSeriesButtonProps {
   genre?: string;
   type?: string;
   minRating?: string;
+  /** Strict worthScore floor (hero: above 7.5, never exactly 7.5). */
+  aboveRating?: number;
   label?: string;
   className?: string;
 }
@@ -20,6 +22,7 @@ export function RandomSeriesButton({
   genre,
   type,
   minRating,
+  aboveRating,
   label = 'Suggest me a series',
   className = '',
 }: RandomSeriesButtonProps) {
@@ -39,6 +42,7 @@ export function RandomSeriesButton({
         type: type || undefined,
         minRating:
           rating !== undefined && Number.isFinite(rating) ? rating : undefined,
+        aboveRating,
       });
 
       const href = `/series/${buildSeriesSlugFromSeries(
@@ -59,7 +63,12 @@ export function RandomSeriesButton({
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
-        setError('No series match these filters.');
+        // Honest fallback: never quietly suggest a weaker series.
+        setError(
+          aboveRating !== undefined
+            ? `No series rated above ${aboveRating} match right now — try clearing the filters.`
+            : 'No series match these filters.',
+        );
       } else {
         setError('Could not pick a random series. Please try again.');
       }
