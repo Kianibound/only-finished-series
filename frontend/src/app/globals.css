@@ -1086,7 +1086,7 @@ button > svg {
    On infinite-scroll pages the one complete footer is fixed to the
    viewport bottom; --sticky-footer-h is its content height
    (responsive: brand/button row + TMDB line stack on mobile, one
-   row from sm up). The safe-area inset is added on top at every use
+   row from lg up). The safe-area inset is added on top at every use
    site (in-flow spacer, BackToTop and toast offsets, the footer's
    own padding), so it never covers content and floating controls
    sit above it. --footer-clearance is the height floating controls
@@ -1108,7 +1108,7 @@ button > svg {
   }
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   :root {
     --sticky-footer-h: 4.25rem;
   }

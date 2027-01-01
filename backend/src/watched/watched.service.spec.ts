@@ -359,6 +359,32 @@ describe('WatchedService', () => {
     );
   });
 
+  it('accepts watchedAt null with watched-before (legacy client payload)', async () => {
+    watchedFindFirst.mockResolvedValue({
+      id: 11,
+      watchedAt: new Date('2026-12-01T10:00:00.000Z'),
+    });
+    watchedUpdate.mockResolvedValue({});
+
+    await service.setFresh(7, 1396, false, null);
+
+    expect(watchedUpdate).toHaveBeenCalledWith({
+      where: { id: 11 },
+      data: { fresh: false, watchedAt: null },
+    });
+  });
+
+  it('rejects fresh/watchedAt disagreement without writing', async () => {
+    watchedUpdate.mockClear();
+    await expect(
+      service.setFresh(7, 1396, false, '2027-01-01T12:00:00.000Z'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.setFresh(7, 1396, true, null)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(watchedUpdate).not.toHaveBeenCalled();
+  });
+
   it('counts every watched series but sums minutes only for known runtimes', async () => {
     watchedFindMany.mockResolvedValue([
       { series: { episodeCount: 62, episodeRuntime: 47 } },

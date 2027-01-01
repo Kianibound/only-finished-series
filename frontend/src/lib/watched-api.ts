@@ -75,10 +75,11 @@ export function setWatchedFresh(
 ): Promise<{ success: true }> {
   return apiFetch<{ success: true }>(`/watched/${tmdbId}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      fresh,
-      watchedAt: fresh ? new Date().toISOString() : null,
-    }),
+    // Only `fresh`: the backend derives watchedAt from it (now for
+    // just-watched, null for watched-before). Sending watchedAt here
+    // used to 400 on the strict ValidationPipe (field not in the
+    // PATCH DTO), so "Watched before" silently did nothing.
+    body: JSON.stringify({ fresh }),
   });
 }
 

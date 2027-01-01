@@ -71,9 +71,11 @@ function EyeIcon({
  */
 function FreshChoiceButtons({
   busy,
+  fresh,
   onChoose,
 }: {
   busy: boolean;
+  fresh: boolean | null;
   onChoose: (event: MouseEvent<HTMLButtonElement>, value: boolean) => void;
 }) {
   const base =
@@ -83,30 +85,40 @@ function FreshChoiceButtons({
       <button
         type="button"
         disabled={busy}
-        aria-pressed="true"
+        aria-pressed={fresh === true}
         onClick={(event) => onChoose(event, true)}
-        className={`${base} border-emerald-300 bg-emerald-300 text-emerald-950 hover:border-emerald-200 hover:bg-emerald-200`}
+        className={`${base} ${
+          fresh === true
+            ? 'border-emerald-300 bg-emerald-300 text-emerald-950 hover:border-emerald-200 hover:bg-emerald-200'
+            : 'border-emerald-400/70 bg-transparent text-emerald-300 hover:border-emerald-300 hover:bg-emerald-400/10 hover:text-emerald-200'
+        }`}
       >
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m5 12.5 4.5 4.5L19 7" />
-        </svg>
+        {fresh === true ? (
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m5 12.5 4.5 4.5L19 7" />
+          </svg>
+        ) : null}
         Just watched
       </button>
       <button
         type="button"
         disabled={busy}
-        aria-pressed="false"
+        aria-pressed={fresh === false}
         onClick={(event) => onChoose(event, false)}
-        className={`${base} border-violet-400/70 bg-transparent text-violet-300 hover:border-violet-300 hover:bg-violet-400/10 hover:text-violet-200`}
+        className={`${base} ${
+          fresh === false
+            ? 'border-violet-300 bg-violet-300 text-violet-950 hover:border-violet-200 hover:bg-violet-200'
+            : 'border-violet-400/70 bg-transparent text-violet-300 hover:border-violet-300 hover:bg-violet-400/10 hover:text-violet-200'
+        }`}
       >
         Watched before
       </button>
@@ -149,6 +161,7 @@ export function WatchedButton({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [freshError, setFreshError] = useState<string | null>(null);
   const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
   // The "when did you watch it" popover renders in a body portal
   // (fixed, clamped, flipped) so no ancestor stacking context or
@@ -257,6 +270,7 @@ export function WatchedButton({
         }
 
         if (variant !== 'compact') {
+          setFreshError(null);
           setPromptOpen(true);
         }
 
@@ -307,18 +321,22 @@ export function WatchedButton({
       return;
     }
 
-    if (value) {
+    if (value && fresh === true) {
+      setFreshError(null);
       setPromptOpen(false);
       return;
     }
 
     setBusy(true);
+    setFreshError(null);
 
     try {
-      await setFresh(tmdbId, false);
+      await setFresh(tmdbId, value);
       setPromptOpen(false);
     } catch {
-      // Keep the prompt open so the user can retry or dismiss.
+      // Never silent: keep the prompt open and say it failed, so a
+      // click never looks like it did nothing.
+      setFreshError('Could not save that — please try again.');
     } finally {
       setBusy(false);
     }
@@ -337,11 +355,12 @@ export function WatchedButton({
     }
 
     setBusy(true);
+    setFreshError(null);
 
     try {
       await setFresh(tmdbId, !isFreshWatched);
     } catch {
-      // Keep the current flag.
+      setFreshError('Could not save that — please try again.');
     } finally {
       setBusy(false);
     }
@@ -416,8 +435,13 @@ export function WatchedButton({
         {dismissButton}
       </div>
       <div className="mt-2.5">
-        <FreshChoiceButtons busy={busy} onChoose={chooseFresh} />
+        <FreshChoiceButtons busy={busy} fresh={fresh} onChoose={chooseFresh} />
       </div>
+      {freshError ? (
+        <p role="alert" className="mt-2 text-xs font-semibold text-red-300">
+          {freshError}
+        </p>
+      ) : null}
     </div>
   );
 
@@ -453,6 +477,11 @@ export function WatchedButton({
           </div>
           {/* Inline is icon-only in a tight info row: no flag chip. */}
           {showFlag && variant !== 'inline' ? flagChip : null}
+          {freshError && !promptOpen ? (
+            <span role="alert" className="text-xs font-semibold text-red-300">
+              {freshError}
+            </span>
+          ) : null}
         </>
       ) : (
         button
@@ -482,8 +511,17 @@ export function WatchedButton({
             {dismissButton}
           </div>
           <div className="mt-2">
-            <FreshChoiceButtons busy={busy} onChoose={chooseFresh} />
+            <FreshChoiceButtons
+              busy={busy}
+              fresh={fresh}
+              onChoose={chooseFresh}
+            />
           </div>
+          {freshError ? (
+            <p role="alert" className="mt-2 text-xs font-semibold text-red-300">
+              {freshError}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

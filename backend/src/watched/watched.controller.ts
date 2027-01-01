@@ -72,7 +72,12 @@ export class WatchedController {
     @Param('tmdbId', ParseIntPipe) tmdbId: number,
     @Body() dto: UpdateWatchedFreshDto,
   ): Promise<{ success: true }> {
-    return this.watchedService.setFresh(user.sub, tmdbId, dto.fresh);
+    return this.watchedService.setFresh(
+      user.sub,
+      tmdbId,
+      dto.fresh,
+      dto.watchedAt,
+    );
   }
 
   @Delete(':tmdbId')

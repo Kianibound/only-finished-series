@@ -276,7 +276,16 @@ export class WatchedService {
     userId: number,
     tmdbId: number,
     fresh: boolean,
+    watchedAt?: string | null,
   ): Promise<{ success: true }> {
+    // A client may send the watch moment with the flag; it must
+    // agree with it, same invariant as marking watched.
+    if (watchedAt !== undefined && (watchedAt !== null) !== fresh) {
+      throw new BadRequestException(
+        'fresh and watchedAt disagree: send a timestamp for "just watched" or null for "watched before"',
+      );
+    }
+
     const existing = await this.prisma.watchedSeries.findFirst({
       where: {
         userId,
@@ -296,7 +305,12 @@ export class WatchedService {
     await this.prisma.watchedSeries.update({
       where: { id: existing.id },
       data: fresh
-        ? { fresh, watchedAt: existing.watchedAt ?? new Date() }
+        ? {
+            fresh,
+            watchedAt: watchedAt
+              ? new Date(watchedAt)
+              : (existing.watchedAt ?? new Date()),
+          }
         : { fresh, watchedAt: null },
     });
 

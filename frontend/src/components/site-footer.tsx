@@ -82,7 +82,7 @@ function StaticFooter() {
           brand / TMDB / button share the same center line instead of
           three blocks of different heights with uneven baselines. */}
       <div className="mx-auto grid max-w-7xl items-stretch gap-7 px-4 py-9 sm:px-8 md:grid-cols-[1.2fr_1.4fr_auto] md:gap-9">
-        <div className="flex flex-col justify-center">
+        <div className="flex min-h-11 flex-col justify-center">
           <p className="flex items-center gap-2.5 text-lg font-extrabold leading-none tracking-tight text-zinc-100">
             <BrandMark />
             Finished Series
@@ -92,7 +92,7 @@ function StaticFooter() {
           </p>
         </div>
 
-        <div className="flex flex-col justify-center text-[13px] leading-snug text-zinc-400">
+        <div className="flex min-h-11 flex-col justify-center text-[13px] leading-snug text-zinc-400">
           <p>
             This product uses the TMDB API but is not endorsed or certified by
             TMDB.
@@ -102,7 +102,7 @@ function StaticFooter() {
           </div>
         </div>
 
-        <div className="flex items-center md:justify-end">
+        <div className="flex min-h-11 items-center md:justify-end">
           <SuggestButton />
         </div>
       </div>
@@ -167,20 +167,20 @@ function StickyFooter() {
             explicit leading on every text line, logo and button
             self-centered — no uneven baselines between brand, TMDB
             sentence and Suggest. */}
-        <div className="mx-auto grid h-[var(--sticky-footer-h)] max-w-7xl grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-1.5 px-4 sm:flex sm:gap-6 sm:px-8">
-          <p className="flex min-w-0 items-center gap-2.5 self-center">
+        <div className="mx-auto grid h-[var(--sticky-footer-h)] max-w-7xl grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:flex lg:gap-6">
+          <p className="flex h-11 shrink-0 items-center gap-2.5 self-center">
             <BrandMark small />
             <span className="min-w-0">
               <span className="block text-sm font-extrabold leading-tight tracking-tight text-zinc-100">
                 Finished Series
               </span>
-              <span className="mt-0.5 hidden text-xs leading-tight text-zinc-300 min-[420px]:block">
+              <span className="mt-0.5 hidden whitespace-nowrap text-xs leading-tight text-zinc-300 min-[420px]:block">
                 Only finished series — no waiting for a next season.
               </span>
             </span>
           </p>
 
-          <p className="order-3 col-span-2 self-center text-[11px] leading-snug text-zinc-300 sm:order-none sm:min-w-0 sm:flex-1 sm:text-xs">
+          <p className="order-3 col-span-2 flex min-h-8 items-center self-center text-[11px] leading-snug text-zinc-300 sm:text-xs lg:order-none lg:h-11 lg:min-w-0 lg:flex-1">
             <span className="min-[420px]:hidden">
               Only finished series — no waiting for a next season.{' '}
             </span>
@@ -197,7 +197,7 @@ function StickyFooter() {
             </a>
           </p>
 
-          <span className="order-2 flex items-center self-center sm:order-none">
+          <span className="order-2 flex h-11 items-center self-center lg:order-none">
             <SuggestButton compact />
           </span>
         </div>
