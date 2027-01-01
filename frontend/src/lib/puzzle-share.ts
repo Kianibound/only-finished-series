@@ -25,7 +25,7 @@ export interface PendingShare {
 }
 
 export const SHARE_TITLE = "I solved this week's series puzzle!";
-export const SITE_NAME = 'Only Finished Series';
+export const SITE_NAME = 'EndWrap';
 export const SITE_HOST = 'onlyfinishedseries.com';
 
 export interface ShareCardData {

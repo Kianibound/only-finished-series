@@ -190,7 +190,7 @@ export function Hero({ featured, genre, type, minRating }: HeroProps) {
             className="absolute bottom-6 left-0 top-6 w-[3px] rounded-full bg-gradient-to-b from-transparent via-emerald-400 to-transparent"
           />
           <p className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
-            Finished Series
+            EndWrap
           </p>
           <h1
             id="hero-heading"

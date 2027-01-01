@@ -55,6 +55,7 @@ export async function generateMetadata({
     robots: { index: false, follow: false },
     openGraph: {
       type: 'website',
+      siteName: 'EndWrap',
       title,
       description,
       url: shareUrl,

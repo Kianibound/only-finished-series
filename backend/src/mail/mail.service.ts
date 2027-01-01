@@ -52,7 +52,7 @@ export class MailService {
           to: options.to,
           subject: options.subject,
           text: options.text,
-          fromName: 'Only Finished Series',
+          fromName: 'EndWrap',
           ...(options.replyTo ? { replyTo: options.replyTo } : {}),
         }),
         signal: AbortSignal.timeout(15000),

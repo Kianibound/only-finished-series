@@ -126,7 +126,8 @@ export async function generateMetadata({
     },
     openGraph: {
       type: 'video.tv_show',
-      title: `${title} | Finished Series`,
+      siteName: 'EndWrap',
+      title: `${title} | EndWrap`,
       description,
       url: canonicalPath,
       images: [
@@ -138,7 +139,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${title} | Finished Series`,
+      title: `${title} | EndWrap`,
       description,
       images: [image],
     },
@@ -197,6 +198,11 @@ export default async function SeriesDetailPage({
     ...(hasOriginalTitle ? { alternateName: series.originalTitle } : {}),
     ...(series.overview.trim() ? { description: series.overview.trim() } : {}),
     url: `${getSiteUrl()}/series/${canonicalSlug}`,
+    publisher: {
+      '@type': 'Organization',
+      name: 'EndWrap',
+      url: getSiteUrl(),
+    },
     ...(posterUrl ? { image: posterUrl } : {}),
     ...(series.genres.length > 0
       ? { genre: series.genres.map((genre) => genre.name) }

@@ -177,7 +177,7 @@ export async function GET(request: Request): Promise<Response> {
         style={{
           fontSize: s.site,
           fontWeight: 700,
-          color: '#f5b83d',
+          color: '#fafafa',
         }}
       >
         {SITE_NAME}

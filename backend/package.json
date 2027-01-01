@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.1.0",
-  "description": "NestJS API for the Finished Series reference site.",
+  "description": "NestJS API for the EndWrap reference site.",
   "private": true,
   "license": "UNLICENSED",
   "engines": {

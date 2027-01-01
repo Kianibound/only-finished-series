@@ -3,17 +3,18 @@ import { Suspense } from 'react';
 import { HomeClient } from '@/components/home-client';
 
 const homeDescription =
-  'Every show on Finished Series has ended. Browse ended series by genre, network, year, and rating — no waiting for a next season, no cliffhanger cancellations.';
+  'Every show on EndWrap has ended. Browse ended series by genre, network, year, and rating — no waiting for a next season, no cliffhanger cancellations.';
 
 export const metadata: Metadata = {
-  title: 'Only finished series | Finished Series',
+  title: { absolute: 'Only finished series | EndWrap' },
   description: homeDescription,
   alternates: {
     canonical: '/',
   },
   openGraph: {
     type: 'website',
-    title: 'Only finished series | Finished Series',
+    siteName: 'EndWrap',
+    title: 'Only finished series | EndWrap',
     description: homeDescription,
     url: '/',
     images: [
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Only finished series | Finished Series',
+    title: 'Only finished series | EndWrap',
     description: homeDescription,
     images: ['/hero.jpg'],
   },

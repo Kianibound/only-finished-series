@@ -18,13 +18,14 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    title: 'Top 100 finished series | Finished Series',
+    siteName: 'EndWrap',
+    title: 'Top 100 finished series | EndWrap',
     description: top100Description,
     url: '/top-100',
   },
   twitter: {
     card: 'summary',
-    title: 'Top 100 finished series | Finished Series',
+    title: 'Top 100 finished series | EndWrap',
     description: top100Description,
   },
 };

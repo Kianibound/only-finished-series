@@ -182,7 +182,7 @@ export function PageTransition() {
       />
       <div className="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-2.5 p-6 text-center">
         <p className="pt-kicker m-0 text-xs font-bold uppercase tracking-[0.22em] text-emerald-300 opacity-0">
-          Finished Series
+          EndWrap
         </p>
         <p className="pt-title m-0 text-4xl font-bold tracking-tight text-white opacity-0 [text-shadow:0_6px_34px_rgba(0,0,0,0.8)] sm:text-6xl">
           {request.title}

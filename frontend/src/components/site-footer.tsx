@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Logo } from '@/components/logo';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -26,21 +27,6 @@ import { useEffect, useRef, useState } from 'react';
  * the bar exists.
  */
 const STICKY_FOOTER_PATHS = new Set(['/', '/browse', '/watchlist', '/profile']);
-
-function BrandMark({ small = false }: { small?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center bg-emerald-600 text-emerald-950 ${
-        small
-          ? 'h-6 w-6 rounded-md text-[10px]'
-          : 'h-7 w-7 rounded-lg text-[11px]'
-      }`}
-    >
-      ▶
-    </span>
-  );
-}
 
 function TmdbBadge() {
   return (
@@ -83,9 +69,8 @@ function StaticFooter() {
           three blocks of different heights with uneven baselines. */}
       <div className="mx-auto grid max-w-7xl items-stretch gap-7 px-4 py-9 sm:px-8 md:grid-cols-[1.2fr_1.4fr_auto] md:gap-9">
         <div className="flex min-h-11 flex-col justify-center">
-          <p className="flex items-center gap-2.5 text-lg font-extrabold leading-none tracking-tight text-zinc-100">
-            <BrandMark />
-            Finished Series
+          <p className="flex items-center leading-none text-zinc-100">
+            <Logo markClassName="h-8 w-8" wordmarkClassName="h-[24px]" />
           </p>
           <p className="mt-2 max-w-xs text-sm leading-snug text-zinc-400">
             Only finished series — no waiting for a next season.
@@ -169,11 +154,12 @@ function StickyFooter() {
             sentence and Suggest. */}
         <div className="mx-auto grid h-[var(--sticky-footer-h)] max-w-7xl grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-1.5 px-4 sm:px-8 lg:flex lg:gap-6">
           <p className="flex h-11 shrink-0 items-center gap-2.5 self-center">
-            <BrandMark small />
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold leading-tight tracking-tight text-zinc-100">
-                Finished Series
-              </span>
+              <Logo
+                className="text-zinc-100"
+                markClassName="h-6 w-6"
+                wordmarkClassName="h-[18px]"
+              />
               <span className="mt-0.5 hidden whitespace-nowrap text-xs leading-tight text-zinc-300 min-[420px]:block">
                 Only finished series — no waiting for a next season.
               </span>

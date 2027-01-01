@@ -1,21 +1,14 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Sora } from 'next/font/google';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Logo } from '@/components/logo';
 import { SearchBox } from '@/components/search-box';
 import { UserAvatar } from '@/components/user-avatar';
 import { logout } from '@/lib/logout';
 import { useCurrentUser } from '@/lib/use-current-user';
-
-const sora = Sora({
-  subsets: ['latin'],
-  weight: ['800'],
-  display: 'swap',
-});
 
 interface SiteHeaderProps {
   searchQuery?: string;
@@ -155,21 +148,11 @@ export function SiteHeader({
           href="/"
           className="group col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 justify-self-start"
         >
-          <Image
-            decoding="async"
-            src="/logo.svg"
-            alt=""
-            width={34}
-            height={34}
-            unoptimized
-            priority
-            className="h-[34px] w-[34px] transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"
+          <Logo
+            className="text-zinc-100"
+            markClassName="h-[34px] w-[34px] transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"
+            wordmarkClassName="h-[21px] sm:h-[26px]"
           />
-          <span
-            className={`${sora.className} truncate text-lg font-extrabold tracking-tight sm:text-2xl`}
-          >
-            Finished Series
-          </span>
         </Link>
 
         <div className="col-span-2 row-start-2 flex w-full min-w-0 items-center gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">

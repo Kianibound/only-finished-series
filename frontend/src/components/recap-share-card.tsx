@@ -1,7 +1,7 @@
-import { SITE_NAME } from '@/lib/puzzle-share';
 import type { RecapCardData } from '@/lib/recap-share';
 import { getSiteHost } from '@/lib/site-url';
 import { Card, Eyebrow } from '@/components/ui';
+import { Logo } from '@/components/logo';
 
 interface RecapShareCardProps {
   data: RecapCardData;
@@ -36,8 +36,12 @@ export function RecapShareCard({ data, className = '' }: RecapShareCardProps) {
           <p className="text-[11px] text-zinc-400">Watching recap</p>
         </div>
         <div className="ml-auto text-right">
-          <p className="text-xs font-bold text-amber-300">{SITE_NAME}</p>
-          <p className="text-[10px] text-zinc-400">{siteHost}</p>
+          <Logo
+            className="justify-end text-zinc-50"
+            markClassName="h-6 w-6"
+            wordmarkClassName="h-[18px]"
+          />
+          <p className="mt-1 text-[10px] text-zinc-400">{siteHost}</p>
         </div>
       </div>
 

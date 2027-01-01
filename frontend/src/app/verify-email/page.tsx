@@ -74,7 +74,7 @@ function VerifyEmailContent() {
   return (
     <AuthPageShell
       title="Verify your email"
-      subtitle="Confirming your email address for Only Finished Series."
+      subtitle="Confirming your email address for EndWrap."
     >
       <div className="mt-6 space-y-4">
         {state.kind === 'working' ? (

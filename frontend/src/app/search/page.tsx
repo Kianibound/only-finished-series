@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { SearchResultsClient } from '@/components/search-results-client';
 
 export const metadata: Metadata = {
-  title: 'Search results | Finished Series',
+  title: 'Search results',
   description: 'Search finished series by title.',
 };
 

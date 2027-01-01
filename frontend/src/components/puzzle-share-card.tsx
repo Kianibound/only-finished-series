@@ -4,6 +4,7 @@ import {
   shareHeadline,
   type ShareCardData,
 } from '@/lib/puzzle-share';
+import { Logo } from '@/components/logo';
 
 interface PuzzleShareCardProps {
   data: ShareCardData;
@@ -126,15 +127,11 @@ export function PuzzleShareCard({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo.svg"
-            alt="Only Finished Series"
-            className="h-11 w-11 shrink-0"
+          <Logo
+            className="text-zinc-50"
+            markClassName="h-11 w-11"
+            wordmarkClassName="h-[30px]"
           />
-          <p className="truncate text-lg font-bold tracking-wide text-zinc-50">
-            ONLY <span className="text-amber-400">FINISHED</span> SERIES
-          </p>
         </div>
         <span className="shrink-0 rounded-full border-2 border-zinc-700 px-3 py-1 text-xs font-bold tracking-wide text-zinc-50">
           WEEK {data.puzzleNumber}

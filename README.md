@@ -1,4 +1,4 @@
-# Finished Series
+# EndWrap
 
 A public reference site for TV series that have actually finished. The core
 promise is simple: **only finished series** — no waiting for a next season, no

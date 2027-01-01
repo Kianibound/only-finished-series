@@ -81,72 +81,22 @@ const SIZES = {
 const WIDE_TRAIL_WIDTH = 700;
 const WIDE_COLUMN_GAP = 56;
 
-// The real site logo (frontend/public/logo.svg, the retro TV) as inline SVG
-// — satori renders it directly, so the OG image needs no raster asset.
+// The EndWrap E1 mark as inline SVG — satori renders it directly, so
+// the OG image needs no raster asset.
 function LogoMark({ size }: { size: number }) {
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="0 0 100 100"
       width={size}
       height={size}
       style={{ width: size, height: size, flexShrink: 0 }}
     >
-      <line
-        x1="26"
-        y1="16"
-        x2="17"
-        y2="5"
-        stroke="#b8cdc2"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-      <line
-        x1="38"
-        y1="16"
-        x2="47"
-        y2="5"
-        stroke="#b8cdc2"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-      <circle cx="17" cy="5" r="2.2" fill="#b8cdc2" />
-      <circle cx="47" cy="5" r="2.2" fill="#b8cdc2" />
-      <rect
-        x="8"
-        y="16"
-        width="48"
-        height="32"
-        rx="9"
-        fill="none"
-        stroke="#b8cdc2"
-        strokeWidth="5"
-      />
       <path
-        d="M20 32 L28 40 L46 23"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        transform="matrix(0.10256 0 0 -0.10256 8.34 86)"
+        d="M233 565V423H462V291H233V137H492V0H62V702H492V565Z"
+        fill="#D7DEE2"
       />
-      <line
-        x1="32"
-        y1="48"
-        x2="32"
-        y2="54"
-        stroke="#b8cdc2"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <line
-        x1="24"
-        y1="56"
-        x2="40"
-        y2="56"
-        stroke="#b8cdc2"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
+      <circle cx="74.8" cy="78" r="10.5" fill="#3ECF8E" />
     </svg>
   );
 }
@@ -183,7 +133,6 @@ export async function GET(request: Request): Promise<Response> {
   const checkWidth = Math.round(s.circle * 0.44);
   const checkHeight = Math.round(s.circle * 0.24);
   const checkThickness = Math.max(3, Math.round(s.circle * 0.08));
-  const wordmark = SITE_NAME.toUpperCase().split(' ');
   const boxPadding = Math.round(s.scoreNum * 0.32);
   const bannerPaddingY = Math.round(s.bannerText * 0.55);
   const bannerPaddingX = Math.round(s.bannerText * 0.75);
@@ -203,12 +152,10 @@ export async function GET(request: Request): Promise<Response> {
             display: 'flex',
             fontSize: s.wordmark,
             fontWeight: 700,
-            letterSpacing: 2,
+            color: '#fafafa',
           }}
         >
-          <span style={{ color: '#fafafa' }}>{`${wordmark[0] ?? ''} `}</span>
-          <span style={{ color: '#f5b83d' }}>{`${wordmark[1] ?? ''} `}</span>
-          <span style={{ color: '#fafafa' }}>{wordmark[2] ?? ''}</span>
+          {SITE_NAME}
         </div>
       </div>
       <div

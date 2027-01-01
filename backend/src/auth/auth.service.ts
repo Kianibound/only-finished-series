@@ -374,14 +374,14 @@ export class AuthService {
       await this.mailService.sendMail({
         to: user.email,
         subject: isVerify
-          ? 'Verify your email — Only Finished Series'
-          : 'Reset your password — Only Finished Series',
+          ? 'Verify your email — EndWrap'
+          : 'Reset your password — EndWrap',
         text: [
           'Hi,',
           '',
           isVerify
-            ? 'Please confirm this email address for your Only Finished Series account:'
-            : 'We received a request to reset the password for your Only Finished Series account:',
+            ? 'Please confirm this email address for your EndWrap account:'
+            : 'We received a request to reset the password for your EndWrap account:',
           '',
           link,
           '',
