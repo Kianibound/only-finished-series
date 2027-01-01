@@ -1095,13 +1095,22 @@ button > svg {
    paint is already clear. Frosted <-> solid is a background/border
    colour cross-fade only — compositor-friendly, no layout motion. */
 :root {
+  /* <420px the tagline folds into the TMDB line (3 lines), so the
+     stacked bar needs the full height; from 420px the tagline sits
+     under the brand and the TMDB line shortens — slimmer bar. */
   --sticky-footer-h: 6.75rem;
   --footer-clearance: var(--sticky-footer-h);
 }
 
+@media (min-width: 420px) {
+  :root {
+    --sticky-footer-h: 5.75rem;
+  }
+}
+
 @media (min-width: 640px) {
   :root {
-    --sticky-footer-h: 4.5rem;
+    --sticky-footer-h: 4.25rem;
   }
 }
 

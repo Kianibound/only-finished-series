@@ -6,7 +6,6 @@ import { ConfirmModal } from '@/components/confirm-modal';
 import { LoginModal } from '@/components/login-modal';
 import { useCurrentUser } from '@/lib/use-current-user';
 import { useWatchedState } from '@/lib/watched-state';
-import { Button } from '@/components/ui';
 import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 
 /**
@@ -60,6 +59,61 @@ function EyeIcon({
   );
 }
 
+/**
+ * The two "when did you watch it?" choices — one shared piece for
+ * the anchored popover and the poster-card prompt, so both surfaces
+ * always match: equal size (same grid cell, same 44px height),
+ * same pill radius and 1px border, centered text. Distinct calm
+ * colors per choice: "Just watched" mint-filled (it is also the
+ * current selection after one click, shown with a check +
+ * aria-pressed), "Watched before" violet outline. C1a family:
+ * no glow, border/background brighten on hover, visible focus.
+ */
+function FreshChoiceButtons({
+  busy,
+  onChoose,
+}: {
+  busy: boolean;
+  onChoose: (event: MouseEvent<HTMLButtonElement>, value: boolean) => void;
+}) {
+  const base =
+    'inline-flex h-11 min-w-0 items-center justify-center gap-1 rounded-full border px-2 text-center text-xs font-semibold leading-tight transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-wait disabled:opacity-60';
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed="true"
+        onClick={(event) => onChoose(event, true)}
+        className={`${base} border-emerald-300 bg-emerald-300 text-emerald-950 hover:border-emerald-200 hover:bg-emerald-200`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="h-3.5 w-3.5 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m5 12.5 4.5 4.5L19 7" />
+        </svg>
+        Just watched
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed="false"
+        onClick={(event) => onChoose(event, false)}
+        className={`${base} border-violet-400/70 bg-transparent text-violet-300 hover:border-violet-300 hover:bg-violet-400/10 hover:text-violet-200`}
+      >
+        Watched before
+      </button>
+    </div>
+  );
+}
+
 function BigCheck() {
   return (
     <svg
@@ -98,13 +152,24 @@ export function WatchedButton({
   const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
   // The "when did you watch it" popover renders in a body portal
   // (fixed, clamped, flipped) so no ancestor stacking context or
-  // overflow can cover it.
+  // overflow can cover it. Placement: detail/inline icon buttons
+  // sit at the right edge with the score/title directly below, so
+  // the popover opens BESIDE the button (left, top-aligned) and
+  // never covers that key info; on narrow screens with no room on
+  // the left it falls back to below/above, right edges aligned.
+  // The chip (full-width, bottom of a card) opens below, flipping
+  // above near the viewport bottom / sticky footer.
   const { menuRef: popoverRef, style: popoverStyle } =
     useAnchoredMenu<HTMLDivElement>(
       promptOpen &&
         (variant === 'detail' || variant === 'chip' || variant === 'inline'),
       popoverAnchorRef,
-      { width: 224, maxHeight: 240 },
+      {
+        width: 264,
+        maxHeight: 144,
+        align: 'end',
+        preferSide: variant === 'chip' ? 'below' : 'left',
+      },
     );
   const isClient = useSyncExternalStore(
     subscribeToNothing,
@@ -314,55 +379,44 @@ export function WatchedButton({
     </button>
   );
 
+  const dismissButton = (
+    <button
+      type="button"
+      onClick={dismissPrompt}
+      aria-label="Dismiss"
+      className="-my-1.5 -mr-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="h-3.5 w-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  );
+
   const popover = (
     <div
       ref={popoverRef}
       role="group"
       aria-label="When did you watch it?"
       style={popoverStyle}
-      className="thin-scroll overflow-auto rounded-lg border border-zinc-700 bg-zinc-950/95 p-2.5 shadow-xl"
+      className="thin-scroll overflow-auto rounded-2xl border border-white/10 bg-zinc-950/95 p-3 shadow-xl"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-zinc-300">
+        <p className="text-[13px] font-semibold leading-none text-zinc-100">
           When did you watch it?
         </p>
-        <button
-          type="button"
-          onClick={dismissPrompt}
-          aria-label="Dismiss"
-          className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-3 w-3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+        {dismissButton}
       </div>
-      <div className="mt-2 flex gap-1.5">
-        <Button
-          variant="primary"
-          size="sm"
-          type="button"
-          onClick={(event) => chooseFresh(event, true)}
-          className="flex-1"
-        >
-          Just watched
-        </Button>
-        <button
-          type="button"
-          onClick={(event) => chooseFresh(event, false)}
-          className="flex-1 rounded border border-zinc-600 px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-amber-500 hover:text-amber-300"
-        >
-          Watched before
-        </button>
+      <div className="mt-2.5">
+        <FreshChoiceButtons busy={busy} onChoose={chooseFresh} />
       </div>
     </div>
   );
@@ -377,7 +431,7 @@ export function WatchedButton({
       className={`inline-flex items-center justify-center rounded-full border px-2 py-1 text-[11px] font-medium transition disabled:cursor-wait ${
         isFreshWatched
           ? 'border-emerald-700/60 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-          : 'border-amber-700/60 bg-amber-950/40 text-amber-300 hover:bg-amber-900/40'
+          : 'border-violet-400/50 bg-violet-950/40 text-violet-300 hover:bg-violet-900/40'
       }`}
     >
       {isFreshWatched ? 'Just watched' : 'Watched before'}
@@ -419,48 +473,16 @@ export function WatchedButton({
         <div
           role="group"
           aria-label="When did you watch it?"
-          className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/85 p-2"
+          className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/85 p-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-zinc-200">
+            <p className="text-xs font-semibold leading-none text-zinc-100">
               When did you watch it?
             </p>
-            <button
-              type="button"
-              onClick={dismissPrompt}
-              aria-label="Dismiss"
-              className="inline-flex h-8 w-8 items-center justify-center rounded text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className="h-3 w-3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
+            {dismissButton}
           </div>
-          <div className="mt-2 flex flex-col gap-1">
-            <Button
-              variant="primary"
-              size="xs"
-              type="button"
-              onClick={(event) => chooseFresh(event, true)}
-            >
-              Just watched
-            </Button>
-            <button
-              type="button"
-              onClick={(event) => chooseFresh(event, false)}
-              className="rounded border border-zinc-600 px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-amber-500 hover:text-amber-300"
-            >
-              Watched before
-            </button>
+          <div className="mt-2">
+            <FreshChoiceButtons busy={busy} onChoose={chooseFresh} />
           </div>
         </div>
       ) : null}

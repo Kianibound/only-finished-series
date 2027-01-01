@@ -63,10 +63,10 @@ function SuggestButton({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/suggest"
-      className={`inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-300/55 text-sm font-bold text-emerald-300 transition hover:border-emerald-200 hover:bg-emerald-300/[0.14] hover:text-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+      className={`inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-emerald-300/55 text-sm font-bold leading-none text-emerald-300 transition hover:border-emerald-200 hover:bg-emerald-300/[0.14] hover:text-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
         compact
-          ? 'bg-emerald-300/[0.08] px-4 py-2 sm:px-6'
-          : 'w-full px-6 py-3 hover:bg-emerald-300/[0.08] md:w-auto'
+          ? 'bg-emerald-300/[0.08] px-4 sm:px-6'
+          : 'w-full px-6 hover:bg-emerald-300/[0.08] md:w-auto'
       }`}
     >
       Suggest a series to add
@@ -77,28 +77,34 @@ function SuggestButton({ compact = false }: { compact?: boolean }) {
 function StaticFooter() {
   return (
     <footer className="mt-10 border-t border-white/[0.09] bg-white/[0.025]">
-      <div className="mx-auto grid max-w-7xl items-center gap-7 px-4 py-9 sm:px-8 md:grid-cols-[1.2fr_1.4fr_auto] md:gap-9">
-        <div>
-          <p className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-zinc-100">
+      {/* One vertical axis: every column stretches to the row height
+          and centers its own block, with explicit line-heights, so
+          brand / TMDB / button share the same center line instead of
+          three blocks of different heights with uneven baselines. */}
+      <div className="mx-auto grid max-w-7xl items-stretch gap-7 px-4 py-9 sm:px-8 md:grid-cols-[1.2fr_1.4fr_auto] md:gap-9">
+        <div className="flex flex-col justify-center">
+          <p className="flex items-center gap-2.5 text-lg font-extrabold leading-none tracking-tight text-zinc-100">
             <BrandMark />
             Finished Series
           </p>
-          <p className="mt-2.5 max-w-xs text-sm leading-relaxed text-zinc-400">
+          <p className="mt-2 max-w-xs text-sm leading-snug text-zinc-400">
             Only finished series — no waiting for a next season.
           </p>
         </div>
 
-        <div className="text-[13px] leading-relaxed text-zinc-400">
+        <div className="flex flex-col justify-center text-[13px] leading-snug text-zinc-400">
           <p>
             This product uses the TMDB API but is not endorsed or certified by
             TMDB.
           </p>
-          <div className="mt-2.5">
+          <div className="mt-2 leading-none">
             <TmdbBadge />
           </div>
         </div>
 
-        <SuggestButton />
+        <div className="flex items-center md:justify-end">
+          <SuggestButton />
+        </div>
       </div>
     </footer>
   );
@@ -148,23 +154,33 @@ function StickyFooter() {
         className={`sticky-footer-bar fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] ${
           atPageEnd
             ? 'border-white/[0.09] bg-zinc-900'
-            : 'border-white/10 bg-zinc-950/55 backdrop-blur-md backdrop-saturate-150'
+            : // While scrolling: clearly transparent (30% graphite)
+              // so the content passing behind stays visible and the
+              // bar stops competing for focus; backdrop blur +
+              // brighter text keep every word readable. Fully
+              // opaque only at the page end (above).
+              'border-white/10 bg-zinc-950/30 backdrop-blur-md backdrop-saturate-150'
         }`}
       >
-        <div className="mx-auto grid h-[var(--sticky-footer-h)] max-w-7xl grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-1 px-4 py-2 sm:flex sm:gap-6 sm:px-8">
-          <p className="flex min-w-0 items-center gap-2.5">
+        {/* One vertical axis: fixed bar height, every item centered
+            on the same center line (items-center + content-center),
+            explicit leading on every text line, logo and button
+            self-centered — no uneven baselines between brand, TMDB
+            sentence and Suggest. */}
+        <div className="mx-auto grid h-[var(--sticky-footer-h)] max-w-7xl grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-1.5 px-4 sm:flex sm:gap-6 sm:px-8">
+          <p className="flex min-w-0 items-center gap-2.5 self-center">
             <BrandMark small />
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold tracking-tight text-zinc-100">
+              <span className="block text-sm font-extrabold leading-tight tracking-tight text-zinc-100">
                 Finished Series
               </span>
-              <span className="hidden text-xs leading-tight text-zinc-400 min-[420px]:block">
+              <span className="mt-0.5 hidden text-xs leading-tight text-zinc-300 min-[420px]:block">
                 Only finished series — no waiting for a next season.
               </span>
             </span>
           </p>
 
-          <p className="order-3 col-span-2 text-[11px] leading-snug text-zinc-400 sm:order-none sm:min-w-0 sm:flex-1 sm:text-xs">
+          <p className="order-3 col-span-2 self-center text-[11px] leading-snug text-zinc-300 sm:order-none sm:min-w-0 sm:flex-1 sm:text-xs">
             <span className="min-[420px]:hidden">
               Only finished series — no waiting for a next season.{' '}
             </span>
@@ -174,14 +190,14 @@ function StickyFooter() {
               href="https://www.themoviedb.org/"
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-zinc-300 underline decoration-zinc-600 underline-offset-2 transition hover:text-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="font-semibold text-zinc-100 underline decoration-zinc-500 underline-offset-2 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               aria-label="TMDB website"
             >
               themoviedb.org
             </a>
           </p>
 
-          <span className="order-2 sm:order-none">
+          <span className="order-2 flex items-center self-center sm:order-none">
             <SuggestButton compact />
           </span>
         </div>

@@ -18,13 +18,28 @@ export interface AnchoredMenuOptions {
   maxHeight?: number;
   /** Gap between the anchor and the menu. */
   gap?: number;
+  /**
+   * Horizontal alignment for below/above placement: 'start' aligns
+   * left edges, 'end' aligns right edges (for anchors at the right
+   * edge of a card, so the menu grows leftwards over the card
+   * instead of spilling past it). Still clamped to the viewport.
+   */
+  align?: 'start' | 'end';
+  /**
+   * 'left' opens beside the anchor (top edges aligned, clamped
+   * vertically) when there is room — for icon buttons whose key
+   * content sits directly below them (score, title), which a
+   * below-placement would cover. Falls back to below/above when
+   * the left side is too narrow (small screens).
+   */
+  preferSide?: 'below' | 'left';
 }
 
 export interface AnchoredMenu<T extends HTMLElement = HTMLDivElement> {
   menuRef: RefObject<T | null>;
   /** Fixed-position style for the portalled menu element. */
   style: CSSProperties;
-  placement: 'below' | 'above';
+  placement: 'below' | 'above' | 'left';
 }
 
 /** Distance kept between the menu and every viewport edge. */
@@ -36,7 +51,7 @@ interface MenuPosition {
   left: number;
   width: number;
   maxHeight: number;
-  placement: 'below' | 'above';
+  placement: 'below' | 'above' | 'left';
   top?: number;
   bottom?: number;
 }
@@ -59,7 +74,14 @@ export function useAnchoredMenu<T extends HTMLElement = HTMLDivElement>(
   anchorRef: RefObject<HTMLElement | null>,
   options: AnchoredMenuOptions = {},
 ): AnchoredMenu<T> {
-  const { width = 'anchor', minWidth = 0, maxHeight = 320, gap = 8 } = options;
+  const {
+    width = 'anchor',
+    minWidth = 0,
+    maxHeight = 320,
+    gap = 8,
+    align = 'start',
+    preferSide = 'below',
+  } = options;
   const menuRef = useRef<T | null>(null);
   const [position, setPosition] = useState<MenuPosition | null>(null);
 
@@ -77,12 +99,35 @@ export function useAnchoredMenu<T extends HTMLElement = HTMLDivElement>(
       Math.max(width === 'anchor' ? rect.width : width, minWidth),
       viewportWidth - VIEWPORT_MARGIN * 2,
     );
-    const left = Math.max(
-      VIEWPORT_MARGIN,
-      Math.min(rect.left, viewportWidth - VIEWPORT_MARGIN - menuWidth),
-    );
     const spaceBelow = viewportHeight - rect.bottom - gap - VIEWPORT_MARGIN;
     const spaceAbove = rect.top - gap - VIEWPORT_MARGIN;
+    const spaceLeft = rect.left - gap - VIEWPORT_MARGIN;
+
+    // Beside the anchor when asked for and it fits: top edges
+    // aligned, then clamped so the whole menu stays on screen.
+    if (preferSide === 'left' && spaceLeft >= menuWidth) {
+      const cappedHeight = Math.min(
+        maxHeight,
+        viewportHeight - VIEWPORT_MARGIN * 2,
+      );
+      setPosition({
+        left: rect.left - gap - menuWidth,
+        width: menuWidth,
+        maxHeight: Math.max(96, cappedHeight),
+        placement: 'left',
+        top: Math.max(
+          VIEWPORT_MARGIN,
+          Math.min(rect.top, viewportHeight - VIEWPORT_MARGIN - cappedHeight),
+        ),
+      });
+      return;
+    }
+
+    const alignedLeft = align === 'end' ? rect.right - menuWidth : rect.left;
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(alignedLeft, viewportWidth - VIEWPORT_MARGIN - menuWidth),
+    );
     // Flip only when the menu would not fit below and above is roomier.
     const placement =
       spaceBelow < maxHeight && spaceAbove > spaceBelow ? 'above' : 'below';
@@ -97,7 +142,7 @@ export function useAnchoredMenu<T extends HTMLElement = HTMLDivElement>(
         ? { top: rect.bottom + gap }
         : { bottom: viewportHeight - rect.top + gap }),
     });
-  }, [anchorRef, gap, maxHeight, minWidth, width]);
+  }, [align, anchorRef, gap, maxHeight, minWidth, preferSide, width]);
 
   // Measure before paint when the menu opens, so it never flashes at a
   // stale spot; hide it until the first measurement lands.
@@ -143,9 +188,9 @@ export function useAnchoredMenu<T extends HTMLElement = HTMLDivElement>(
         width: position.width,
         maxHeight: position.maxHeight,
         zIndex: MENU_Z_INDEX,
-        ...(position.placement === 'below'
-          ? { top: position.top }
-          : { bottom: position.bottom }),
+        ...(position.placement === 'above'
+          ? { bottom: position.bottom }
+          : { top: position.top }),
       }
     : {
         position: 'fixed',
