@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 /**
  * EndWrap app icons, generated as PNG by code (next/og) instead of
- * committed binary files: the E1 mark on a graphite tile, so it stays
+ * committed binary files: the original A mark on a graphite tile, so it stays
  * legible on light browser chrome and home screens at 16px. The tile
  * is rounded for favicons; apple/maskable icons are full-bleed (the
  * platform applies its own mask) with the mark inside the safe zone.
@@ -34,12 +34,11 @@ export function brandIcon(
         height={mark}
         style={{ width: mark, height: mark }}
       >
-        <path
-          transform="matrix(0.10256 0 0 -0.10256 8.34 86)"
-          d="M233 565V423H462V291H233V137H492V0H62V702H492V565Z"
-          fill="#D7DEE2"
-        />
-        <circle cx="74.8" cy="78" r="10.5" fill="#3ECF8E" />
+        <rect x="14" y="14" width="16" height="72" rx="3" fill="#D7DEE2" />
+        <rect x="14" y="14" width="58" height="15" rx="3" fill="#D7DEE2" />
+        <rect x="14" y="43" width="44" height="14" rx="3" fill="#D7DEE2" />
+        <rect x="14" y="71" width="40" height="15" rx="3" fill="#D7DEE2" />
+        <circle cx="72" cy="78" r="11" fill="#3ECF8E" />
       </svg>
     </div>,
     { width: size, height: size },

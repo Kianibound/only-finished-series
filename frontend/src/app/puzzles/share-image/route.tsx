@@ -81,7 +81,7 @@ const SIZES = {
 const WIDE_TRAIL_WIDTH = 700;
 const WIDE_COLUMN_GAP = 56;
 
-// The EndWrap E1 mark as inline SVG — satori renders it directly, so
+// The EndWrap original A mark as inline SVG — satori renders it directly, so
 // the OG image needs no raster asset.
 function LogoMark({ size }: { size: number }) {
   return (
@@ -91,12 +91,11 @@ function LogoMark({ size }: { size: number }) {
       height={size}
       style={{ width: size, height: size, flexShrink: 0 }}
     >
-      <path
-        transform="matrix(0.10256 0 0 -0.10256 8.34 86)"
-        d="M233 565V423H462V291H233V137H492V0H62V702H492V565Z"
-        fill="#D7DEE2"
-      />
-      <circle cx="74.8" cy="78" r="10.5" fill="#3ECF8E" />
+      <rect x="14" y="14" width="16" height="72" rx="3" fill="#D7DEE2" />
+      <rect x="14" y="14" width="58" height="15" rx="3" fill="#D7DEE2" />
+      <rect x="14" y="43" width="44" height="14" rx="3" fill="#D7DEE2" />
+      <rect x="14" y="71" width="40" height="15" rx="3" fill="#D7DEE2" />
+      <circle cx="72" cy="78" r="11" fill="#3ECF8E" />
     </svg>
   );
 }
