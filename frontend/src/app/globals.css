@@ -1081,3 +1081,26 @@ button > svg {
     animation: none;
   }
 }
+
+/* ===== Sticky footer bar (site-footer.tsx) =====
+   --sticky-footer-h is the fixed slim bar's content height. The
+   safe-area inset is added on top at every use site (body padding in
+   layout.tsx, BackToTop and toast offsets, the bar's own padding), so
+   the bar never covers content and floating controls sit above it.
+   Frosted <-> solid is a background/border colour cross-fade only —
+   compositor-friendly, no layout motion. */
+:root {
+  --sticky-footer-h: 3.75rem;
+}
+
+.sticky-footer-bar {
+  transition:
+    background-color 0.3s ease-out,
+    border-color 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sticky-footer-bar {
+    transition: none;
+  }
+}

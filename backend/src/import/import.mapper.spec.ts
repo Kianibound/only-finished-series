@@ -16,7 +16,8 @@ const baseDetails: TmdbSeriesDetailsWithCredits = {
   overview: 'A chemistry teacher turns to crime.',
   status: 'Ended',
   type: 'Scripted',
-  origin_country: ['US'],
+  original_language: 'EN',
+  origin_country: ['us'],
   first_air_date: '2008-01-20',
   last_air_date: '2013-09-29',
   number_of_seasons: 5,
@@ -119,6 +120,7 @@ describe('mapTmdbSeries', () => {
     expect(result.data.persianTitle).toBeNull();
     expect(result.data.overviewFa).toBeNull();
     expect(result.data.status).toBe('ENDED');
+    expect(result.data.originalLanguage).toBe('en');
     expect(result.data.originCountry).toBe('US');
     expect(result.data.firstAirYear).toBe(2008);
     expect(result.data.lastAirYear).toBe(2013);
@@ -140,6 +142,36 @@ describe('mapTmdbSeries', () => {
         logoPath: '/amc.png',
       },
     ]);
+  });
+
+  it('normalizes origin facts and skips blank country entries', () => {
+    const result = mapTmdbSeries({
+      ...baseDetails,
+      original_language: ' JA ',
+      origin_country: ['', ' jp '],
+    });
+
+    if (!result.ok) {
+      throw new Error(`Expected a mapped series, got ${result.reason}`);
+    }
+
+    expect(result.data.originalLanguage).toBe('ja');
+    expect(result.data.originCountry).toBe('JP');
+  });
+
+  it('maps missing origin facts to null, never blank strings', () => {
+    const result = mapTmdbSeries({
+      ...baseDetails,
+      original_language: '  ',
+      origin_country: [],
+    });
+
+    if (!result.ok) {
+      throw new Error(`Expected a mapped series, got ${result.reason}`);
+    }
+
+    expect(result.data.originalLanguage).toBeNull();
+    expect(result.data.originCountry).toBeNull();
   });
 
   it('maps a canceled series and keeps its status distinct', () => {

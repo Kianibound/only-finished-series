@@ -5,15 +5,18 @@ import { EndingVotesService } from './ending-votes.service';
 
 describe('EndingVotesService', () => {
   const seriesFindUnique = vi.fn();
-  const watchedFindUnique = vi.fn();
+  const queryRaw = vi.fn();
   const voteUpsert = vi.fn();
   const voteFindUnique = vi.fn();
   const voteDeleteMany = vi.fn();
   const voteGroupBy = vi.fn();
 
   const prisma = {
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn(prisma),
+    ),
+    $queryRaw: queryRaw,
     series: { findUnique: seriesFindUnique },
-    watchedSeries: { findUnique: watchedFindUnique },
     endingVote: {
       upsert: voteUpsert,
       findUnique: voteFindUnique,
@@ -36,7 +39,7 @@ describe('EndingVotesService', () => {
   });
 
   it('saves a vote for a watched series and returns the summary', async () => {
-    watchedFindUnique.mockResolvedValue({ id: 1 });
+    queryRaw.mockResolvedValue([{ id: 1 }]);
     voteUpsert.mockResolvedValue({ id: 5 });
     voteGroupBy.mockResolvedValue([{ ...answers, _count: { _all: 1 } }]);
 
@@ -60,7 +63,7 @@ describe('EndingVotesService', () => {
     // Regression (2027-01-01): saving showed success but the count
     // still read as nobody having voted. The write path must be
     // visible to the very next summary read, starting from zero.
-    watchedFindUnique.mockResolvedValue({ id: 1 });
+    queryRaw.mockResolvedValue([{ id: 1 }]);
     const stored = new Map<string, typeof answers>();
     voteUpsert.mockImplementation(
       (args: {
@@ -97,7 +100,7 @@ describe('EndingVotesService', () => {
   });
 
   it('edits the existing vote on a second save (upsert, one per user)', async () => {
-    watchedFindUnique.mockResolvedValue({ id: 1 });
+    queryRaw.mockResolvedValue([{ id: 1 }]);
     voteUpsert.mockResolvedValue({ id: 5 });
 
     await service.save(7, 1396, {
@@ -119,7 +122,7 @@ describe('EndingVotesService', () => {
   });
 
   it('rejects voting on a series the caller has not marked watched', async () => {
-    watchedFindUnique.mockResolvedValue(null);
+    queryRaw.mockResolvedValue([]);
 
     await expect(service.save(7, 1396, { ...answers })).rejects.toThrow(
       new ForbiddenException(
@@ -173,6 +176,17 @@ describe('EndingVotesService', () => {
     await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('cannot delete another user vote (scoped to the caller)', async () => {
+    voteDeleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.remove(8, 1396)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(voteDeleteMany).toHaveBeenCalledWith({
+      where: { userId: 8, seriesId: 42 },
+    });
   });
 
   it('aggregates the public summary with one groupBy', async () => {

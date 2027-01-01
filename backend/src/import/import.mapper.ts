@@ -221,6 +221,33 @@ export function pickOfficialTrailer(videos: TmdbVideo[]): ImportTrailer | null {
   };
 }
 
+/**
+ * Normalized origin facts, shared by the importer and the
+ * language/country backfills so every write path stores the same
+ * shape the region filters compare against ('ja', 'JP', ...):
+ * language lower-case, country upper-case, blank = null. Country
+ * takes the first non-blank entry — TMDB sometimes leads with ''.
+ */
+export function mapOriginalLanguage(
+  value: string | null | undefined,
+): string | null {
+  return value?.trim().toLowerCase() || null;
+}
+
+export function mapOriginCountry(
+  values: string[] | null | undefined,
+): string | null {
+  for (const value of values ?? []) {
+    const country = value?.trim().toUpperCase();
+
+    if (country) {
+      return country;
+    }
+  }
+
+  return null;
+}
+
 export function mapTmdbStatus(
   status: string | null | undefined,
 ): 'ENDED' | 'CANCELED' | null {
@@ -276,8 +303,8 @@ export function mapTmdbSeries(
       tmdbId: details.id,
       title,
       originalTitle,
-      originalLanguage: details.original_language?.trim() || null,
-      originCountry: details.origin_country?.[0]?.trim() || null,
+      originalLanguage: mapOriginalLanguage(details.original_language),
+      originCountry: mapOriginCountry(details.origin_country),
       externalIds: {
         imdbId: details.external_ids?.imdb_id?.trim() || null,
         tvdbId:

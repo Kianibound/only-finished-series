@@ -536,6 +536,54 @@ describe('ImportService verification gate', () => {
     );
   });
 
+  it('stores language and country on create and update', async () => {
+    verify.mockResolvedValue({ ok: true });
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve({
+        ...makeDetails(id, `Show ${id}`),
+        original_language: 'en',
+        origin_country: ['US'],
+      }),
+    );
+
+    await service.run();
+
+    expect(seriesUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          originalLanguage: 'en',
+          originCountry: 'US',
+        }),
+        update: expect.objectContaining({
+          originalLanguage: 'en',
+          originCountry: 'US',
+        }),
+      }),
+    );
+  });
+
+  it('never nulls stored language/country on a re-import lacking them', async () => {
+    verify.mockResolvedValue({ ok: true });
+    // makeDetails carries no original_language / origin_country.
+    fetchSeriesDetailsWithCredits.mockImplementation((id: number) =>
+      Promise.resolve(makeDetails(id, `Show ${id}`)),
+    );
+
+    await service.run();
+
+    const call = seriesUpsert.mock.calls[0]?.[0] as {
+      create: Record<string, unknown>;
+      update: Record<string, unknown>;
+    };
+    expect(call.create.originalLanguage).toBeNull();
+    expect(call.create.originCountry).toBeNull();
+    // undefined = Prisma leaves the stored value unchanged.
+    expect(call.update.originalLanguage).toBeUndefined();
+    expect(call.update.originCountry).toBeUndefined();
+    expect(call.update.persianTitle).toBeUndefined();
+    expect(call.update.overviewFa).toBeUndefined();
+  });
+
   it('persists the episode runtime on upsert', async () => {
     verify.mockResolvedValue({ ok: true });
 

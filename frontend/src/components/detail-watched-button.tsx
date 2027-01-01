@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EndingVoteForm } from '@/components/ending-vote-form';
 import { WatchedButton } from '@/components/watched-button';
-import { fetchMyEndingVote } from '@/lib/ending-votes-api';
+import { loadEndingVoteState } from '@/lib/ending-vote-state';
+import { useCurrentUser } from '@/lib/use-current-user';
 
 /**
  * Detail-page watched button plus the optional ending-vote step:
@@ -13,14 +14,24 @@ import { fetchMyEndingVote } from '@/lib/ending-votes-api';
  * blocks or delays marking watched, shows once per marking, and
  * stays away when the viewer already voted. Cards keep the plain
  * shared WatchedButton — the prompt lives on the detail page only.
+ *
+ * The already-voted check and the form both go through the shared
+ * ending-vote store, so voting here immediately updates the strip
+ * (and closes its dropdown if it was open behind the modal).
  */
 export function DetailWatchedButton({ tmdbId }: { tmdbId: number }) {
+  const { user } = useCurrentUser();
   const [promptOpen, setPromptOpen] = useState(false);
 
   async function handleWatched() {
+    if (!user) {
+      return;
+    }
     try {
-      const vote = await fetchMyEndingVote(tmdbId);
-      if (!vote) {
+      const entry = await loadEndingVoteState(tmdbId, user.id, {
+        refreshMyVote: true,
+      });
+      if (!entry.myVote) {
         setPromptOpen(true);
       }
     } catch {
@@ -39,7 +50,7 @@ export function DetailWatchedButton({ tmdbId }: { tmdbId: number }) {
         onWatched={() => void handleWatched()}
       />
 
-      {promptOpen
+      {promptOpen && user
         ? createPortal(
             <div
               className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
@@ -62,11 +73,13 @@ export function DetailWatchedButton({ tmdbId }: { tmdbId: number }) {
                 <div className="mt-5">
                   <EndingVoteForm
                     tmdbId={tmdbId}
-                    initialVote={null}
+                    userId={user.id}
+                    origin="watched-modal"
                     onSkip={() => setPromptOpen(false)}
                     onSaved={() => {
                       // Saved message first, then close. The strip
-                      // updates via ENDING_VOTE_SAVED_EVENT.
+                      // updates (and its dropdown closes) via the
+                      // shared ending-vote store.
                       window.setTimeout(() => setPromptOpen(false), 2200);
                     }}
                   />

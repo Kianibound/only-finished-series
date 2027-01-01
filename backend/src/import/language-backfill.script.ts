@@ -16,7 +16,11 @@ async function main(): Promise<void> {
     const limit = limitArg
       ? Number(limitArg.slice('--limit='.length))
       : undefined;
-    const summary = await service.backfill(limit);
+    const afterArg = process.argv.find((arg) => arg.startsWith('--after='));
+    const afterId = afterArg
+      ? Number(afterArg.slice('--after='.length))
+      : undefined;
+    const summary = await service.backfill(limit, afterId);
     logger.log(`Language backfill finished: ${JSON.stringify(summary)}`);
   } finally {
     await app.close();

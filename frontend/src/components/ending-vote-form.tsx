@@ -1,23 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChoiceChips } from '@/components/choice-chips';
 import { Button } from '@/components/ui';
 import { ApiError } from '@/lib/api-client';
-import {
-  fetchMyEndingVote,
-  saveEndingVote,
-  type EndingKind,
-  type EndingSatisfaction,
-  type EndingVote,
-  type EndingVotesSummary,
-  type EndingWorthIt,
+import type {
+  EndingKind,
+  EndingSatisfaction,
+  EndingVote,
+  EndingVotesSummary,
+  EndingWorthIt,
 } from '@/lib/ending-votes-api';
+import {
+  changedElsewhere,
+  loadEndingVoteState,
+  saveEndingVoteAndPublish,
+  useEndingVoteEntry,
+} from '@/lib/ending-vote-state';
 
 interface EndingVoteFormProps {
   tmdbId: number;
-  /** Prefilled vote when the parent already loaded it; undefined = load /me here. */
-  initialVote?: EndingVote | null;
+  userId: number;
+  /**
+   * Which surface this form lives on ('strip', 'watched-modal').
+   * Saves publish with this origin so other surfaces can react —
+   * e.g. the strip dropdown closes when the modal saves.
+   */
+  origin: string;
   onSaved?: (summary: EndingVotesSummary | null, vote: EndingVote) => void;
   /** Optional Skip action (watched-flow prompt); never blocks marking watched. */
   onSkip?: () => void;
@@ -45,60 +54,68 @@ const WORTH_OPTIONS: readonly { value: EndingWorthIt; label: string }[] = [
 ];
 
 /**
- * The three ending questions, shared by the detail strip and the
- * optional after-watched prompt. Result messages render under the
- * form — never an alert or toast (notifications standard).
+ * The three ending questions, shared by the detail strip dropdown
+ * and the optional after-watched modal — identical layout in both.
+ *
+ * The draft always initialises from the shared store's own-vote
+ * (never a per-surface copy), and if the vote changes elsewhere
+ * while this form is mounted the draft follows it. Result messages
+ * render under the form — never an alert or toast (notifications
+ * standard).
  */
 export function EndingVoteForm({
   tmdbId,
-  initialVote,
+  userId,
+  origin,
   onSaved,
   onSkip,
 }: EndingVoteFormProps) {
+  const entry = useEndingVoteEntry(tmdbId);
   const [ending, setEnding] = useState<EndingKind | null>(
-    initialVote?.ending ?? null,
+    entry?.myVote?.ending ?? null,
   );
   const [satisfaction, setSatisfaction] = useState<EndingSatisfaction | null>(
-    initialVote?.satisfaction ?? null,
+    entry?.myVote?.satisfaction ?? null,
   );
   const [worthIt, setWorthIt] = useState<EndingWorthIt | null>(
-    initialVote?.worthIt ?? null,
+    entry?.myVote?.worthIt ?? null,
   );
-  const [loadingVote, setLoadingVote] = useState(initialVote === undefined);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
     tone: 'ok' | 'error';
     text: string;
   } | null>(null);
+  // Draft is only trustworthy once the store's own-vote has loaded.
+  const draftReadyRef = useRef(Boolean(entry?.myVoteLoaded));
+  const seenRevisionRef = useRef(entry?.revision ?? 0);
+
+  // Fill the store if this surface mounted before anyone loaded it.
+  useEffect(() => {
+    void loadEndingVoteState(tmdbId, userId);
+  }, [tmdbId, userId]);
 
   useEffect(() => {
-    if (initialVote !== undefined) {
+    if (!entry) {
       return;
     }
-
-    let cancelled = false;
-    fetchMyEndingVote(tmdbId)
-      .then((vote) => {
-        if (cancelled || !vote) {
-          return;
-        }
-        setEnding(vote.ending);
-        setSatisfaction(vote.satisfaction);
-        setWorthIt(vote.worthIt);
-      })
-      .catch(() => {
-        // Prefill is best-effort; the form still works without it.
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingVote(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [tmdbId, initialVote]);
+    if (!draftReadyRef.current && entry.myVoteLoaded) {
+      draftReadyRef.current = true;
+      seenRevisionRef.current = entry.revision;
+      setEnding(entry.myVote?.ending ?? null);
+      setSatisfaction(entry.myVote?.satisfaction ?? null);
+      setWorthIt(entry.myVote?.worthIt ?? null);
+      return;
+    }
+    // Saved or cleared on another surface: follow the shared vote
+    // instead of keeping stale choices on screen.
+    if (changedElsewhere(entry, seenRevisionRef.current, origin)) {
+      setEnding(entry.myVote?.ending ?? null);
+      setSatisfaction(entry.myVote?.satisfaction ?? null);
+      setWorthIt(entry.myVote?.worthIt ?? null);
+      setMessage(null);
+    }
+    seenRevisionRef.current = entry.revision;
+  }, [entry, origin]);
 
   async function handleSave() {
     if (!ending || !satisfaction || !worthIt) {
@@ -114,7 +131,12 @@ export function EndingVoteForm({
     setMessage(null);
 
     try {
-      const summary = await saveEndingVote(tmdbId, vote);
+      const summary = await saveEndingVoteAndPublish(
+        tmdbId,
+        userId,
+        vote,
+        origin,
+      );
       setMessage({
         tone: 'ok',
         text: summary
@@ -135,13 +157,14 @@ export function EndingVoteForm({
     }
   }
 
+  const loadingVote = !entry?.myVoteLoaded;
   const busy = loadingVote || saving;
 
   return (
     <div>
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <div>
-          <p className="mb-1.5 text-[13px] font-semibold text-zinc-200">
+      <div className="flex flex-col gap-4">
+        <div className="grid items-center gap-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <p className="text-[13px] font-semibold text-zinc-200">
             How does it end?
           </p>
           <ChoiceChips
@@ -150,10 +173,11 @@ export function EndingVoteForm({
             value={ending}
             onChange={setEnding}
             disabled={busy}
+            layout="equal"
           />
         </div>
-        <div>
-          <p className="mb-1.5 text-[13px] font-semibold text-zinc-200">
+        <div className="grid items-center gap-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <p className="text-[13px] font-semibold text-zinc-200">
             Satisfied with the ending?
           </p>
           <ChoiceChips
@@ -162,10 +186,11 @@ export function EndingVoteForm({
             value={satisfaction}
             onChange={setSatisfaction}
             disabled={busy}
+            layout="equal"
           />
         </div>
-        <div>
-          <p className="mb-1.5 text-[13px] font-semibold text-zinc-200">
+        <div className="grid items-center gap-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <p className="text-[13px] font-semibold text-zinc-200">
             Was the journey worth it?
           </p>
           <ChoiceChips
@@ -174,11 +199,12 @@ export function EndingVoteForm({
             value={worthIt}
             onChange={setWorthIt}
             disabled={busy}
+            layout="equal"
           />
         </div>
       </div>
 
-      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+      <div className="mt-4 flex flex-wrap items-center gap-2.5">
         <Button
           variant="primary"
           size="sm"

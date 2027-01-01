@@ -205,7 +205,7 @@ export function EpisodeRatingsChart({
     <section
       id="episode-ratings"
       aria-labelledby="episode-ratings-heading"
-      className="scroll-mt-24"
+      className="scroll-mt-[8.5rem] outline-none sm:scroll-mt-24"
     >
       <h2
         id="episode-ratings-heading"

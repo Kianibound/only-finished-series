@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { lockWatchedSeries } from '../watched/watched-lock';
 import type { UpsertEndingVoteDto } from './dto/upsert-ending-vote.dto';
 import {
   loadEndingVoteSummary,
@@ -59,32 +60,30 @@ export class EndingVotesService {
   ): Promise<EndingVoteSummary> {
     const seriesId = await this.findSeriesId(tmdbId);
 
-    const watched = await this.prisma.watchedSeries.findUnique({
-      where: {
-        userId_seriesId: { userId, seriesId },
-      },
-      select: { id: true },
-    });
-
-    if (!watched) {
-      throw new ForbiddenException(
-        'Mark the series as watched before voting on the ending',
-      );
-    }
-
     const answers = {
       ending: dto.ending,
       satisfaction: dto.satisfaction,
       worthIt: dto.worthIt,
     };
 
-    await this.prisma.endingVote.upsert({
-      where: {
-        userId_seriesId: { userId, seriesId },
-      },
-      create: { userId, seriesId, ...answers },
-      update: answers,
-      select: { id: true },
+    // Watched check + upsert under the watched-row lock, so a
+    // concurrent unwatch cannot slip between them and leave an
+    // orphan vote (see watched-lock.ts).
+    await this.prisma.$transaction(async (tx) => {
+      if (!(await lockWatchedSeries(tx, userId, seriesId))) {
+        throw new ForbiddenException(
+          'Mark the series as watched before voting on the ending',
+        );
+      }
+
+      await tx.endingVote.upsert({
+        where: {
+          userId_seriesId: { userId, seriesId },
+        },
+        create: { userId, seriesId, ...answers },
+        update: answers,
+        select: { id: true },
+      });
     });
 
     return loadEndingVoteSummary(this.prisma, seriesId);

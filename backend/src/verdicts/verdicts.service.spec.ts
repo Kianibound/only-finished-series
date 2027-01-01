@@ -5,7 +5,7 @@ import { VerdictsService } from './verdicts.service';
 
 describe('VerdictsService', () => {
   const seriesFindUnique = vi.fn();
-  const watchedFindUnique = vi.fn();
+  const queryRaw = vi.fn();
   const verdictUpsert = vi.fn();
   const verdictFindUnique = vi.fn();
   const verdictDeleteMany = vi.fn();
@@ -13,12 +13,13 @@ describe('VerdictsService', () => {
   const seriesUpdate = vi.fn();
 
   const prisma = {
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn(prisma),
+    ),
+    $queryRaw: queryRaw,
     series: {
       findUnique: seriesFindUnique,
       update: seriesUpdate,
-    },
-    watchedSeries: {
-      findUnique: watchedFindUnique,
     },
     seriesVerdict: {
       upsert: verdictUpsert,
@@ -42,7 +43,7 @@ describe('VerdictsService', () => {
 
   it('saves a score for a watched series', async () => {
     seriesFindUnique.mockResolvedValue({ id: 42 });
-    watchedFindUnique.mockResolvedValue({ id: 1 });
+    queryRaw.mockResolvedValue([{ id: 1 }]);
     verdictUpsert.mockResolvedValue({ score: 8 });
 
     const result = await service.save(7, 1396, 8);
@@ -58,7 +59,7 @@ describe('VerdictsService', () => {
 
   it('rejects scoring a series the caller has not marked watched', async () => {
     seriesFindUnique.mockResolvedValue({ id: 42 });
-    watchedFindUnique.mockResolvedValue(null);
+    queryRaw.mockResolvedValue([]);
 
     await expect(service.save(7, 1396, 8)).rejects.toBeInstanceOf(
       ForbiddenException,

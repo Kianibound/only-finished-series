@@ -19,8 +19,13 @@ describe('WatchedService', () => {
   const verdictAggregate = vi.fn();
   const endingVoteDeleteMany = vi.fn();
   const seriesUpdate = vi.fn();
-  const transaction = vi.fn(async (operations: unknown[]) =>
-    Promise.all(operations),
+  const transaction = vi.fn(
+    async (
+      operations: unknown[] | ((tx: typeof prisma) => Promise<unknown>),
+    ) =>
+      typeof operations === 'function'
+        ? operations(prisma)
+        : Promise.all(operations),
   );
 
   const prisma = {
@@ -285,13 +290,17 @@ describe('WatchedService', () => {
   });
 
   it('returns 404 when removing a series not marked as watched', async () => {
-    verdictDeleteMany.mockResolvedValue({ count: 0 });
-    endingVoteDeleteMany.mockResolvedValue({ count: 0 });
+    verdictDeleteMany.mockClear();
+    endingVoteDeleteMany.mockClear();
     watchedDeleteMany.mockResolvedValue({ count: 0 });
 
     await expect(service.remove(7, 1396)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    // A failed unwatch has no side effects: verdict and ending vote
+    // are only deleted after the mark itself is gone.
+    expect(verdictDeleteMany).not.toHaveBeenCalled();
+    expect(endingVoteDeleteMany).not.toHaveBeenCalled();
   });
 
   it('clears the date when flipping to watched before', async () => {

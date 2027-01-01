@@ -233,38 +233,30 @@ export class WatchedService {
   }
 
   async remove(userId: number, tmdbId: number): Promise<{ success: true }> {
-    const [, , result] = await this.prisma.$transaction([
-      this.prisma.seriesVerdict.deleteMany({
-        where: {
-          userId,
-          series: {
-            is: { tmdbId },
-          },
+    // One transaction for mark + verdict + ending vote (both are
+    // watched-only, so unwatching removes them together). The mark
+    // is deleted first and a missing mark throws inside the
+    // transaction, rolling everything back — a 404 unwatch must not
+    // silently delete a verdict/vote on its way out. This is the
+    // only unwatch path: detail, profile panel and cards all call
+    // DELETE /watched/:tmdbId.
+    await this.prisma.$transaction(async (tx) => {
+      const where = {
+        userId,
+        series: {
+          is: { tmdbId },
         },
-      }),
-      // Ending votes are watched-only too, so unwatching removes the
-      // vote in the same transaction as the verdict.
-      this.prisma.endingVote.deleteMany({
-        where: {
-          userId,
-          series: {
-            is: { tmdbId },
-          },
-        },
-      }),
-      this.prisma.watchedSeries.deleteMany({
-        where: {
-          userId,
-          series: {
-            is: { tmdbId },
-          },
-        },
-      }),
-    ]);
+      };
 
-    if (result.count === 0) {
-      throw new NotFoundException('Watched series not found');
-    }
+      const result = await tx.watchedSeries.deleteMany({ where });
+
+      if (result.count === 0) {
+        throw new NotFoundException('Watched series not found');
+      }
+
+      await tx.seriesVerdict.deleteMany({ where });
+      await tx.endingVote.deleteMany({ where });
+    });
 
     // Unwatching deletes the verdict too, so the stored worth score
     // must drop that site vote from its blend.

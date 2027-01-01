@@ -50,7 +50,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
+      {/* Bottom padding = sticky footer bar height + safe area, so
+          the fixed bar never covers page content (site-footer.tsx). */}
+      <body className="min-h-screen bg-zinc-950 pb-[calc(var(--sticky-footer-h)+env(safe-area-inset-bottom))] text-zinc-100 antialiased">
         {children}
         <SiteFooter />
         <PageTransition />

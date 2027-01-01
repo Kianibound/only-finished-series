@@ -56,6 +56,7 @@ import {
 import { useWatchedState } from '@/lib/watched-state';
 import { fetchWatchlist, removeFromWatchlist } from '@/lib/watchlist-api';
 import type { WatchlistSort } from '@/lib/watchlist-api';
+import { publishWatchlistChange } from '@/lib/watchlist-state';
 import {
   deleteComment,
   fetchMyComments,
@@ -322,7 +323,30 @@ function ProfileContent() {
   const [avatarToastVisible, setAvatarToastVisible] = useState(false);
   const [commentDeletedToastVisible, setCommentDeletedToastVisible] =
     useState(false);
-  const { total: watchedTotal } = useWatchedState(user?.id ?? null);
+  const { total: watchedTotal, ids: watchedIds } = useWatchedState(
+    user?.id ?? null,
+  );
+  const prevWatchedIdsRef = useRef<Set<number> | null>(null);
+
+  // Unwatching from a watched-list card (or anywhere) removes the
+  // card immediately, not only after the refetch below lands. The
+  // ending vote is cleared through the shared store by
+  // watched-state itself, so the detail page agrees at once.
+  useEffect(() => {
+    const prev = prevWatchedIdsRef.current;
+    prevWatchedIdsRef.current = new Set(watchedIds);
+    if (!prev || prev.size === 0) {
+      return;
+    }
+    const removed = [...prev].filter((id) => !watchedIds.has(id));
+    if (removed.length === 0) {
+      return;
+    }
+    setWatchedSeries((current) =>
+      current.filter((item) => !removed.includes(item.tmdbId)),
+    );
+    setWatchedSeriesTotal((current) => Math.max(0, current - removed.length));
+  }, [watchedIds]);
 
   function selectTab(tab: ProfileTab): void {
     updateParams({ tab }, { push: true });
@@ -708,12 +732,19 @@ function ProfileContent() {
         current.filter((item) => item.tmdbId !== tmdbId),
       );
       setWatchlistTotal((current) => Math.max(0, current - 1));
+      // Keep bookmark buttons everywhere in sync with the panel.
+      if (user) {
+        publishWatchlistChange(user.id, tmdbId, false);
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         setWatchlist((current) =>
           current.filter((item) => item.tmdbId !== tmdbId),
         );
         setWatchlistTotal((current) => Math.max(0, current - 1));
+        if (user) {
+          publishWatchlistChange(user.id, tmdbId, false);
+        }
       } else {
         setError('Could not remove that series. Please try again.');
       }

@@ -254,24 +254,30 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
               role="radio"
               aria-checked={selected}
               onClick={() => setGenre(option.value)}
-              className={`min-h-11 cursor-pointer rounded-[14px] border px-3 py-3 text-left transition duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+              className={`flex min-h-[6rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] border px-2 py-3 text-center transition duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:min-h-[6.5rem] sm:px-3 ${
                 selected
                   ? 'border-[#3ecf8e] bg-[#3ecf8e]/[0.1]'
                   : 'border-white/[0.12] bg-white/[0.04] hover:-translate-y-0.5 hover:border-emerald-300/60 motion-reduce:hover:translate-y-0'
               }`}
             >
+              {/* Fixed-height glyph slot: every tile's label starts at
+                  the same y whatever the glyph's font metrics. */}
               <span
                 aria-hidden="true"
-                className={`block text-lg leading-none ${
+                className={`flex h-6 items-center justify-center text-xl leading-none ${
                   selected ? 'text-[#5ee0a5]' : 'text-emerald-300'
                 }`}
               >
                 {option.glyph}
               </span>
-              <span className="mt-2 block truncate text-sm font-bold text-zinc-100">
+              <span className="block max-w-full break-words text-[13px] font-bold leading-snug text-zinc-100 sm:text-sm">
                 {option.label}
               </span>
-              <span className="mt-0.5 block truncate text-[11.5px] text-zinc-400">
+              <span
+                className={`block max-w-full break-words text-[11px] leading-snug sm:text-[11.5px] ${
+                  selected ? 'text-zinc-300' : 'text-zinc-400'
+                }`}
+              >
                 {option.hint}
               </span>
             </button>
@@ -288,14 +294,37 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
         >
           {status === 'loading' ? 'Finding…' : 'Find my three'}
         </button>
-        <p className="text-xs text-zinc-400">
-          {plan && status === 'done'
-            ? `About ${plan.episodesPerDay} episodes a day.`
-            : 'Finished series that fit the time you have.'}
-          {!authLoading && !user
-            ? ' Log in to hide series you already watched.'
-            : ''}
-        </p>
+        {plan && status === 'done' ? (
+          <p
+            role="status"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#3ecf8e]/50 bg-[#3ecf8e]/[0.12] px-4 py-2 text-sm font-bold text-[#a7f3cd]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.25}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            About {plan.episodesPerDay}{' '}
+            {plan.episodesPerDay === 1 ? 'episode' : 'episodes'} a day
+          </p>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            Finished series that fit the time you have.
+          </p>
+        )}
+        {!authLoading && !user ? (
+          <p className="text-xs text-zinc-400">
+            Log in to hide series you already watched.
+          </p>
+        ) : null}
       </div>
 
       {status === 'loading' ? (

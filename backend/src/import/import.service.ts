@@ -2355,6 +2355,14 @@ export class ImportService {
       },
       update: {
         ...data,
+        // A re-import whose TMDB payload lacks language/country must
+        // not erase values an earlier import or backfill stored
+        // (undefined = leave unchanged). Persian fields are never
+        // supplied by the importer, so they are never overwritten.
+        originalLanguage: series.originalLanguage ?? undefined,
+        originCountry: series.originCountry ?? undefined,
+        persianTitle: series.persianTitle ?? undefined,
+        overviewFa: series.overviewFa ?? undefined,
         genres: { set: genres },
         networks: { set: networks },
         seasons: {

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { BadgesService } from '../badges/badges.service';
+import { lockWatchedSeries } from '../watched/watched-lock';
 import type {
   MyVerdictResponse,
   SaveVerdictResponse,
@@ -42,26 +43,24 @@ export class VerdictsService {
   ): Promise<SaveVerdictResponse> {
     const seriesId = await this.findSeriesId(tmdbId);
 
-    const watched = await this.prisma.watchedSeries.findUnique({
-      where: {
-        userId_seriesId: { userId, seriesId },
-      },
-      select: { id: true },
-    });
+    // Watched check + upsert under the watched-row lock, so a
+    // concurrent unwatch cannot slip between them and leave an
+    // orphan verdict (see watched-lock.ts).
+    const verdict = await this.prisma.$transaction(async (tx) => {
+      if (!(await lockWatchedSeries(tx, userId, seriesId))) {
+        throw new ForbiddenException(
+          'Mark the series as watched before scoring it',
+        );
+      }
 
-    if (!watched) {
-      throw new ForbiddenException(
-        'Mark the series as watched before scoring it',
-      );
-    }
-
-    const verdict = await this.prisma.seriesVerdict.upsert({
-      where: {
-        userId_seriesId: { userId, seriesId },
-      },
-      create: { userId, seriesId, score },
-      update: { score },
-      select: { score: true },
+      return tx.seriesVerdict.upsert({
+        where: {
+          userId_seriesId: { userId, seriesId },
+        },
+        create: { userId, seriesId, score },
+        update: { score },
+        select: { score: true },
+      });
     });
 
     // Site votes blend into the stored worth score (cards + rating

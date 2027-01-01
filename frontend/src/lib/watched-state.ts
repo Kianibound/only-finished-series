@@ -6,6 +6,7 @@ import {
   setWatchedFresh,
   unmarkWatched,
 } from './watched-api';
+import { clearEndingVote } from './ending-vote-state';
 
 interface WatchedCache {
   userId: number;
@@ -186,6 +187,11 @@ export function useWatchedState(userId: number | null) {
         }
 
         update(userId, tmdbId, !watched, markFresh);
+        if (watched) {
+          // Unwatching deletes the ending vote on the backend;
+          // drop it from shared UI state immediately too.
+          clearEndingVote(tmdbId, userId);
+        }
         return !watched;
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
@@ -195,6 +201,7 @@ export function useWatchedState(userId: number | null) {
 
         if (error instanceof ApiError && error.status === 404 && watched) {
           update(userId, tmdbId, false);
+          clearEndingVote(tmdbId, userId);
           return false;
         }
 
@@ -216,7 +223,9 @@ export function useWatchedState(userId: number | null) {
         return true;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
+          // The watched mark is gone server-side, vote included.
           update(userId, tmdbId, false);
+          clearEndingVote(tmdbId, userId);
           return false;
         }
 

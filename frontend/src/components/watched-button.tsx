@@ -595,7 +595,7 @@ export function WatchedButton({
         <ConfirmModal
           open={confirmRemoveOpen}
           title="Remove from watched?"
-          message="This takes the series off your watched list and updates your stats and hours."
+          message="This takes the series off your watched list and updates your stats and hours. Your score and ending vote for it are removed too."
           confirmLabel="Remove"
           tone="danger"
           busy={busy}

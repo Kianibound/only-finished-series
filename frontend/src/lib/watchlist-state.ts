@@ -80,6 +80,22 @@ function update(userId: number, tmdbId: number, saved: boolean): void {
   emit();
 }
 
+/**
+ * Publish a watchlist change made outside this store (the profile
+ * panel removes via the API directly) so bookmark buttons
+ * everywhere agree. No-op when the store has not loaded for this
+ * viewer yet — inventing a cache here would claim "nothing saved".
+ */
+export function publishWatchlistChange(
+  userId: number,
+  tmdbId: number,
+  saved: boolean,
+): void {
+  if (cache?.userId === userId) {
+    update(userId, tmdbId, saved);
+  }
+}
+
 export function useWatchlistState(userId: number | null) {
   const [ids, setIds] = useState<Set<number>>(() =>
     userId !== null && cache?.userId === userId
