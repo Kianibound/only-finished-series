@@ -34,7 +34,7 @@ export function AvatarUpdatedToast({
       aria-live="polite"
       aria-label="Avatar updated. Click to dismiss."
       onClick={onDismiss}
-      className="toast-rise fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-[70] flex cursor-pointer items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-950/95 px-4 py-2.5 text-sm font-semibold text-emerald-200 shadow-lg shadow-emerald-950/40 backdrop-blur transition hover:border-emerald-400 hover:text-emerald-100"
+      className="toast-rise fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-[70] flex cursor-pointer items-center gap-2 rounded-full border border-emerald-500/60 bg-emerald-950/95 px-4 py-2.5 text-sm font-semibold text-emerald-200 shadow-lg shadow-emerald-950/40 backdrop-blur transition hover:border-emerald-400 hover:text-emerald-100"
     >
       <svg
         viewBox="0 0 24 24"

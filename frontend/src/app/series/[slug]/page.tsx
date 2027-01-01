@@ -17,7 +17,6 @@ import { Rail } from '@/components/rail';
 import { ReportNotFinishedButton } from '@/components/report-not-finished-button';
 import { SeasonList } from '@/components/season-list';
 import { SiteHeader } from '@/components/site-header';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { TrailerPlayer } from '@/components/trailer-player';
 import { VerdictSection } from '@/components/verdict-section';
 import { DetailInsightsStrip } from '@/components/detail-insights-strip';
@@ -504,8 +503,6 @@ export default async function SeriesDetailPage({
           <CommentsSection tmdbId={series.tmdbId} initialData={comments} />
         </Reveal>
       </main>
-
-      <TmdbAttribution />
     </div>
   );
 }

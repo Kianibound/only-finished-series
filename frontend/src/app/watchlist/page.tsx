@@ -12,7 +12,6 @@ import {
 } from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { BackToTop } from '@/components/back-to-top';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { SiteHeader } from '@/components/site-header';
 import { WatchlistCard } from '@/components/watchlist-card';
 import { ApiError } from '@/lib/api-client';
@@ -400,8 +399,6 @@ function WatchlistContent() {
           </div>
         )}
       </main>
-
-      <TmdbAttribution />
       <BackToTop />
     </div>
   );

@@ -17,7 +17,6 @@ import { SectionToneWrap } from '@/components/section-wash';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
 import { TimePlanner } from '@/components/time-planner';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
   fetchSeries,
@@ -586,16 +585,6 @@ export function HomeClient() {
           ) : null}
         </SectionToneWrap>
       </main>
-
-      <div className="mx-auto max-w-7xl px-4 pb-24 sm:pb-8">
-        <SectionToneWrap
-          tone={goalVisible ? 'plain' : 'wash'}
-          backdropPath={featured[3]?.backdropPath ?? null}
-          className="mt-6"
-        >
-          <TmdbAttribution />
-        </SectionToneWrap>
-      </div>
 
       <BackToTop />
     </div>

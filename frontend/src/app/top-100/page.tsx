@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { BackToHome } from '@/components/back-to-home';
 import { SiteHeader } from '@/components/site-header';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { Top100List } from '@/components/top-100-list';
 import { MutedText, Skeleton } from '@/components/ui';
 import { fetchTop100 } from '@/lib/top-100-data';
@@ -188,8 +187,6 @@ export default function Top100Page({ searchParams }: Top100PageProps) {
           <Top100TabsAndList searchParams={searchParams} />
         </Suspense>
       </main>
-
-      <TmdbAttribution />
     </div>
   );
 }

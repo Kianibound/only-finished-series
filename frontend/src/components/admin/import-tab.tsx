@@ -64,7 +64,7 @@ export function ImportTab() {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-emerald-600 px-6 py-3 text-base font-extrabold text-emerald-950 transition-[background-color,transform] duration-200 ease-out hover:bg-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98]"
+          className="mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-[#3ecf8e] px-7 py-3.5 text-base font-extrabold text-[#06251a] shadow-[0_6px_22px_rgba(62,207,142,0.28)] transition-[background-color,transform] duration-200 ease-out hover:bg-[#5ee0a5] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98]"
         >
           Open import
         </button>

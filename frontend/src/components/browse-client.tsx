@@ -12,7 +12,6 @@ import { BackToHome } from '@/components/back-to-home';
 import { Filters } from '@/components/filters';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import { getBrowseCategory, type BrowseCategory } from '@/lib/home-categories';
 import {
   fetchGenres,
@@ -584,8 +583,6 @@ export function BrowseClient() {
           </div>
         ) : null}
       </main>
-
-      <TmdbAttribution />
     </div>
   );
 }

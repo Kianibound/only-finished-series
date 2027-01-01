@@ -21,8 +21,11 @@ import {
 } from '@/lib/admin-api';
 
 /**
- * Admin Import modal (idea 2): stepper timeline on top, one big central
- * status message, everything inside the modal.
+ * Admin Import modal (mockup A): compact two columns — import choices
+ * on the left, live status (stepper, message, striped progress with
+ * percent, counts, Pause/Close) on the right — fitting one viewport
+ * height with no scrolling; internal scroll only as a last resort on
+ * short screens. Portalled above the sticky navbar (z-60).
  *
  * Button colour = function, always filled (this modal deliberately does
  * not use the site's outline C1a buttons): mint = weekly / added,
@@ -90,6 +93,63 @@ function FilledButton({
   );
 }
 
+/**
+ * One import choice in the left column (mockup A): calm neutral card,
+ * unmistakable hover — bright border, tint, lift and arrow — so it
+ * clearly reads as clickable. Colour-by-function survives as the
+ * small tone dot; the confirm button keeps the full tone fill.
+ */
+function ChoiceButton({
+  tone,
+  title,
+  subtitle,
+  selected,
+  disabled,
+  onClick,
+}: {
+  tone: Tone;
+  title: string;
+  subtitle: string;
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`group flex w-full cursor-pointer items-center gap-3 rounded-[14px] border px-4 py-3 text-left transition duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-45 ${
+        selected
+          ? 'border-[#3ecf8e] bg-[#3ecf8e]/[0.1]'
+          : 'border-white/[0.13] bg-white/[0.04] hover:-translate-y-0.5 hover:border-[#3ecf8e] hover:bg-[#3ecf8e]/[0.08] hover:shadow-[0_10px_24px_rgba(0,0,0,0.4)] motion-reduce:hover:translate-y-0'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${BAR_CLASSES[tone]}`}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-extrabold leading-tight text-zinc-50">
+          {title}
+        </span>
+        <span className="mt-0.5 block text-xs font-medium leading-snug text-zinc-400">
+          {subtitle}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`shrink-0 font-extrabold text-[#5ee0a5] transition-opacity duration-200 ${
+          selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+        }`}
+      >
+        →
+      </span>
+    </button>
+  );
+}
+
 function CountCard({
   tone,
   label,
@@ -100,8 +160,8 @@ function CountCard({
   value: string;
 }) {
   return (
-    <div className={`rounded-xl px-4 py-3 text-center ${CARD_CLASSES[tone]}`}>
-      <div className="text-2xl font-extrabold tabular-nums leading-none">
+    <div className={`rounded-xl px-2 py-2.5 text-center ${CARD_CLASSES[tone]}`}>
+      <div className="text-xl font-extrabold tabular-nums leading-none">
         {value}
       </div>
       <div className="mt-1.5 text-[11px] font-semibold uppercase tracking-wide opacity-80">
@@ -198,7 +258,7 @@ function Stepper({ job }: { job: ImportJobState | null }) {
                 }`}
               />
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition-colors duration-300 ${circleClasses}`}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold transition-colors duration-300 ${circleClasses}`}
               >
                 {isDone ? (
                   <svg
@@ -627,9 +687,50 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
   const finishedWhen = formatWhen(job?.finishedAt ?? null);
   const showSummary = job !== null && job.status !== 'running';
 
+  const choices: {
+    kind: ImportJobKind;
+    title: string;
+    subtitle: string;
+    disabled: boolean;
+  }[] = [
+    {
+      kind: 'weekly',
+      title: 'Weekly check',
+      subtitle: 'Finales from the last 14 days',
+      disabled: running,
+    },
+    {
+      kind: 'deeper',
+      title: 'Deeper search',
+      subtitle: '180 days older each run, back to 1950 · up to 300 per run',
+      disabled: running,
+    },
+    {
+      kind: 'resume',
+      title: 'Resume',
+      subtitle: checkpoint?.exists
+        ? `${checkpoint.remaining} series saved to continue`
+        : 'Nothing saved to resume',
+      disabled: running || !checkpoint?.exists,
+    },
+    {
+      kind: 'good',
+      title: 'Good finished series (7+)',
+      subtitle:
+        'Every ended/canceled series rated 7.0+ · up to 300 new per run, rest saved for Resume',
+      disabled: running,
+    },
+    {
+      kind: 'good-dry-run',
+      title: 'Dry run first',
+      subtitle: 'Preview the 7+ sweep — imports nothing',
+      disabled: running,
+    },
+  ];
+
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
       onClick={() => {
         if (!running) {
           handleClose();
@@ -642,7 +743,7 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="my-auto w-full max-w-4xl rounded-[20px] border border-zinc-800 bg-zinc-900 p-5 shadow-2xl outline-none sm:p-8"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl overflow-y-auto rounded-[20px] border border-zinc-800 bg-zinc-900 p-5 shadow-2xl outline-none sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -668,49 +769,112 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
           ) : null}
         </div>
 
-        <div className="mt-6 px-1 sm:px-10">
-          <Stepper job={job} />
-        </div>
-
-        <div className="mt-8 text-center" aria-live="polite">
-          {job?.status === 'done' ? (
-            <div className="mb-4">
-              <CompletionCheck />
-            </div>
-          ) : null}
-          <p className="text-2xl font-extrabold leading-tight tracking-tight text-zinc-50 sm:text-4xl">
-            {!status && !error ? 'Loading import status…' : message.title}
-          </p>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-            {message.subtitle}
-          </p>
-          {showSummary && finishedWhen ? (
-            <p className="mt-2 text-xs font-medium text-zinc-500">
-              Last import: {KIND_LABEL[job.kind]} · finished {finishedWhen}
+        <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* Left: import choices (+ confirm step). On mobile this
+              stacks under the live status. */}
+          <div className="order-2 lg:order-1">
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+              {job ? 'Run another import' : 'Choose an import'}
             </p>
-          ) : null}
-        </div>
-
-        {job ? (
-          <div className="mt-8">
-            <div
-              role="progressbar"
-              aria-label="Import progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              className="h-3 overflow-hidden rounded-full bg-zinc-800"
-            >
-              <div
-                className={`h-full rounded-full transition-[width] duration-700 ease-out ${BAR_CLASSES[barTone]} ${
-                  running && job.step === 'finding' ? 'animate-pulse' : ''
-                }`}
-                style={{ width: `${percent}%` }}
-              />
+            <div className="mt-2.5 flex flex-col gap-2">
+              {choices.map((choice) => (
+                <ChoiceButton
+                  key={choice.kind}
+                  tone={KIND_TONE[choice.kind]}
+                  title={choice.title}
+                  subtitle={choice.subtitle}
+                  selected={pendingKind === choice.kind}
+                  disabled={choice.disabled || starting}
+                  onClick={() => setPendingKind(choice.kind)}
+                />
+              ))}
             </div>
 
-            {job.kind === 'good-dry-run' ? (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {!running && pendingKind ? (
+              <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <p className="text-sm font-extrabold text-zinc-100">
+                  Start the {KIND_LABEL[pendingKind].toLowerCase()}?
+                </p>
+                <p className="mt-1.5 max-h-28 overflow-y-auto text-[13px] leading-relaxed text-zinc-400">
+                  {KIND_DESCRIPTION[pendingKind]}
+                </p>
+                <div className="mt-3.5 flex flex-wrap gap-2.5">
+                  <FilledButton
+                    tone={KIND_TONE[pendingKind]}
+                    disabled={starting}
+                    onClick={() => void handleStart(pendingKind)}
+                  >
+                    {starting
+                      ? 'Starting…'
+                      : `Yes, start ${KIND_LABEL[pendingKind].toLowerCase()}`}
+                  </FilledButton>
+                  <FilledButton
+                    tone="slate"
+                    disabled={starting}
+                    onClick={() => setPendingKind(null)}
+                  >
+                    Cancel
+                  </FilledButton>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Right: live status — stepper, message, progress, counts. */}
+          <div className="order-1 min-w-0 lg:order-2">
+            <div className="px-1 sm:px-6">
+              <Stepper job={job} />
+            </div>
+
+            <div className="mt-4" aria-live="polite">
+              {job?.status === 'done' ? (
+                <div className="mb-2">
+                  <CompletionCheck />
+                </div>
+              ) : null}
+              <p className="text-xl font-extrabold leading-tight tracking-tight text-zinc-50 sm:text-2xl">
+                {!status && !error ? 'Loading import status…' : message.title}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+                {message.subtitle}
+              </p>
+              {showSummary && finishedWhen ? (
+                <p className="mt-1.5 text-xs font-medium text-zinc-500">
+                  Last import: {KIND_LABEL[job.kind]} · finished {finishedWhen}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-4">
+              <div
+                role="progressbar"
+                aria-label="Import progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                className="h-3.5 overflow-hidden rounded-full bg-zinc-800"
+              >
+                <div
+                  className={`h-full rounded-full transition-[width] duration-700 ease-out ${BAR_CLASSES[barTone]} ${
+                    running ? 'import-progress-stripes' : ''
+                  }`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-sm text-zinc-400">
+                <span className="font-extrabold tabular-nums text-zinc-50">
+                  {percent}%
+                </span>
+                {job && job.totalToCheck > 0
+                  ? ` · ${job.checked} of ${job.totalToCheck} checked`
+                  : job
+                    ? ''
+                    : ' · nothing running yet'}
+              </p>
+            </div>
+
+            {job?.kind === 'good-dry-run' ? (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <CountCard
                   tone="slate"
                   label="Found"
@@ -747,194 +911,101 @@ export function ImportModal({ open, onClose }: ImportModalProps) {
                 />
               </div>
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <CountCard
                   tone="slate"
                   label="Found"
-                  value={String(job.found)}
+                  value={String(job?.found ?? 0)}
                 />
                 <CountCard
                   tone="slate"
                   label="Already known"
-                  value={String(job.alreadyKnown)}
+                  value={String(job?.alreadyKnown ?? 0)}
                 />
                 <CountCard
                   tone="amber"
                   label="New candidates"
-                  value={String(job.newCandidates)}
+                  value={String(job?.newCandidates ?? 0)}
                 />
                 <CountCard
                   tone="blue"
                   label="Checked"
                   value={
-                    job.totalToCheck > 0
+                    job && job.totalToCheck > 0
                       ? `${job.checked}/${job.totalToCheck}`
-                      : String(job.checked)
+                      : String(job?.checked ?? 0)
                   }
                 />
                 <CountCard
                   tone="mint"
                   label="Added"
-                  value={String(job.added)}
+                  value={String(job?.added ?? 0)}
                 />
                 <CountCard
                   tone="violet"
                   label="To review"
-                  value={String(job.review)}
+                  value={String(job?.review ?? 0)}
                 />
                 <CountCard
                   tone="amberMuted"
                   label="Deferred past 300"
-                  value={String(job.deferred)}
+                  value={String(job?.deferred ?? 0)}
                 />
                 <CountCard
                   tone={
-                    job.status === 'stopped'
+                    job?.status === 'stopped'
                       ? 'red'
-                      : job.remaining > 0
+                      : (job?.remaining ?? 0) > 0
                         ? 'amber'
                         : 'slate'
                   }
-                  label={job.remaining > 0 ? 'Remaining' : 'Failed'}
-                  value={String(job.remaining > 0 ? job.remaining : job.failed)}
+                  label={(job?.remaining ?? 0) > 0 ? 'Remaining' : 'Failed'}
+                  value={String(
+                    (job?.remaining ?? 0) > 0
+                      ? job?.remaining
+                      : (job?.failed ?? 0),
+                  )}
                 />
               </div>
             )}
-          </div>
-        ) : null}
 
-        {error ? (
-          <p
-            role="alert"
-            className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-semibold ${CARD_CLASSES.red}`}
-          >
-            {error}
-          </p>
-        ) : null}
-
-        {!running && pendingKind ? (
-          <div className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-5 text-center">
-            <p className="text-base font-extrabold text-zinc-100">
-              Start the {KIND_LABEL[pendingKind].toLowerCase()}?
-            </p>
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-zinc-400">
-              {KIND_DESCRIPTION[pendingKind]}
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-              <FilledButton
-                tone={KIND_TONE[pendingKind]}
-                disabled={starting}
-                onClick={() => void handleStart(pendingKind)}
+            {error ? (
+              <p
+                role="alert"
+                className={`mt-4 rounded-xl px-4 py-3 text-sm font-semibold ${CARD_CLASSES.red}`}
               >
-                {starting
-                  ? 'Starting…'
-                  : `Yes, start ${KIND_LABEL[pendingKind].toLowerCase()}`}
-              </FilledButton>
+                {error}
+              </p>
+            ) : null}
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-zinc-800 pt-4">
+              {running ? (
+                <FilledButton
+                  tone="violet"
+                  className="min-w-36"
+                  disabled={pausing || job.pauseRequested}
+                  onClick={() => void handlePause()}
+                >
+                  {pausing || job.pauseRequested ? 'Pausing…' : '❚❚ Pause'}
+                </FilledButton>
+              ) : null}
               <FilledButton
                 tone="slate"
-                disabled={starting}
-                onClick={() => setPendingKind(null)}
+                className="min-w-36"
+                disabled={running}
+                onClick={handleClose}
               >
-                Cancel
+                Close
               </FilledButton>
+              {running ? (
+                <p className="w-full text-xs font-medium text-zinc-500">
+                  {job.pauseRequested
+                    ? 'Stopping at the next safe point and saving progress — Close unlocks in a few seconds.'
+                    : 'Pause any time: progress is saved and Resume continues later. Close unlocks once paused or finished.'}
+                </p>
+              ) : null}
             </div>
           </div>
-        ) : null}
-
-        {!running && !pendingKind ? (
-          <div className="mt-8">
-            <p className="text-center text-xs font-bold uppercase tracking-widest text-zinc-500">
-              {job ? 'Run another import' : 'Choose an import'}
-            </p>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-              <FilledButton
-                tone="mint"
-                className="flex-col !items-start px-4 py-3.5 text-left"
-                onClick={() => setPendingKind('weekly')}
-              >
-                <span className="text-base font-extrabold">Weekly check</span>
-                <span className="text-xs font-semibold opacity-80">
-                  Finales from the last 14 days
-                </span>
-              </FilledButton>
-              <FilledButton
-                tone="blue"
-                className="flex-col !items-start px-4 py-3.5 text-left"
-                onClick={() => setPendingKind('deeper')}
-              >
-                <span className="text-base font-extrabold">Deeper search</span>
-                <span className="text-xs font-semibold opacity-80">
-                  180 days older each run, back to 1950 · up to 300 per run
-                </span>
-              </FilledButton>
-              <FilledButton
-                tone="violet"
-                className="flex-col !items-start px-4 py-3.5 text-left"
-                disabled={!checkpoint?.exists}
-                onClick={() => setPendingKind('resume')}
-              >
-                <span className="text-base font-extrabold">Resume</span>
-                <span className="text-xs font-semibold opacity-80">
-                  {checkpoint?.exists
-                    ? `${checkpoint.remaining} series saved to continue`
-                    : 'Nothing saved to resume'}
-                </span>
-              </FilledButton>
-              <FilledButton
-                tone="amber"
-                className="flex-col !items-start px-4 py-3.5 text-left sm:col-span-2"
-                onClick={() => setPendingKind('good')}
-              >
-                <span className="text-base font-extrabold">
-                  Good finished series (7+)
-                </span>
-                <span className="text-xs font-semibold opacity-80">
-                  Every ended/canceled series rated 7.0+ · up to 300 new per
-                  run, rest saved for Resume
-                </span>
-              </FilledButton>
-              <FilledButton
-                tone="amberMuted"
-                className="flex-col !items-start px-4 py-3.5 text-left"
-                onClick={() => setPendingKind('good-dry-run')}
-              >
-                <span className="text-base font-extrabold">Dry run first</span>
-                <span className="text-xs font-semibold opacity-80">
-                  Preview the 7+ sweep — imports nothing
-                </span>
-              </FilledButton>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-8 flex flex-col items-center gap-2 border-t border-zinc-800 pt-5">
-          <div className="flex flex-wrap justify-center gap-2.5">
-            {running ? (
-              <FilledButton
-                tone="violet"
-                className="min-w-40"
-                disabled={pausing || job.pauseRequested}
-                onClick={() => void handlePause()}
-              >
-                {pausing || job.pauseRequested ? 'Pausing…' : 'Pause'}
-              </FilledButton>
-            ) : null}
-            <FilledButton
-              tone="slate"
-              className="min-w-40"
-              disabled={running}
-              onClick={handleClose}
-            >
-              Close
-            </FilledButton>
-          </div>
-          {running ? (
-            <p className="text-center text-xs font-medium text-zinc-500">
-              {job.pauseRequested
-                ? 'Stopping at the next safe point and saving progress — Close unlocks in a few seconds.'
-                : 'Pause any time: progress is saved and Resume continues later. Close unlocks once paused or finished.'}
-            </p>
-          ) : null}
         </div>
       </div>
     </div>,

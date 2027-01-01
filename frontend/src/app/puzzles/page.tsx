@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { BackToHome } from '@/components/back-to-home';
 import { PuzzleGame } from '@/components/puzzle-game';
 import { SiteHeader } from '@/components/site-header';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 
 export const metadata: Metadata = {
   title: 'Weekly puzzle',
@@ -20,7 +19,6 @@ export default function PuzzlesPage() {
           <PuzzleGame />
         </div>
       </main>
-      <TmdbAttribution />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChoiceChips } from '@/components/choice-chips';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { Button, Skeleton } from '@/components/ui';
 import {
@@ -22,9 +21,9 @@ const WINDOW_OPTIONS: readonly { value: PlanWindow; label: string }[] = [
 /** Popular genres, matched against the real genre list from the API
  * so every chip sends a slug the backend actually knows. */
 const POPULAR_GENRE_SLUGS = [
-  'drama',
-  'comedy',
   'crime',
+  'comedy',
+  'drama',
   'mystery',
   'sci-fi-fantasy',
   'action-adventure',
@@ -33,6 +32,21 @@ const POPULAR_GENRE_SLUGS = [
   'romance',
   'horror',
 ];
+
+/** Mood-tile glyph + one-line hint per genre (mockup A). Genres not
+ * listed here still render, with a neutral glyph and hint. */
+const GENRE_MOOD: Record<string, { glyph: string; hint: string }> = {
+  crime: { glyph: '⌕', hint: 'Cases & clues' },
+  comedy: { glyph: '☺', hint: 'Light & short' },
+  drama: { glyph: '◐', hint: 'The big stories' },
+  mystery: { glyph: '✦', hint: 'One more episode' },
+  'sci-fi-fantasy': { glyph: '⬡', hint: 'Strange worlds' },
+  'action-adventure': { glyph: '➤', hint: 'Big set pieces' },
+  thriller: { glyph: '◑', hint: 'Edge of your seat' },
+  animation: { glyph: '✿', hint: 'Drawn worlds' },
+  romance: { glyph: '♡', hint: 'Hearts first' },
+  horror: { glyph: '☾', hint: 'Lights off' },
+};
 
 type PlannerStatus = 'idle' | 'loading' | 'error' | 'empty' | 'done';
 
@@ -78,7 +92,8 @@ function finishLine(item: PlanItem): string | null {
 }
 
 /**
- * Slim "Plan your time" strip between the hero and the filters.
+ * "Plan your time" band between the hero and the filters (mockup A:
+ * segmented time control + mood tiles, medium result cards).
  * Results appear only after Find; each card can be replaced without
  * repeats. Self-contained state — filters, rails and infinite
  * scroll below are untouched.
@@ -96,10 +111,14 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
   const requestRef = useRef(0);
 
   const genreOptions = [
-    { value: '', label: 'Any genre' },
+    { value: '', label: 'Any genre', glyph: '◎', hint: 'Surprise me' },
     ...POPULAR_GENRE_SLUGS.flatMap((slug) => {
       const match = genres.find((item) => item.slug === slug);
-      return match ? [{ value: match.slug, label: match.name }] : [];
+      if (!match) {
+        return [];
+      }
+      const mood = GENRE_MOOD[slug] ?? { glyph: '◎', hint: 'Your call' };
+      return [{ value: match.slug, label: match.name, ...mood }];
     }).slice(0, 5),
   ];
 
@@ -178,45 +197,105 @@ export function TimePlanner({ genres }: { genres: Genre[] }) {
   return (
     <section
       aria-label="Plan your time"
-      className="rounded-2xl border border-emerald-300/25 bg-emerald-300/[0.05] px-4 py-3.5 sm:px-5"
+      className="rounded-[20px] border border-emerald-300/[0.28] bg-gradient-to-b from-emerald-300/[0.07] to-emerald-300/[0.03] px-4 py-5 sm:px-6"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        <h2 className="text-[15px] font-extrabold tracking-tight text-zinc-100">
-          Plan your time
-        </h2>
-        <ChoiceChips
-          label="Time window"
-          options={WINDOW_OPTIONS}
-          value={planWindow}
-          onChange={setPlanWindow}
-        />
-        <ChoiceChips
-          label="Genre"
-          options={genreOptions}
-          value={genre}
-          onChange={setGenre}
-        />
-        <Button
-          variant="primary"
-          size="sm"
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h2 className="text-xl font-extrabold tracking-tight text-zinc-50">
+            Plan your time
+          </h2>
+          <p className="mt-1 max-w-md text-sm leading-relaxed text-zinc-400">
+            Tell us how long you have. We pick finished series you can actually
+            complete.
+          </p>
+        </div>
+
+        {/* Segmented time control (mockup A): one clear pill group. */}
+        <div
+          role="radiogroup"
+          aria-label="Time window"
+          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/[0.12] bg-black/35 p-1"
+        >
+          {WINDOW_OPTIONS.map((option) => {
+            const selected = option.value === planWindow;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setPlanWindow(option.value)}
+                className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 text-sm font-bold transition duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:px-5 ${
+                  selected
+                    ? 'bg-emerald-300 text-emerald-950'
+                    : 'text-zinc-400 hover:bg-white/[0.07] hover:text-white'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Mood tiles (mockup A): tappable genre cards with a hint,
+          not a plain chip row. */}
+      <div
+        role="radiogroup"
+        aria-label="Genre"
+        className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5 lg:grid-cols-6"
+      >
+        {genreOptions.map((option) => {
+          const selected = option.value === genre;
+          return (
+            <button
+              key={option.value || 'any'}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setGenre(option.value)}
+              className={`min-h-11 cursor-pointer rounded-[14px] border px-3 py-3 text-left transition duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+                selected
+                  ? 'border-[#3ecf8e] bg-[#3ecf8e]/[0.1]'
+                  : 'border-white/[0.12] bg-white/[0.04] hover:-translate-y-0.5 hover:border-emerald-300/60 motion-reduce:hover:translate-y-0'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`block text-lg leading-none ${
+                  selected ? 'text-[#5ee0a5]' : 'text-emerald-300'
+                }`}
+              >
+                {option.glyph}
+              </span>
+              <span className="mt-2 block truncate text-sm font-bold text-zinc-100">
+                {option.label}
+              </span>
+              <span className="mt-0.5 block truncate text-[11.5px] text-zinc-400">
+                {option.hint}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button
           type="button"
           disabled={status === 'loading'}
           onClick={() => void handleFind()}
-          className="ml-auto"
+          className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#3ecf8e] px-8 py-3 text-[15px] font-extrabold text-[#06251a] transition duration-200 ease-out hover:bg-[#5ee0a5] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {status === 'loading' ? 'Finding…' : 'Find'}
-        </Button>
-      </div>
-
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
-        {plan && status === 'done' ? (
-          <span>About {plan.episodesPerDay} episodes a day.</span>
-        ) : (
-          <span>Finished series that fit the time you have.</span>
-        )}
-        {!authLoading && !user ? (
-          <span>Log in to hide series you already watched.</span>
-        ) : null}
+          {status === 'loading' ? 'Finding…' : 'Find my three'}
+        </button>
+        <p className="text-xs text-zinc-400">
+          {plan && status === 'done'
+            ? `About ${plan.episodesPerDay} episodes a day.`
+            : 'Finished series that fit the time you have.'}
+          {!authLoading && !user
+            ? ' Log in to hide series you already watched.'
+            : ''}
+        </p>
       </div>
 
       {status === 'loading' ? (

@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { Filters } from '@/components/filters';
 import { SeriesLinkCard } from '@/components/series-link-card';
 import { SiteHeader } from '@/components/site-header';
-import { TmdbAttribution } from '@/components/tmdb-attribution';
 import {
   fetchGenres,
   fetchSeries,
@@ -207,10 +206,6 @@ export function SearchResultsClient() {
           </MutedText>
         ) : null}
       </main>
-
-      <div className="pb-24 sm:pb-0">
-        <TmdbAttribution />
-      </div>
     </div>
   );
 }

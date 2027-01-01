@@ -3,10 +3,7 @@
 import Link from 'next/link';
 import { BookmarkButton } from '@/components/bookmark-button';
 import { ImageWithFallback } from '@/components/image-with-fallback';
-import {
-  SeriesGenreLine,
-  SeriesGenreOverlay,
-} from '@/components/series-genres';
+import { SeriesGenreOverlay } from '@/components/series-genres';
 import { MutedText } from '@/components/ui';
 import { isValidScore, WorthScoreBadge } from '@/components/worth-score-badge';
 import { WatchedButton } from '@/components/watched-button';
@@ -26,16 +23,51 @@ function yearLabel(item: TopRankedSeriesItem): string | null {
   return String(item.firstAirYear);
 }
 
-function seasonsEpisodesLabel(item: TopRankedSeriesItem): string {
-  const episodes = `${item.episodeCount} ${
-    item.episodeCount === 1 ? 'episode' : 'episodes'
-  }`;
+/** Small data-chip icons (mockup A): facts read as data, not story. */
+function ChipIcon({ path }: { path: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
 
-  if (item.type === 'MINISERIES' || item.seasonCount <= 1) {
-    return episodes;
-  }
+const CHIP_ICONS = {
+  years: 'M4 5.5h12M4 5.5v9h12v-9M4 5.5V4m12 1.5V4M4 9h12',
+  seasons: 'M10 3 17 6.5 10 10 3 6.5Z M3 10.5 10 14l7-3.5 M3 14l7 3.5 7-3.5',
+  episodes: 'M6 4.5v11l9-5.5Z',
+} as const;
 
-  return `${item.seasonCount} seasons · ${episodes}`;
+function DataChip({
+  icon,
+  genre = false,
+  children,
+}: {
+  icon?: keyof typeof CHIP_ICONS;
+  genre?: boolean;
+  children: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12.5px] font-bold leading-none ${
+        genre
+          ? 'border-emerald-300/40 bg-emerald-300/[0.1] text-emerald-200'
+          : 'border-white/[0.14] bg-white/[0.05] text-zinc-100'
+      }`}
+    >
+      {icon ? <ChipIcon path={CHIP_ICONS[icon]} /> : null}
+      {children}
+    </span>
+  );
 }
 
 function sourceLabel(item: TopRankedSeriesItem): string {
@@ -61,8 +93,8 @@ function sourceLabel(item: TopRankedSeriesItem): string {
  * of every other card, beside an info column carrying the rank
  * badge, score with the bookmark/watched actions beside it (inline
  * variants of the shared buttons — clearly visible off the poster,
- * 40px touch targets, filled mint when active), title, years/type/
- * seasons, genres, a clamped overview excerpt, and the score source
+ * 40px touch targets, filled mint when active), title, data chips
+ * (years/seasons/episodes/genres), a clamped overview excerpt, and the score source
  * pinned to the bottom. On narrow phones the score+actions cluster
  * wraps under the rank badge instead of squeezing. The title link
  * stretches over the whole card; the action buttons sit above it and
@@ -80,13 +112,16 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
     item.title,
     item.tmdbId,
   )}`;
-  const meta = [
-    yearLabel(item),
-    item.type === 'MINISERIES' ? 'Miniseries' : 'Series',
-    seasonsEpisodesLabel(item),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const years = yearLabel(item);
+  const episodes = `${item.episodeCount} ${
+    item.episodeCount === 1 ? 'episode' : 'episodes'
+  }`;
+  const seasons =
+    item.type === 'MINISERIES'
+      ? 'Miniseries'
+      : item.seasonCount > 1
+        ? `${item.seasonCount} seasons`
+        : null;
   const topThree = item.rank <= 3;
   // Defensive trim: a stale cached payload without the field, or a
   // series with no overview, renders no empty gap.
@@ -163,9 +198,19 @@ function Top100Card({ item }: { item: TopRankedSeriesItem }) {
             </Link>
           </h2>
 
-          <p className="mt-1.5 text-sm text-zinc-400">{meta}</p>
-          <div className="mt-1">
-            <SeriesGenreLine genres={item.genres} />
+          {/* Data chips (mockup A): hard facts neutral with icons,
+              genres mint — one wrapping block, clearly not the
+              overview text below. Missing facts simply omit their
+              chip, leaving no empty gap. */}
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {years ? <DataChip icon="years">{years}</DataChip> : null}
+            {seasons ? <DataChip icon="seasons">{seasons}</DataChip> : null}
+            <DataChip icon="episodes">{episodes}</DataChip>
+            {item.genres.slice(0, 3).map((genre) => (
+              <DataChip key={genre.slug} genre>
+                {genre.name}
+              </DataChip>
+            ))}
           </div>
 
           {overview ? (

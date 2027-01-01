@@ -1053,3 +1053,31 @@ button > svg {
     transform: none;
   }
 }
+
+/* Import progress: moving stripes so the bar visibly advances even
+   between counter updates. Colour comes from the bar's tone class;
+   stripes are a translucent white overlay. */
+@keyframes import-progress-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 28px 0;
+  }
+}
+
+.import-progress-stripes {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.22) 0 10px,
+    transparent 10px 20px
+  );
+  background-size: 28px 100%;
+  animation: import-progress-stripes 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress-stripes {
+    animation: none;
+  }
+}
