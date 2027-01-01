@@ -153,7 +153,7 @@ export function loadEndingVoteState(
 
 /**
  * Save through the API and publish to every surface at once.
- * `origin` names the saving surface ('strip', 'watched-modal', …)
+ * `origin` names the saving surface ('strip', …)
  * so other open surfaces can react (the strip dropdown closes).
  */
 export async function saveEndingVoteAndPublish(

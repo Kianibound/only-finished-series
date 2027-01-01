@@ -1082,15 +1082,27 @@ button > svg {
   }
 }
 
-/* ===== Sticky footer bar (site-footer.tsx) =====
-   --sticky-footer-h is the fixed slim bar's content height. The
-   safe-area inset is added on top at every use site (body padding in
-   layout.tsx, BackToTop and toast offsets, the bar's own padding), so
-   the bar never covers content and floating controls sit above it.
-   Frosted <-> solid is a background/border colour cross-fade only —
-   compositor-friendly, no layout motion. */
+/* ===== Sticky footer (site-footer.tsx) =====
+   On infinite-scroll pages the one complete footer is fixed to the
+   viewport bottom; --sticky-footer-h is its content height
+   (responsive: brand/button row + TMDB line stack on mobile, one
+   row from sm up). The safe-area inset is added on top at every use
+   site (in-flow spacer, BackToTop and toast offsets, the footer's
+   own padding), so it never covers content and floating controls
+   sit above it. --footer-clearance is the height floating controls
+   must clear: SiteFooter sets it to the bar height on sticky pages
+   and 0 elsewhere; the default matches the sticky height so first
+   paint is already clear. Frosted <-> solid is a background/border
+   colour cross-fade only — compositor-friendly, no layout motion. */
 :root {
-  --sticky-footer-h: 3.75rem;
+  --sticky-footer-h: 6.75rem;
+  --footer-clearance: var(--sticky-footer-h);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --sticky-footer-h: 4.5rem;
+  }
 }
 
 .sticky-footer-bar {

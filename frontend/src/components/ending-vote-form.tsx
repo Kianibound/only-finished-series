@@ -22,7 +22,7 @@ interface EndingVoteFormProps {
   tmdbId: number;
   userId: number;
   /**
-   * Which surface this form lives on ('strip', 'watched-modal').
+   * Which surface this form lives on (today only 'strip').
    * Saves publish with this origin so other surfaces can react —
    * e.g. the strip dropdown closes when the modal saves.
    */

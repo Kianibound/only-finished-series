@@ -46,14 +46,14 @@ test('seed never overwrites a fresher entry', () => {
 
 test('modal save while dropdown open reads as changed elsewhere', () => {
   const opened = applyMyVote(emptyEndingVoteEntry(summary), 7, null);
-  const saved = applySavedVote(opened, 7, vote, summary, 'watched-modal');
+  const saved = applySavedVote(opened, 7, vote, summary, 'other-surface');
   // Strip opened at opened.revision: external save closes it, and
   // the reopened form initialises from saved.myVote.
   assert.equal(changedElsewhere(saved, opened.revision, 'strip'), true);
   assert.deepEqual(saved.myVote, vote);
   // The saving surface itself does not treat it as external.
   assert.equal(
-    changedElsewhere(saved, opened.revision, 'watched-modal'),
+    changedElsewhere(saved, opened.revision, 'other-surface'),
     false,
   );
   // No change since open: dropdown stays.

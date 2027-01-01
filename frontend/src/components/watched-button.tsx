@@ -11,7 +11,7 @@ import { useAnchoredMenu } from '@/components/ui/anchored-menu';
 
 /**
  * card = overlay on the poster (rail cards, celebrate + bottom prompt
- * over the poster); detail = 44px round button with the choice modal;
+ * over the poster); detail = 44px round button;
  * chip = labelled pill; compact = 28px round button; inline = 40px
  * round button in a card info column beside the score (Top 100) —
  * anchored popover prompt like chip, no poster overlay, above the
@@ -95,8 +95,6 @@ export function WatchedButton({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const [choiceOpen, setChoiceOpen] = useState(false);
-  const [choice, setChoice] = useState<'just' | 'before'>('just');
   const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
   // The "when did you watch it" popover renders in a body portal
   // (fixed, clamped, flipped) so no ancestor stacking context or
@@ -193,7 +191,7 @@ export function WatchedButton({
           window.setTimeout(() => setCelebrate(false), 720);
         }
 
-        if (variant !== 'compact' && variant !== 'detail') {
+        if (variant !== 'compact') {
           setPromptOpen(true);
         }
 
@@ -226,12 +224,11 @@ export function WatchedButton({
       return;
     }
 
-    if (variant === 'detail') {
-      setChoice('just');
-      setChoiceOpen(true);
-      return;
-    }
-
+    // One click marks watched (just watched) on every variant. The
+    // optional "when did you watch it?" prompt appears after marking
+    // and can be dismissed — it never gates the mark itself. The
+    // just/before distinction stays because watchedAt feeds recaps,
+    // the watch goal and watched-list ordering.
     await performToggle();
   }
 
@@ -467,108 +464,6 @@ export function WatchedButton({
           </div>
         </div>
       ) : null}
-
-      {choiceOpen && isClient
-        ? createPortal(
-            <div
-              className="modal-overlay modal-fade-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
-              onClick={(event) => {
-                stop(event);
-                setChoiceOpen(false);
-              }}
-            >
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Mark as watched"
-                className="modal-panel modal-in max-h-[calc(100dvh-2rem)] w-full max-w-[560px] overflow-y-auto p-5 sm:p-6"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <h3 className="text-xl font-extrabold tracking-tight text-zinc-100">
-                  Mark as watched
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  Add it to your watched list? You can score the whole run,
-                  ending included.
-                </p>
-                <div
-                  className="mt-5 grid gap-2.5 sm:grid-cols-2"
-                  role="radiogroup"
-                  aria-label="When did you watch it?"
-                >
-                  {(
-                    [
-                      ['just', 'Just watched', 'Finished it recently'],
-                      ['before', 'Watched before', 'Saw it earlier'],
-                    ] as const
-                  ).map(([value, title, hint]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={choice === value}
-                      onClick={(event) => {
-                        stop(event);
-                        setChoice(value);
-                      }}
-                      className={`flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200 ease-out hover:-translate-y-0.5 ${
-                        choice === value
-                          ? 'border-emerald-300 bg-emerald-300/[0.12] ring-1 ring-emerald-300/50'
-                          : 'border-zinc-800 bg-white/[0.04] hover:border-emerald-300'
-                      }`}
-                    >
-                      <EyeIcon active={choice === value} large />
-                      <span className="min-w-0 flex-1">
-                        <b className="block text-[15px] text-zinc-100">
-                          {title}
-                        </b>
-                        <span className="text-[13px] text-zinc-400">
-                          {hint}
-                        </span>
-                      </span>
-                      {choice === value ? (
-                        <span
-                          aria-hidden="true"
-                          className="flex h-6 w-6 flex-none items-center justify-center rounded-full border border-emerald-300 text-sm font-bold text-emerald-200"
-                        >
-                          ✓
-                        </span>
-                      ) : null}
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    type="button"
-                    onClick={(event) => {
-                      stop(event);
-                      setChoiceOpen(false);
-                    }}
-                    disabled={busy}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    type="button"
-                    disabled={busy}
-                    onClick={(event) => {
-                      stop(event);
-                      setChoiceOpen(false);
-                      void performToggle(choice === 'just');
-                    }}
-                  >
-                    Save
-                  </Button>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
 
       {/*
         The modal renders inside the series card link. Its dialog stops the
